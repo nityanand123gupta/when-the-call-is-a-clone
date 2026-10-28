@@ -1,0 +1,241 @@
+{
+  "mcnemar": [
+    {
+      "tier": "eval",
+      "system_a": "wav2vec2",
+      "system_b": "frame-GMM cqcc20",
+      "significant": true,
+      "only_a": 5582,
+      "only_b": 404,
+      "n_discordant": 5986,
+      "statistic": 4477.335282325426,
+      "p_value": 0.0,
+      "test": "chi-square (continuity corrected)",
+      "acc_a": 0.9936269073655544,
+      "acc_b": 0.9209399609753358
+    },
+    {
+      "tier": "eval",
+      "system_a": "wav2vec2",
+      "system_b": "pooled-GMM cqcc20",
+      "significant": true,
+      "only_a": 8542,
+      "only_b": 254,
+      "n_discordant": 8796,
+      "statistic": 7807.454411095952,
+      "p_value": 0.0,
+      "test": "chi-square (continuity corrected)",
+      "acc_a": 0.9936269073655544,
+      "acc_b": 0.8772828726644861
+    },
+    {
+      "tier": "eval",
+      "system_a": "frame-GMM cqcc20",
+      "system_b": "pooled-GMM cqcc20",
+      "significant": true,
+      "only_a": 7022,
+      "only_b": 3912,
+      "n_discordant": 10934,
+      "statistic": 884.0205780135358,
+      "p_value": 2.921389902424715e-194,
+      "test": "chi-square (continuity corrected)",
+      "acc_a": 0.9209399609753358,
+      "acc_b": 0.8772828726644861
+    },
+    {
+      "tier": "eval",
+      "system_a": "frame-GMM cqcc20",
+      "system_b": "pooled-SVM cqcc20",
+      "significant": true,
+      "only_a": 6814,
+      "only_b": 3534,
+      "n_discordant": 10348,
+      "statistic": 1039.0259953614225,
+      "p_value": 5.909921383664269e-228,
+      "test": "chi-square (continuity corrected)",
+      "acc_a": 0.9209399609753358,
+      "acc_b": 0.8748964723388127
+    },
+    {
+      "tier": "eval",
+      "system_a": "frame-GMM cqcc20",
+      "system_b": "frame-GMM cqcc30",
+      "significant": true,
+      "only_a": 2660,
+      "only_b": 1899,
+      "n_discordant": 4559,
+      "statistic": 126.69445053739855,
+      "p_value": 2.1669462762081017e-29,
+      "test": "chi-square (continuity corrected)",
+      "acc_a": 0.9209399609753358,
+      "acc_b": 0.9102573101057035
+    },
+    {
+      "tier": "itw",
+      "system_a": "wav2vec2",
+      "system_b": "frame-GMM cqcc20",
+      "significant": true,
+      "only_a": 12075,
+      "only_b": 2733,
+      "n_discordant": 14808,
+      "statistic": 5892.374459751486,
+      "p_value": 0.0,
+      "test": "chi-square (continuity corrected)",
+      "acc_a": 0.8019446804493533,
+      "acc_b": 0.5079769659208911
+    },
+    {
+      "tier": "itw",
+      "system_a": "wav2vec2",
+      "system_b": "pooled-GMM cqcc20",
+      "significant": true,
+      "only_a": 4779,
+      "only_b": 5082,
+      "n_discordant": 9861,
+      "statistic": 9.248960551668187,
+      "p_value": 0.002356291324916338,
+      "test": "chi-square (continuity corrected)",
+      "acc_a": 0.8019446804493533,
+      "acc_b": 0.8114792787689984
+    },
+    {
+      "tier": "itw",
+      "system_a": "frame-GMM cqcc20",
+      "system_b": "pooled-GMM cqcc20",
+      "significant": true,
+      "only_a": 1649,
+      "only_b": 11294,
+      "n_discordant": 12943,
+      "statistic": 7185.8715908212935,
+      "p_value": 0.0,
+      "test": "chi-square (continuity corrected)",
+      "acc_a": 0.5079769659208911,
+      "acc_b": 0.8114792787689984
+    },
+    {
+      "tier": "itw",
+      "system_a": "frame-GMM cqcc20",
+      "system_b": "pooled-SVM cqcc20",
+      "significant": true,
+      "only_a": 12948,
+      "only_b": 1499,
+      "n_discordant": 14447,
+      "statistic": 9071.551463971758,
+      "p_value": 0.0,
+      "test": "chi-square (continuity corrected)",
+      "acc_a": 0.5079769659208911,
+      "acc_b": 0.14770760565153088
+    },
+    {
+      "tier": "itw",
+      "system_a": "frame-GMM cqcc20",
+      "system_b": "frame-GMM cqcc30",
+      "significant": true,
+      "only_a": 4013,
+      "only_b": 2176,
+      "n_discordant": 6189,
+      "statistic": 544.6592341250606,
+      "p_value": 1.8274013227463247e-120,
+      "test": "chi-square (continuity corrected)",
+      "acc_a": 0.5079769659208911,
+      "acc_b": 0.45017149690046887
+    }
+  ],
+  "family_comparison": [
+    {
+      "model": "pooled-GMM",
+      "feature": "cqcc20",
+      "eval_eer": 12.274994997894124,
+      "itw_eer": 18.848598961904845
+    },
+    {
+      "model": "pooled-SVM",
+      "feature": "cqcc20",
+      "eval_eer": 12.508749295602822,
+      "itw_eer": 85.23228471148266
+    },
+    {
+      "model": "frame-GMM",
+      "feature": "cqcc20",
+      "eval_eer": 7.909874981725633,
+      "itw_eer": 49.20524983745318
+    },
+    {
+      "model": "pooled-GMM",
+      "feature": "cqcc30",
+      "eval_eer": 12.633330304720774,
+      "itw_eer": 21.62411450519955
+    },
+    {
+      "model": "pooled-SVM",
+      "feature": "cqcc30",
+      "eval_eer": 11.505549267406717,
+      "itw_eer": 88.89543319324909
+    },
+    {
+      "model": "pooled-GMM",
+      "feature": "mfcc",
+      "eval_eer": 17.128264040359422,
+      "itw_eer": 34.233287361917455
+    },
+    {
+      "model": "pooled-SVM",
+      "feature": "mfcc",
+      "eval_eer": 14.970380999246762,
+      "itw_eer": 47.94358116170976
+    },
+    {
+      "model": "pooled-GMM",
+      "feature": "lfcc",
+      "eval_eer": 13.119913944836814,
+      "itw_eer": 32.01757310774425
+    },
+    {
+      "model": "pooled-SVM",
+      "feature": "lfcc",
+      "eval_eer": 13.311358546415807,
+      "itw_eer": 80.3394215571658
+    },
+    {
+      "model": "frame-GMM",
+      "feature": "cqcc30",
+      "eval_eer": 8.973140505849809,
+      "itw_eer": 54.98574593024177
+    },
+    {
+      "model": "frame-GMM",
+      "feature": "mfcc",
+      "eval_eer": 13.565753275003917,
+      "itw_eer": 35.53615085843814
+    },
+    {
+      "model": "frame-GMM",
+      "feature": "lfcc",
+      "eval_eer": 5.233810166352132,
+      "itw_eer": 64.9110337028038
+    }
+  ],
+  "ablation": [
+    {
+      "config": "static only",
+      "dim": 40,
+      "kind": "cqcc20",
+      "eval_eer": 14.683605443423463,
+      "itw_eer": 23.399380382142983
+    },
+    {
+      "config": "+ delta",
+      "dim": 80,
+      "kind": "cqcc20",
+      "eval_eer": 12.481064626909944,
+      "itw_eer": 31.492230455387833
+    },
+    {
+      "config": "+ delta-delta (full)",
+      "dim": 120,
+      "kind": "cqcc20",
+      "eval_eer": 12.266631515180384,
+      "itw_eer": 18.83935814432055
+    }
+  ]
+}
