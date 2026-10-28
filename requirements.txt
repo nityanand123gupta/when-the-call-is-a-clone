@@ -1,0 +1,25 @@
+# Versions this project was actually developed and run against.
+#
+# PyTorch: install the CUDA build first, from https://pytorch.org — the plain
+# PyPI wheel is CPU-only and wav2vec2 fine-tuning will be unusably slow.
+#   pip install torch --index-url https://download.pytorch.org/whl/cu130
+torch==2.14.1
+
+transformers==5.16.1       # wav2vec2-base
+huggingface-hub==1.29.0
+
+librosa==1.0.0             # VQT for CQCC, MFCC, STFT
+soundfile==0.14.0          # FLAC/WAV decoding
+pyarrow==25.0.1            # parquet-backed ASVspoof audio
+scikit-learn==1.9.0        # SVM, StandardScaler, t-SNE
+scipy==1.18.0              # DCT, spline, lfilter, significance tests
+numpy==2.5.3
+
+matplotlib==3.11.1
+pandas==3.0.5
+psutil==7.2.2
+
+# notebooks
+nbformat==5.11.1
+jupyter
+ipykernel
