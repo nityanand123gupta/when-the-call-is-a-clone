@@ -1,0 +1,30 @@
+# Datasets and derived features — ~51 GB, all regenerable with run_all.py
+data/
+
+# Trained models — ~380 MB
+checkpoints/
+
+# Rendered exports (HTML/PDF of the notebooks). The notebooks themselves are
+# committed with their outputs, so these are redundant and large.
+export/
+
+# Vendored third-party CQCC source (CC BY-NC-SA, EURECOM). Not redistributed;
+# reference/CQCC/ATTRIBUTION.md is kept so the port's provenance and licence
+# stay documented, and run_all.py does not depend on the vendored files.
+reference/CQCC/*.py
+reference/CQCC/*.txt
+reference/CQCC/CQT_toolbox_2013/
+
+# Per-clip score arrays and run logs — regenerable; the JSON results,
+# the report and the figures are committed.
+results/*.npy
+results/*.npz
+results/*.log
+
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+.DS_Store
+Thumbs.db

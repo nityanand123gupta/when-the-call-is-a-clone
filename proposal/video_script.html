@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Video Script — When the Call Is a Clone</title>
+<style>
+  @page { size: A4; margin: 1.4cm 1.6cm; }
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Cambria', 'Constantia', 'Georgia', serif;
+    font-size: 11pt;
+    line-height: 1.4;
+    color: #202020;
+    max-width: 800px;
+    margin: 0 auto;
+  }
+  h1, h2, h3, .label { font-family: 'Calibri', 'Segoe UI', Arial, sans-serif; }
+  h1 { font-size: 18pt; font-weight: 700; margin: 0 0 3px 0; text-align: center; color: #10233d; }
+  .subtitle { text-align: center; font-size: 11pt; color: #46586b; margin-bottom: 6px; }
+  .meta { text-align: center; font-size: 9.5pt; color: #333; margin-bottom: 16px; border-bottom: 1.5px solid #10233d; padding-bottom: 8px; }
+  .note-box { background: #f4f6f8; border-left: 3px solid #10233d; padding: 8px 12px; margin: 10px 0 18px 0; font-size: 10pt; }
+  .segment { margin: 14px 0; page-break-inside: avoid; }
+  .timecode { display: inline-block; background: #10233d; color: #fff; font-family: 'Calibri', sans-serif; font-weight: 700;
+    font-size: 10pt; padding: 2px 8px; border-radius: 3px; margin-right: 8px; }
+  .visual { font-family: 'Calibri', sans-serif; font-size: 9.8pt; color: #46586b; font-style: italic; }
+  .slide-tag { font-family: 'Calibri', sans-serif; font-size: 9pt; color: #fff; background: #6b7f94; padding: 1px 6px; border-radius: 3px; margin-left: 6px; }
+  blockquote { margin: 6px 0 0 0; padding: 8px 12px; background: #fbfbf9; border-left: 3px solid #b9c4cf; font-size: 10.6pt; }
+  .aside { font-size: 9.3pt; color: #666; font-style: italic; margin-top: 4px; }
+  h2.section { font-size: 12.5pt; margin: 16px 0 6px 0; color: #10233d; border-bottom: 1px solid #b9c4cf; padding-bottom: 2px; }
+  ul, ol { margin: 4px 0 6px 0; padding-left: 20px; }
+  li { margin-bottom: 3px; }
+</style>
+</head>
+<body>
+
+<h1>When the Call Is a Clone</h1>
+<div class="subtitle">Video Script — SMAI Project Proposal Video</div>
+<div class="meta">
+  <strong>Nityanand Gupta</strong> &nbsp;|&nbsp; 2024101147 &nbsp;|&nbsp; IIIT Hyderabad &nbsp;|&nbsp;
+  About 3:45&ndash;4:10 at a normal pace, hard cap 5:00
+</div>
+
+<div class="note-box">
+<strong>Format:</strong> voiceover over the 8-slide deck (<code>video_slides.pptx</code>) — record narration first,
+then screen-record slides advancing in sync, or use PowerPoint's built-in "Record Slide Show." Each segment below is
+tagged with the matching slide number. Written at a medium level: real technical terms stay in, sentences are
+complete and clear rather than either dumbed-down or dense, and the word count has real buffer under the 5-minute cap.
+</div>
+
+<div class="segment">
+<p><span class="timecode">0:00&ndash;0:22</span><span class="slide-tag">Slide 1</span> <span class="visual">Title card</span></p>
+<blockquote>"Hello everyone. My name is Nityanand Gupta, and my project is titled 'When the Call Is a Clone.' In this project, I'll be studying how well voice-cloning detectors can identify AI-generated voices in real-world conditions."</blockquote>
+</div>
+
+<div class="segment">
+<p><span class="timecode">0:22&ndash;0:50</span><span class="slide-tag">Slide 2</span> <span class="visual">The FBI stat slide</span></p>
+<blockquote>"In 2025, the FBI reported over 890 million dollars lost to AI-enabled scams — many of them voice-cloning calls, where victims hear a cloned voice of a family member in distress. Most victims never even report it, so the real number is likely far higher."</blockquote>
+<p class="aside">Take a breath here before moving on.</p>
+</div>
+
+<div class="segment">
+<p><span class="timecode">0:50&ndash;1:22</span><span class="slide-tag">Slide 2&ndash;3</span> <span class="visual">The problem</span></p>
+<blockquote>"Every academic detector is trained and tested on clean, lab-generated synthetic speech. But a detector that performs well there can still fail on a cloning tool it has never seen, especially over a real phone call. So my project asks: which approach holds up better outside the lab, and why?"</blockquote>
+</div>
+
+<div class="segment">
+<p><span class="timecode">1:22&ndash;1:44</span><span class="slide-tag">Slide 4</span> <span class="visual">Approach diagram</span></p>
+<blockquote>"The course requires comparing a modern deep learning method against a classical one, on the same task. Both my models train on the same dataset — ASVspoof 2019 — so the comparison stays fair and controlled."</blockquote>
+</div>
+
+<div class="segment">
+<p><span class="timecode">1:44&ndash;2:29</span><span class="slide-tag">Slide 4</span> <span class="visual">Same diagram, point to each box as you speak</span></p>
+<blockquote>"The modern model, seventy percent, is wav2vec2 — a deep learning model for speech — fine-tuned to tell real voices from cloned ones. I've tested it on my laptop; it runs comfortably within my GPU's memory.
+<br><br>
+The classical model, thirty percent, extracts acoustic features called MFCCs, feeding them into an SVM and a GMM. This is the ASVspoof challenge's own baseline, so I have published numbers to check against."</blockquote>
+</div>
+
+<div class="segment">
+<p><span class="timecode">2:29&ndash;3:08</span><span class="slide-tag">Slide 5</span> <span class="visual">3-tier evaluation slide</span></p>
+<blockquote>"Here's the actual experiment. I test both models across three conditions: the standard lab test set; a dataset called In-the-Wild — real cloned audio from the internet, made by unseen tools; and that same audio through a simulated phone line.
+<br><br>
+Recent research shows these detectors lose real accuracy outside the lab. I want to measure how much, and explain why."</blockquote>
+</div>
+
+<div class="segment">
+<p><span class="timecode">3:08&ndash;3:39</span><span class="slide-tag">Slide 6</span> <span class="visual">Evaluation & feasibility slide</span></p>
+<blockquote>"This project succeeds if both models are fully trained and evaluated across all three conditions, using Equal Error Rate — the standard metric in this field. And this isn't speculative — I've tested both parts of this pipeline on my own laptop, so I know the plan is realistic."</blockquote>
+</div>
+
+<div class="segment">
+<p><span class="timecode">3:39&ndash;4:21</span><span class="slide-tag">Slide 7&ndash;8</span> <span class="visual">Timeline, then closing slide</span></p>
+<blockquote>"The classical model comes first, before the October mid-evaluation, since it's small and low-risk — an early, verifiable result. The deep learning model and full comparison follow, with time saved at the end for analysis and write-up.
+<br><br>
+This isn't just about which model scores higher — it's about whether either approach is ready for how voice-cloning fraud happens in the real world. Thank you."</blockquote>
+</div>
+
+<h2 class="section">Delivery Notes</h2>
+<ul>
+<li>Pitched at a medium level: real technical terms (wav2vec2, MFCC, SVM, GMM, Equal Error Rate) stay in, since you'll need to say them anyway, but sentences are kept complete and clear rather than either dumbed-down or dense.</li>
+<li>Total spoken word count is about 415 words. Even at a slow, careful pace (85 words per minute), that's about 4:52 — still under the 5:00 cap. At a normal pace (110&ndash;115 wpm) it finishes around 3:35&ndash;3:45, with comfortable room to spare either way.</li>
+<li>Take a breath at every full stop. There's no need to rush any line.</li>
+<li>Say the FBI number and "In-the-Wild" clearly and a little slower — those are the two ideas a viewer should remember most.</li>
+<li>If a specific word gives you trouble while practicing, swap it for a simpler one that means the same thing — meaning matters more than the exact word.</li>
+<li>Practice out loud once with a timer before recording, so you know your own real pace.</li>
+</ul>
+
+</body>
+</html>
