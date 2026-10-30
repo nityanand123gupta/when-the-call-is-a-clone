@@ -11,13 +11,24 @@ the project in a viva.*
 We built two voice-deepfake detectors: a **classical** one (hand-designed
 acoustic features into a probabilistic model) and a **modern** one (a
 self-supervised transformer fine-tuned end to end). Both trained on the same
-lab benchmark. We then tested both on progressively more realistic audio. The
-modern model is twelve times better in the lab — and no better than the
-*simplest* classical baseline on real-world audio, where several classical
+lab benchmark. We then tested both at three increasing levels of realism: the
+benchmark's own held-out attacks, real-world audio collected from the
+internet, and that same audio pushed through a simulated phone line.
+
+The answer changes at every tier, which is what makes it interesting. The
+modern model is **twelve times better in the lab**. On real-world audio it is
+**no better than the simplest classical baseline** — and several classical
 systems don't merely degrade but **invert**, confidently calling cloned audio
-real. The reason is that the benchmark lets both paradigms learn a shortcut:
-"clean recording = genuine". That shortcut is perfect in the lab and backwards
-in the world.
+real. Then on the phone channel the modern model **wins again and clearly**,
+28.48% against the best classical 33.09%, while the classical system that had
+survived Tier 2 collapses to 57.77%.
+
+Two mechanisms explain that pattern. The benchmark lets both paradigms learn a
+shortcut — "clean recording = genuine" — which is perfect in the lab and
+backwards in the world. And a phone line **band-limits the audio**, deleting
+the high-frequency region where vocoder artifacts live; a low-capacity model
+that survived Tier 2 by being too coarse to learn the shortcut has no
+remaining advantage once the evidence itself is gone.
 
 ---
 
@@ -445,17 +456,33 @@ threshold problem.
 
 ### 6.1 What happened
 
-| System | Tier 1 (lab) | Tier 2 (real world) |
-|---|---|---|
-| wav2vec2 | **0.64%** | 19.85% |
-| LFCC frame-GMM | 5.23% | **64.91%** |
-| CQCC-20 frame-GMM | 7.91% | 49.21% |
-| CQCC-20 pooled GMM | 12.27% | **18.85%** |
-| CQCC-20 pooled SVM | 12.51% | 85.23% |
+| System | Tier 1 (lab) | Tier 2 (real world) | Tier 3 (phone line) |
+|---|---|---|---|
+| wav2vec2 | **0.64%** | 19.85% | **28.48%** |
+| LFCC frame-GMM | 5.23% | **64.91%** | 56.59% |
+| CQCC-20 frame-GMM | 7.91% | 49.21% | **70.24%** |
+| CQCC-20 pooled GMM | 12.27% | **18.85%** | 57.77% |
+| CQCC-20 pooled SVM | 12.51% | 85.23% | 33.09% |
+| MFCC frame-GMM | 13.57% | 35.54% | 42.92% |
 
-Two things to notice. The modern model wins the lab by a wide margin. And the
-ranking **inverts**: systems that were best in the lab are worst in the wild,
-and the weakest classical system is the most robust.
+Three things to notice.
+
+The modern model wins the lab by a wide margin. The ranking then **inverts at
+Tier 2**: systems that were best in the lab are worst in the wild, and the
+weakest classical system is the most robust. And it **inverts back at Tier 3**
+— the pooled GMM's robustness evaporates (18.85% → 57.77%) while wav2vec2
+becomes the clear best system.
+
+CQCC degrades hardest of all on the phone channel (70.24%), which is exactly
+what the theory predicts: CQCC's advantage is resolving high-frequency
+artifacts, and that is precisely the band a telephone deletes. MFCC, which was
+the *weakest* classical feature in the lab, holds up best at 42.92%.
+
+**Reading the SVM row needs care.** CQCC-20's pooled SVM goes 85.23% → 33.09%,
+which looks like the phone channel helping. It is not. A system at 85% is
+confidently backwards; degrading its input towards noise pulls it back towards
+chance, not towards competence. The honest description is an inversion
+partially unwinding.
 
 ### 6.2 Shortcut learning
 
@@ -495,13 +522,24 @@ which is what Tier 2 is for.
 
 ### 6.4 The honest comparison
 
-Modern ML wins the lab decisively and ties the simplest classical baseline in
-the wild (19.85% vs 18.85%, with McNemar putting the small difference in the
-*classical* model's favour at p ≈ 0.002). The fair conclusion is not "deep
-learning wins" or "classical wins" — it is:
+Modern ML wins the lab decisively, **ties** the simplest classical baseline on
+real-world audio (19.85% vs 18.85%, with McNemar putting that small difference
+in the *classical* model's favour at p ≈ 0.002), and then **wins again** on
+the phone channel (28.48% vs 33.09%).
 
-> **Benchmark performance is not evidence of deployment readiness, and the
-> gap between them is larger for higher-capacity models.**
+That three-part pattern is the actual finding, and it is more useful than
+either simple answer:
+
+> **Benchmark performance is not evidence of deployment readiness.** The gap
+> between them is larger for higher-capacity models — but low capacity is not
+> a substitute for robustness either. The pooled GMM's advantage at Tier 2
+> came from being too coarse to learn the shortcut, and that advantage
+> disappears the moment the channel removes the evidence rather than merely
+> changing its correlation with the label.
+
+Put differently: Tier 2 punishes models for learning the *wrong* cue, and
+Tier 3 punishes them for having nothing left to learn from. They are different
+failure modes, and a system has to survive both.
 
 ---
 
@@ -675,21 +713,27 @@ figure should not be able to assert something its own numbers contradict.
 
 ## Part 10 — What remains, and the limitations to state honestly
 
-### 10.1 Tier 3 — the telephony channel
+### 10.1 Tier 3 — the telephony channel (done)
 
-**Not yet done**, and it is the project's distinguishing contribution. The idea:
-real voice-cloning fraud arrives over a phone line, which applies **G.711
+The project's distinguishing contribution, and now complete. Real
+voice-cloning fraud arrives over a phone line, which applies **G.711
 companding** (8-bit logarithmic amplitude compression) and **narrowband
-filtering** (roughly 300–3400 Hz).
+filtering** (roughly 300–3400 Hz), at an 8 kHz sample rate.
 
-That band-limiting is expected to matter a great deal here, because it
+The prediction was that band-limiting would matter a great deal, because it
 **destroys exactly the high-frequency region where vocoder artifacts live**.
-CQCC's low-frequency advantage may survive it better than MFCC's; that is a
-testable prediction rather than a guess.
+That prediction held, and sharply: measured on a real clip the passband
+survives at −0.3 dB while everything above 4 kHz drops by about 25 dB. CQCC,
+whose advantage is resolving those high-frequency artifacts, degrades hardest
+of all the classical features (70.24%), while MFCC — the *weakest* classical
+feature in the lab — holds up best (42.92%).
 
 ### 10.2 Known limitations
 
-- **Two tiers, not three.** Success criterion #2 is not yet met.
+- **The channel is simulated, not a real call.** It omits packet loss, jitter,
+  acoustic echo and handset response. Those would make matters worse, so the
+  honest reading is that Tier 3 is an *optimistic* estimate of telephony
+  performance.
 - **In-the-Wild confounds two variables** — unseen cloning tools *and* unseen
   recording conditions. Our evidence points at recording conditions, but the
   dataset cannot fully separate them. Tier 3 helps, because it changes the

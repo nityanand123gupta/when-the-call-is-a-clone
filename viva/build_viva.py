@@ -42,11 +42,13 @@ def load():
     ana = json.load(open(RESULTS / "analysis.json"))
     full = json.load(open(RESULTS / "fulllength_check_cqcc30.json"))
     rows = [dict(model=r["model"], feature=r["feature"],
-                 t1=r["tiers"]["eval"]["eer"], t2=r["tiers"]["itw"]["eer"])
+                 t1=r["tiers"]["eval"]["eer"], t2=r["tiers"]["itw"]["eer"],
+                 t3=r["tiers"].get("itwtel", {}).get("eer"))
             for r in cls]
     rows.append(dict(model="wav2vec2", feature="wav2vec2",
                      t1=mod["tiers"]["eval"]["eer"],
-                     t2=mod["tiers"]["itw"]["eer"]))
+                     t2=mod["tiers"]["itw"]["eer"],
+                     t3=mod["tiers"].get("itwtel", {}).get("eer")))
     return cls, mod, ana, full, rows
 
 
@@ -56,29 +58,39 @@ def name_of(r):
 
 
 def fig_dumbbell(rows):
-    d = sorted(rows, key=lambda r: r["t2"])
+    d = sorted(rows, key=lambda r: (r["t3"] if r["t3"] is not None
+                                     else r["t2"]))
     fig, ax = plt.subplots(figsize=(11, 5.6))
     ax.axvline(50, color=CRIT, ls="--", lw=1.6)
     ax.text(50.9, len(d) - 0.35, "50% = random guessing", color=CRIT,
             fontsize=10, fontweight="bold", va="top")
     for i, r in enumerate(d):
         c = COLOR[r["model"]]
-        ax.plot([r["t1"], r["t2"]], [i, i], color=c, lw=2.4, alpha=.75,
+        pts = [v for v in (r["t1"], r["t2"], r["t3"]) if v is not None]
+        ax.plot([min(pts), max(pts)], [i, i], color=c, lw=2.4, alpha=.5,
                 solid_capstyle="round", zorder=2)
         ax.scatter([r["t1"]], [i], s=58, facecolor=SURFACE, edgecolor=c,
                    lw=2, zorder=3)
         ax.scatter([r["t2"]], [i], s=64, color=c, zorder=3)
+        if r["t3"] is not None:
+            ax.scatter([r["t3"]], [i], s=82, color=c, marker="D",
+                       edgecolor=SURFACE, lw=1.3, zorder=4)
         ax.annotate(f"{r['t1']:.1f}", (r["t1"], i), xytext=(-8, 0),
                     textcoords="offset points", ha="right", va="center",
                     fontsize=9, color=INK2)
-        ax.annotate(f"{r['t2']:.1f}%", (r["t2"], i), xytext=(10, 0),
+        # anchor the bold value to the Tier 3 diamond itself: on the SVM
+        # rows Tier 2 is further right, so labelling max() would put the
+        # Tier 3 number beside the Tier 2 marker.
+        end = r["t3"] if r["t3"] is not None else r["t2"]
+        ax.annotate(f"{end:.1f}%", (end, i), xytext=(11, 0),
                     textcoords="offset points", ha="left", va="center",
                     fontsize=10, fontweight="bold", color=INK)
     ax.set_yticks(range(len(d)))
     ax.set_yticklabels([name_of(r) for r in d], fontsize=10)
     ax.set_xlim(-6, 105); ax.set_ylim(-0.7, len(d) - 0.3)
-    ax.set_xlabel("Equal Error Rate (%)    hollow = Tier 1 (lab)    "
-                  "filled = Tier 2 (real world)", fontsize=10.5, color=INK2)
+    ax.set_xlabel("Equal Error Rate (%)     ○ Tier 1 lab     "
+                  "● Tier 2 real world     ◆ Tier 3 phone line",
+                  fontsize=10.5, color=INK2)
     ax.grid(axis="x", color=GRID, lw=.9); ax.set_axisbelow(True)
     for s in ("top", "right", "left"):
         ax.spines[s].set_visible(False)

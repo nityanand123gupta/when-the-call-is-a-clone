@@ -10,9 +10,10 @@ the ones that must survive** — correctness, results, finding, explanation.
 
 ## The one sentence to land
 
-> *Modern ML is twelve times better in the lab, and no better than the
-> simplest classical baseline in the wild — because the benchmark lets both
-> learn "clean recording = genuine", and that cue reverses in the real world.*
+> *Modern ML is twelve times better in the lab, ties the simplest classical
+> baseline on real-world audio, and wins again over a phone line — because the
+> benchmark lets both learn "clean recording = genuine", that cue reverses in
+> the world, and the phone channel then deletes the evidence entirely.*
 
 Everything else is support for that.
 
@@ -73,20 +74,28 @@ Examiners respond well to a student who tested their own favourable result.
 ## Slide 8 — Results *(~75s)* ⭐
 Let the chart breathe for a moment before talking.
 
-Walk it: hollow = lab, filled = real world, the bar between is what was lost.
-Then the observation — **the systems clustered best on the left end up furthest
-right.** Point at the SVMs past 80%.
+Walk the three markers: hollow = lab, filled = real world, diamond = phone
+line. Rows are sorted by phone-line performance, so **the best system under the
+most realistic condition is at the bottom** — and it is wav2vec2.
+
+Then the observation: the systems clustered best on the left (lowest lab EER)
+end up scattered far right. Point at the SVMs past 80% at Tier 2.
 
 ## Slide 9 — The main finding *(~90s)* ⭐
-The headline: **in-domain strength predicts out-of-domain fragility.**
+The headline: **the answer changes at every tier.**
 
-Three beats:
+Four beats:
 1. Modern wins the lab — 0.64% vs 5.23%, twelve times better.
-2. It does not win the real world — 19.85% vs the pooled GMM's 18.85%.
-3. The lab leaders collapse; the SVMs invert entirely.
+2. It does **not** win on real-world audio — 19.85% vs the pooled GMM's
+   18.85%, with McNemar favouring the classical model at p ≈ 0.002.
+3. The lab leaders collapse there; the SVMs invert entirely past 80%.
+4. Through a phone line it **wins again, clearly** — 28.48% vs the best
+   classical 33.09%, while the pooled GMM that had survived Tier 2 falls to
+   57.77%.
 
-Then the line worth pausing on: *a 94-million-parameter transformer does not
-beat a 120-dimensional mean/std summary once the recording conditions change.*
+The line worth pausing on: *a 94-million-parameter transformer does not beat a
+120-dimensional summary once the recording conditions change — but it does
+once the channel starts deleting the evidence.*
 
 ## Slide 10 — Why it happens *(~90s)* ⭐
 The explanation, and the part that shows understanding rather than reporting.
@@ -99,7 +108,10 @@ Then the capacity argument: a 512-component GMM and an RBF SVM can both fit
 that shortcut in fine detail, so both collapse. The pooled GMM sees 120 numbers
 and cannot represent it sharply, so it degrades gracefully.
 
-**The weakest in-domain model generalises best.**
+**The weakest in-domain model generalises best at Tier 2** — but not at
+Tier 3. Being too coarse to learn the shortcut protects you from a cue that
+reverses; it does not help when the channel removes the evidence outright.
+Those are two different failure modes and a system has to survive both.
 
 ## Slide 11 — Evidence 1, score inversion *(~45s)*
 An EER above 50% isn't just poor — the detector is systematically wrong. The
@@ -139,13 +151,14 @@ you read the reference implementation instead of guessing:
 Offer the others if asked.
 
 ## Slide 16 — Status *(~60s)* ⭐
-**Name the gap yourself.** Tier 3 is not started, and your own timeline had it
-at 18–27 October.
+**All three tiers are done** — Tier 3 included, which your timeline had at
+18–27 October. Name the one remaining proposal item yourself: attention
+inspection on misclassified clips.
 
 Then the frame: the mid-eval promise was a baseline-validated classical model
-plus *preliminary* in-domain modern results. Delivered that, plus the complete
-Tier 2 comparison, a control experiment, and significance testing — none of
-which was promised yet. Tier 3 is inference-only on already-trained models.
+plus *preliminary* in-domain modern results. Delivered that, plus all three
+evaluation tiers, a control experiment, significance testing and the feature
+ablation — none of which was promised yet.
 
 Naming it first is much stronger than being asked.
 
@@ -180,9 +193,14 @@ No — McNemar on paired per-clip decisions, p < 0.001 for every headline gap an
 p ≈ 0.002 for the closest one. Slide 13.
 
 **"What's the practical takeaway?"**
-Benchmark performance is not deployment readiness, and the gap is *wider* for
-higher-capacity models. If you're deploying a detector on phone audio, test on
-phone audio — which is exactly what Tier 3 does.
+Benchmark performance is not deployment readiness. If you're deploying on
+phone audio, test on phone audio — and our Tier 3 says the deep model is the
+one to use there, which is the opposite of what Tier 2 alone would suggest.
+
+**"The SVM improves at Tier 3 — does the codec help?"**
+No, and this is worth getting right. A system at 85% EER is confidently
+backwards. Degrading its input towards noise pulls it back towards chance, not
+towards competence. It is an inversion partially unwinding.
 
 ---
 

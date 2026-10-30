@@ -154,6 +154,9 @@ def build():
 
     w2v_t1 = mod["tiers"]["eval"]["eer"]
     w2v_t2 = mod["tiers"]["itw"]["eer"]
+    w2v_t3 = mod["tiers"].get("itwtel", {}).get("eer")
+    best_t3 = min((r for r in cls if "itwtel" in r["tiers"]),
+                  key=lambda r: r["tiers"]["itwtel"]["eer"], default=None)
     best_cls = min(cls, key=lambda r: r["tiers"]["eval"]["eer"])
     pg = g("pooled-GMM", "cqcc20")
 
@@ -326,8 +329,8 @@ def build():
         ("The lab leaders collapse",
          "Frame GMMs fall to chance; the SVMs invert\n"
          "completely at 80–89% EER", RED)]):
-        y = Inches(3.1 + i * 1.15)
-        tb(s, Inches(.65), y, Inches(6.1), Inches(.35), hd, size=15,
+        y = Inches(2.95 + i * 1.02)
+        tb(s, Inches(.65), y, Inches(6.1), Inches(.35), hd, size=14,
            bold=True, color=col)
         tb(s, Inches(.65), y + Inches(.36), Inches(6.1), Inches(.7), bd,
            size=13.5, color=INK2)
@@ -460,9 +463,10 @@ def build():
         ["Baseline validation vs published EER", "Done — within 0.6 pp"],
         ["Modern arm: wav2vec2-base fine-tuned", "Done — Tier 1 0.64%"],
         ["Tier 1 (in-domain) and Tier 2 (In-the-Wild)", "Done — ahead of plan"],
+        ["Tier 3 (telephony channel)", "Done — all 13 systems"],
         ["EER, F1, per-attack, bootstrap CIs, McNemar", "Done"],
         ["Feature ablation and t-SNE", "Done"],
-        ["Tier 3 — telephony codec", "NOT STARTED — next"],
+        
         ["Attention inspection on misclassified clips", "Not started"],
     ], col_w=[Inches(7.4), Inches(4.5)], size=12.5)
     callout(s, Inches(.7), Inches(5.6), Inches(11.9), Inches(1.3),
