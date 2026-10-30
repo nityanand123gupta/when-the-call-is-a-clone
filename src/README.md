@@ -99,7 +99,7 @@ stop — nothing downstream will be trustworthy.
 Runs `features.py` over all four splits (153,240 clips, about 35 minutes,
 writes ~28 GB). Safe to re-run: anything already cached is skipped.
 
-### 4. `train_classical.py` — the classical (30%) arm
+### 4. `classical.py` — the classical (30%) arm
 Runs **two** experiments, because the proposal asks for two things that differ:
 
 - **Pooled GMM + SVM** — the proposal's configuration, the headline classical
@@ -111,12 +111,12 @@ Runs **two** experiments, because the proposal asks for two things that differ:
 Running only the pooled version would have made a correct implementation look
 like a failed validation, which is exactly why both are here.
 
-### 5. `train_wav2vec2.py` — the modern (70%) arm
+### 5. `wav2vec2.py` — the modern (70%) arm
 Fine-tunes `wav2vec2-base` end to end, then scores Tier 1 and Tier 2. Audio is
 streamed in blocks rather than loaded all at once, because a whole split can be
 4.4 GB and will not fit alongside the model on a 16 GB machine.
 
-### 6. `run_analysis.py` — is any of this statistically real?
+### 6. `analysis.py` — is any of this statistically real?
 McNemar's test between systems, plus the feature ablation (does the delta part
 of the feature vector actually help, and does the answer change out of domain?).
 
@@ -129,7 +129,7 @@ if you want the results rather than the code.**
 
 ## Extra experiments
 
-### `experiment_windowing.py` — a control experiment
+### `windowing_control.py` — a control experiment
 All three of our frame-level GMMs scored *better* than their published
 baselines. Three out of three in the same direction is systematic, not luck, so
 it needed testing rather than explaining away.
@@ -140,7 +140,7 @@ and scores identical clips. Result: without the window the EER gets *worse*
 (15.50% vs 8.95%). The suspicion was wrong, which is the useful outcome — it
 means the match to the published figure is genuine.
 
-### `experiment_tsne.py` — what the neural network learned
+### `tsne_embeddings.py` — what the neural network learned
 Projects wav2vec2's internal representation down to 2-D. On the lab benchmark
 the real and cloned clips sit in nearly separate regions; on real-world audio
 the same model's representation is thoroughly mixed. It shows the failure in
@@ -154,9 +154,9 @@ the model's own feature space rather than only in a score.
 2. `data.py` — the fair-comparison argument lives here
 3. `metrics.py` — understand EER before looking at any result
 4. `cqcc.py` — the most interesting algorithm in the project
-5. `train_classical.py` — why there are two experiments, not one
-6. `train_wav2vec2.py` — the modern side
-7. `experiment_windowing.py` — how we checked our own good result
+5. `classical.py` — why there are two experiments, not one
+6. `wav2vec2.py` — the modern side
+7. `windowing_control.py` — how we checked our own good result
 
 For the theory behind all of it — what a cepstrum actually is, why EER instead
 of accuracy, how EM works, what shortcut learning means — see

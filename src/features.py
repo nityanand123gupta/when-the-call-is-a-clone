@@ -166,8 +166,11 @@ def _init_worker():
 
 def _run_chunk(payload):
     """Decode a chunk of clips and extract every requested family."""
-    kinds, items, is_path, want_frames = payload
+    kinds, items, is_path, want_frames, codec = payload
     from data import decode, read_file, fix_length
+    telephony = None
+    if codec:
+        from telephony import apply_telephony as telephony
 
     n = len(items)
     pooled = {k: np.empty((n, pooled_dim(k)), dtype=np.float32) for k in kinds}
@@ -176,7 +179,10 @@ def _run_chunk(payload):
               if want_frames else None)
 
     for i, item in enumerate(items):
-        wav = fix_length(read_file(item) if is_path else decode(item))
+        raw = read_file(item) if is_path else decode(item)
+        if telephony is not None:
+            raw = telephony(raw)
+        wav = fix_length(raw)
         got = extract_all_frames(wav, kinds=kinds)
         for k in kinds:
             f = got[k]
@@ -235,7 +241,9 @@ def extract_split(dataset_obj, dataset, split, kinds=ALL_KINDS,
                 frames_path(dataset, split, k), mode="w+", dtype=np.float16,
                 shape=(n, frames_dim(k), SPECS[k]["n_frames"]))
 
-    jobs = [(todo, c, is_path, want_frames) for c in _chunks(items, chunk_size)]
+    codec = bool(getattr(dataset_obj, "apply_codec", False))
+    jobs = [(todo, c, is_path, want_frames, codec)
+            for c in _chunks(items, chunk_size)]
     gb = sum(n * frames_dim(k) * SPECS[k]["n_frames"] * 2 for k in todo) / 1e9
     print(f"  {dataset}/{split}: {n} clips x {'+'.join(todo)} "
           f"over {workers} procs" + (f", frames ~{gb:.1f} GB" if want_frames else ""))
@@ -271,8 +279,42 @@ def load_frames(dataset, split, kind, mmap=True):
                    mmap_mode="r" if mmap else None)
 
 
+def extract_all_splits(kinds=ALL_KINDS, want_frames=True):
+    """Extract features for every split the project uses.
+
+    Lives here rather than in a separate driver script: this module already
+    owns extraction, and a one-function wrapper does not deserve its own file.
+    Splits are opened lazily so no audio is read when the cache is warm.
+    """
+    import time
+    from data import ASVspoofSplit, InTheWild, InTheWildTelephony
+
+    splits = [
+        (lambda: ASVspoofSplit("train", lazy=True), "asv", "train"),
+        (lambda: ASVspoofSplit("dev", lazy=True), "asv", "dev"),
+        (lambda: ASVspoofSplit("eval", lazy=True), "asv", "eval"),
+        (InTheWild, "itw", "all"),
+        (InTheWildTelephony, "itwtel", "all"),
+    ]
+    t0 = time.time()
+    bar = "=" * 72
+    for make, dataset, split in splits:
+        print(f"\n{bar}", flush=True)
+        source = make()
+        print(f"  {source.summary()}", flush=True)
+        extract_split(source, dataset, split, kinds=kinds,
+                      want_frames=want_frames)
+        del source
+    print(f"\n{bar}\nALL DONE in {(time.time()-t0)/60:.1f} min\n{bar}")
+
+
 if __name__ == "__main__":
     warnings.filterwarnings("ignore")
+    import sys
+    if "--extract" in sys.argv:
+        extract_all_splits()
+        raise SystemExit(0)
+
     rng = np.random.default_rng(0)
     noise = rng.normal(0, 0.1, SAMPLE_RATE * 4).astype(np.float32)
     tone = np.sin(2 * np.pi * 440 *

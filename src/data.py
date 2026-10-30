@@ -171,6 +171,26 @@ class ASVspoofSplit:
                 break
         return [out[int(i)] for i in indices]
 
+    def iter_byte_blocks(self, block=3000):
+        """Yield (start, bytes_list) over the split in one pass.
+
+        load_subset_bytes restarts the parquet scan each time it is called,
+        so asking for 24 sequential blocks re-reads the file 24 times. This
+        walks it once and hands out blocks as it goes, which is what any
+        sequential pass over a split actually wants.
+        """
+        pf = pq.ParquetFile(PARQUET[self.split])
+        buf, start = [], 0
+        for batch in pf.iter_batches(batch_size=256, columns=["audio"]):
+            for r in batch.column("audio").to_pylist():
+                buf.append(r["bytes"] if isinstance(r, dict) else r)
+                if len(buf) == block:
+                    yield start, buf
+                    start += len(buf)
+                    buf = []
+        if buf:
+            yield start, buf
+
     def iter_batches(self, batch_size=256):
         """Stream (waveforms, labels, attacks, keys) without holding it all.
 
@@ -222,6 +242,30 @@ class InTheWild:
     def summary(self):
         n_sp = int((self.labels == SPOOF).sum())
         return (f"in-the-wild: {len(self)} clips "
+                f"({len(self) - n_sp} bonafide / {n_sp} spoof)")
+
+
+class InTheWildTelephony(InTheWild):
+    """Tier 3 — the same In-the-Wild clips, pushed through a phone line.
+
+    Deliberately the *same clips* as Tier 2, so the only thing that changes
+    between the two tiers is the channel. Any drop from Tier 2 to Tier 3 is
+    therefore attributable to the telephony simulation and nothing else:
+    same speakers, same cloning tools, same recordings.
+
+    The codec is applied on read rather than written to disk as a second copy
+    of the dataset, which would cost another 8 GB for no benefit.
+    """
+
+    apply_codec = True          # extract_split checks this flag
+
+    def read(self, i):
+        from telephony import apply_telephony
+        return apply_telephony(super().read(i))
+
+    def summary(self):
+        n_sp = int((self.labels == SPOOF).sum())
+        return (f"in-the-wild + telephony: {len(self)} clips "
                 f"({len(self) - n_sp} bonafide / {n_sp} spoof)")
 
 

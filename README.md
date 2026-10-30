@@ -137,14 +137,14 @@ about 20 minutes rather than two hours.
 │   ├── verify_mirror.py           check downloaded audio against the protocol
 │   ├── verify_data.py             check environment + datasets are ready
 │   ├── extract_features.py        compute features for all 153,240 clips
-│   ├── train_classical.py         the classical 30% arm
-│   ├── train_wav2vec2.py          the modern 70% arm
-│   ├── run_analysis.py            significance testing + feature ablation
+│   ├── classical.py         the classical 30% arm
+│   ├── wav2vec2.py          the modern 70% arm
+│   ├── analysis.py            significance testing + feature ablation
 │   ├── make_report.py             build results/mid_eval_report.html
 │   │
 │   │   ── extra experiments ──
-│   ├── experiment_windowing.py    does the 4-second window flatter us?
-│   └── experiment_tsne.py         what did the neural network learn?
+│   ├── windowing_control.py    does the 4-second window flatter us?
+│   └── tsne_embeddings.py         what did the neural network learn?
 │
 ├── viva/                     presentation deck + theory guide
 ├── reference/CQCC/           attribution for the ported CQCC algorithm

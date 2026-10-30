@@ -66,32 +66,32 @@ STAGES = [
      lambda: False),
 
     ("extract", "Extract MFCC / CQCC-20 / CQCC-30 / LFCC, pooled + frame-level",
-     [[PY, "-u", str(SRC / "extract_features.py")]],
+     [[PY, "-u", str(SRC / "features.py"), "--extract"]],
      features_cached),
 
     ("classical", "Pooled GMM + SVM (proposal config) and frame-level GMM (baseline)",
      [c for k in FEATURES for c in (
-         [PY, "-u", str(SRC / "train_classical.py"), "--kinds", k, "--skip-frame"],
-         [PY, "-u", str(SRC / "train_classical.py"), "--kinds", k,
+         [PY, "-u", str(SRC / "classical.py"), "--kinds", k, "--skip-frame"],
+         [PY, "-u", str(SRC / "classical.py"), "--kinds", k,
           "--skip-svm", "--skip-pooled-gmm"])],
      classical_done),
 
     ("windowing", "Control: 4-second window vs native-length audio",
-     [[PY, "-u", str(SRC / "experiment_windowing.py"), "--kind", "cqcc30",
+     [[PY, "-u", str(SRC / "windowing_control.py"), "--kind", "cqcc30",
        "--no-extract"]],
      lambda: (RESULTS / "fulllength_check_cqcc30.json").exists()),
 
     ("wav2vec2", "Fine-tune wav2vec2-base, then score Tier 1 and Tier 2",
-     [[PY, "-u", str(SRC / "train_wav2vec2.py"), "--epochs", "3",
+     [[PY, "-u", str(SRC / "wav2vec2.py"), "--epochs", "3",
        "--batch-size", "16", "--accum", "2"]],
      lambda: (RESULTS / "modern_results.json").exists()),
 
     ("analysis", "McNemar significance testing and feature ablation",
-     [[PY, "-u", str(SRC / "run_analysis.py")]],
+     [[PY, "-u", str(SRC / "analysis.py")]],
      lambda: (RESULTS / "analysis.json").exists()),
 
     ("tsne", "t-SNE of the fine-tuned wav2vec2 embeddings",
-     [[PY, "-u", str(SRC / "experiment_tsne.py")]],
+     [[PY, "-u", str(SRC / "tsne_embeddings.py")]],
      lambda: (RESULTS / "tsne_embeddings.png").exists()),
 
     ("report", "Build the HTML results report",

@@ -244,19 +244,42 @@ Two representations per family, because the project runs two experiments:
 * **frames** `(n_clips, 3·n_ceps, T)` — per-frame. Feeds the additional
   frame-level GMM that reproduces the official baseline recipe.
 
-153,240 clips across four splits, ~35 minutes, 28 GB.
+185,019 clips across five splits, ~40 minutes, 33 GB.
 
 > **Already extracted?** `extract_split` checks the cache per
 > (dataset, split, family) and skips anything present, so re-running this
-> cell costs seconds rather than 35 minutes. Nothing is recomputed unless
+> cell costs seconds rather than 40 minutes. Nothing is recomputed unless
 > `data/cache/` is deleted.
 
-> Each worker is pinned to a single BLAS thread. Without that, numpy spawns
-> its own thread pool inside all 16 processes and they fight over 20 cores —
-> it cost a **5x** slowdown (16 clips/s vs 85)."""),
-    code("""!python ../src/extract_features.py"""),
+Two details worth noticing in the cell below. The ASVspoof splits are opened
+with `lazy=True`, which indexes the clips and reads their labels **without
+pulling any audio into memory** — `extract_split` loads audio only if
+something actually needs extracting, and loading a whole split eagerly costs
+up to 4.4 GB. And `InTheWildTelephony` is Tier 3: the same clips as Tier 2
+with a simulated phone channel applied as they are read, so the only
+difference between the two tiers is the channel itself.
+
+> Inside `extract_split`, each worker process is pinned to a single BLAS
+> thread. Without that, numpy spawns its own thread pool inside all 16
+> processes and they fight over 20 cores — a **5x** slowdown
+> (16 clips/s versus 85)."""),
+    code("""from data import ASVspoofSplit, InTheWild, InTheWildTelephony
+from features import extract_split, ALL_KINDS
+
+SPLITS = [
+    (ASVspoofSplit("train", lazy=True), "asv",    "train"),   # fit the models
+    (ASVspoofSplit("dev",   lazy=True), "asv",    "dev"),     # tuning
+    (ASVspoofSplit("eval",  lazy=True), "asv",    "eval"),    # Tier 1
+    (InTheWild(),                       "itw",    "all"),     # Tier 2
+    (InTheWildTelephony(),              "itwtel", "all"),     # Tier 3
+]
+
+for source, dataset, split in SPLITS:
+    print(f"\\n{source.summary()}")
+    extract_split(source, dataset, split, kinds=ALL_KINDS, want_frames=True)"""),
     code("""from features import load_pooled, load_frames, ALL_KINDS
-for ds, sp in (("asv","train"), ("asv","dev"), ("asv","eval"), ("itw","all")):
+for ds, sp in (("asv","train"), ("asv","dev"), ("asv","eval"),
+               ("itw","all"), ("itwtel","all")):
     for k in ALL_KINDS:
         P, F = load_pooled(ds, sp, k), load_frames(ds, sp, k)
         print(f"{ds}/{sp:5s} {k:7s} pooled{str(P.shape):14s} frames{F.shape}")"""),
@@ -321,10 +344,10 @@ for k in ("cqcc20", "cqcc30", "mfcc", "lfcc"):
         continue
     print(f"\\n{'='*70}\\n{k}\\n{'='*70}")
     if need_pooled:
-        subprocess.run([sys.executable, "-u", "../src/train_classical.py",
+        subprocess.run([sys.executable, "-u", "../src/classical.py",
                         "--kinds", k, "--skip-frame"])
     if need_frame:
-        subprocess.run([sys.executable, "-u", "../src/train_classical.py",
+        subprocess.run([sys.executable, "-u", "../src/classical.py",
                         "--kinds", k, "--skip-svm", "--skip-pooled-gmm"])"""),
     md("""## Results"""),
     code("""import json, pandas as pd
@@ -357,7 +380,7 @@ All three frame-level GMMs came in *better* than published. Three out of three
 in the same direction is systematic, so it was tested rather than explained
 away: the CQCC-30 GMM was rebuilt on **native-length audio**, changing nothing
 else. Both configurations are scored on exactly the same clips."""),
-    code("""!python ../src/experiment_windowing.py --kind cqcc30 --no-extract"""),
+    code("""!python ../src/windowing_control.py --kind cqcc30 --no-extract"""),
     md("""---
 **Next:** `04_modern_wav2vec2.ipynb`."""),
 ])
@@ -380,7 +403,7 @@ The 70% arm, exactly as the proposal specifies:
   known to destroy pretrained representations"""),
     code(HEADER),
     code("""import torch
-from train_wav2vec2 import Wav2Vec2Detector
+from wav2vec2 import Wav2Vec2Detector
 m = Wav2Vec2Detector()
 tot = sum(p.numel() for p in m.parameters())
 trn = sum(p.numel() for p in m.parameters() if p.requires_grad)
@@ -426,7 +449,7 @@ else:
            else ["--epochs", "3", "--batch-size", "16", "--accum", "2"])
     print("training from scratch..." if not ckpt.exists()
           else "scoring both tiers from the saved checkpoint...")
-    subprocess.run([sys.executable, "-u", "../src/train_wav2vec2.py"] + cmd)"""),
+    subprocess.run([sys.executable, "-u", "../src/wav2vec2.py"] + cmd)"""),
     md("""## Results"""),
     code("""import json, pandas as pd
 from config import RESULTS
@@ -611,7 +634,7 @@ compared pairwise on identical clips."""),
     code("""import subprocess, sys, json
 from config import RESULTS
 if not (RESULTS / "analysis.json").exists():
-    subprocess.run([sys.executable, "-u", "../src/run_analysis.py"])
+    subprocess.run([sys.executable, "-u", "../src/analysis.py"])
 A = json.load(open(RESULTS / "analysis.json"))
 
 mc = pd.DataFrame(A["mcnemar"])
@@ -658,7 +681,7 @@ weights."""),
 from IPython.display import Image, display
 png = RESULTS / "tsne_embeddings.png"
 if not png.exists():
-    subprocess.run([sys.executable, "-u", "../src/experiment_tsne.py"])
+    subprocess.run([sys.executable, "-u", "../src/tsne_embeddings.py"])
 display(Image(str(png)))"""),
     md("""On the lab benchmark the classes occupy nearly disjoint regions —
 that is what a 0.64% EER looks like geometrically. On real-world audio the
