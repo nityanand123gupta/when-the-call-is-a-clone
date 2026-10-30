@@ -1,0 +1,159 @@
+<!DOCTYPE html><html><head><meta charset='utf-8'><title>PRESENTATION_NOTES</title><style>body{font-family:Georgia,serif;max-width:860px;margin:0 auto;padding:40px 28px;line-height:1.62;color:#1a1a1a}
+h1{font-size:27px;color:#10233d;border-bottom:2px solid #10233d;padding-bottom:8px}
+h2{font-size:21px;color:#10233d;margin-top:34px;border-bottom:1px solid #d8d8d8;padding-bottom:5px}
+h3{font-size:16.5px;color:#2a4a6d;margin-top:22px}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:14px}
+th,td{border:1px solid #d8d8d8;padding:7px 10px;text-align:left}
+th{background:#10233d;color:#fff}
+tr:nth-child(even){background:#f7f7f5}
+code{background:#eef0f2;padding:1px 5px;border-radius:3px;font-size:13px}
+blockquote{border-left:4px solid #2a78d6;margin:14px 0;padding:8px 16px;background:#f3f6fa;font-style:normal}
+strong{color:#10233d}
+</style></head><body><h1 id="presentation-notes-what-to-say-slide-by-slide">Presentation Notes — what to say, slide by slide</h1>
+<p><strong>Deck:</strong> <code>mid_eval_presentation.pptx</code> (17 slides)
+<strong>Target:</strong> 10–12 minutes, leaving room for questions.</p>
+<p>Slides 1–9 are the spine. If you are cut short, <strong>slides 6, 8, 9 and 10 are
+the ones that must survive</strong> — correctness, results, finding, explanation.</p>
+<hr />
+<h2 id="the-one-sentence-to-land">The one sentence to land</h2>
+<blockquote>
+<p><em>Modern ML is twelve times better in the lab, and no better than the
+simplest classical baseline in the wild — because the benchmark lets both
+learn "clean recording = genuine", and that cue reverses in the real world.</em></p>
+</blockquote>
+<p>Everything else is support for that.</p>
+<hr />
+<h2 id="slide-1-title-15s">Slide 1 — Title <em>(~15s)</em></h2>
+<p>Name, project, that it's the mid-evaluation. Don't linger.</p>
+<h2 id="slide-2-the-problem-60s">Slide 2 — The problem <em>(~60s)</em></h2>
+<p>Lead with the $893M figure, then immediately make it concrete: this is a phone
+call with a cloned relative's voice, not a lab artifact. Then the pivot that
+sets up the whole project — <strong>every benchmark in this field is built on clean
+studio audio, which may not be what deployment looks like.</strong></p>
+<h2 id="slide-3-the-question-45s">Slide 3 — The question <em>(~45s)</em></h2>
+<p>State the question, then the two paradigms. The sentence that matters:
+<em>"both train on identical data and see byte-identical audio, so any difference
+is the paradigm, not the preprocessing."</em> That's what makes it an experiment
+rather than two models side by side.</p>
+<h2 id="slide-4-approach-45s">Slide 4 — Approach <em>(~45s)</em></h2>
+<p>Walk the diagram left to right. Emphasise: <strong>train once on lab data, then
+evaluate both unmodified at increasing realism.</strong> Nothing is retrained per
+tier — that's what makes degradation meaningful.</p>
+<h2 id="slide-5-data-and-tiers-60s">Slide 5 — Data and tiers <em>(~60s)</em></h2>
+<p>The point to make: <strong>the generalisation test is built into the data.</strong> Training
+sees 6 attack algorithms; Tier 1 uses 13 completely different ones; Tier 2 uses
+tools nobody catalogued.</p>
+<p>Mention the verification in one line — <em>"the audio mirror was checked
+clip-by-clip against the official protocols, zero mismatches"</em> — then move on.
+It signals rigour without spending time.</p>
+<h2 id="slide-6-is-the-implementation-correct-75s">Slide 6 — Is the implementation correct? <em>(~75s)</em> ⭐</h2>
+<p><strong>Do not skip this.</strong> Everything downstream is worthless if the pipeline is
+wrong, and this is success criterion #1.</p>
+<p>CQCC-30 at 8.97% against a published 9.57% — within 0.6 points. Then the bonus:
+this also answered an open question about whether the baseline used 20 or 30
+coefficients. 30 tracks it far more closely.</p>
+<p>If asked why two configurations: the proposal asked for pooled features <em>and</em>
+the official baseline recipe, and those are different systems. Only the
+frame-level one produces the published numbers, so only it can validate.</p>
+<h2 id="slide-7-are-we-beating-it-unfairly-75s">Slide 7 — Are we beating it unfairly? <em>(~75s)</em> ⭐</h2>
+<p>This is the slide that distinguishes a careful project from a lucky one.</p>
+<p>Three out of three results beat published. <strong>Three out of three in the same
+direction is systematic, not noise</strong> — so we tested it rather than explaining
+it away. Hypothesis: the 4-second window flatters the numbers. Result:
+removing the window made things <em>worse</em>, 15.50% vs 8.95%.</p>
+<p>Say plainly: <strong>"the hypothesis was wrong, which is the useful outcome."</strong>
+Examiners respond well to a student who tested their own favourable result.</p>
+<h2 id="slide-8-results-75s">Slide 8 — Results <em>(~75s)</em> ⭐</h2>
+<p>Let the chart breathe for a moment before talking.</p>
+<p>Walk it: hollow = lab, filled = real world, the bar between is what was lost.
+Then the observation — <strong>the systems clustered best on the left end up furthest
+right.</strong> Point at the SVMs past 80%.</p>
+<h2 id="slide-9-the-main-finding-90s">Slide 9 — The main finding <em>(~90s)</em> ⭐</h2>
+<p>The headline: <strong>in-domain strength predicts out-of-domain fragility.</strong></p>
+<p>Three beats:
+1. Modern wins the lab — 0.64% vs 5.23%, twelve times better.
+2. It does not win the real world — 19.85% vs the pooled GMM's 18.85%.
+3. The lab leaders collapse; the SVMs invert entirely.</p>
+<p>Then the line worth pausing on: <em>a 94-million-parameter transformer does not
+beat a 120-dimensional mean/std summary once the recording conditions change.</em></p>
+<h2 id="slide-10-why-it-happens-90s">Slide 10 — Why it happens <em>(~90s)</em> ⭐</h2>
+<p>The explanation, and the part that shows understanding rather than reporting.</p>
+<p>In ASVspoof: genuine = clean studio, fake = synthesiser. So <strong>"clean" predicts
+"genuine" almost perfectly</strong> — a shortcut, and both paradigms take it. In the
+wild it reverses: genuine audio is noisy podcasts, the fakes are polished TTS.</p>
+<p>Then the capacity argument: a 512-component GMM and an RBF SVM can both fit
+that shortcut in fine detail, so both collapse. The pooled GMM sees 120 numbers
+and cannot represent it sharply, so it degrades gracefully.</p>
+<p><strong>The weakest in-domain model generalises best.</strong></p>
+<h2 id="slide-11-evidence-1-score-inversion-45s">Slide 11 — Evidence 1, score inversion <em>(~45s)</em></h2>
+<p>An EER above 50% isn't just poor — the detector is systematically wrong. The
+distributions are cleanly separated, the wrong way round.</p>
+<p>Pre-empt the obvious challenge: <em>"we checked the labels against the published
+split first — exact match."</em></p>
+<h2 id="slide-12-evidence-2-t-sne-45s">Slide 12 — Evidence 2, t-SNE <em>(~45s)</em></h2>
+<p>Same model, same weights, two domains. Nearly disjoint on the benchmark;
+heavily intermingled in the wild.</p>
+<p>The sentence: <strong>"the model hasn't just lost accuracy — its feature space has
+stopped being organised by the thing we care about."</strong></p>
+<h2 id="slide-13-evidence-3-mcnemar-45s">Slide 13 — Evidence 3, McNemar <em>(~45s)</em></h2>
+<p>Why test at all: 19.85% vs 18.85% could be noise on 31,000 clips. McNemar
+compares per-clip decisions on the same data, so it's a paired test.</p>
+<p>The result: p ≈ 0.002 — real, and <strong>in the classical model's favour.</strong></p>
+<h2 id="slide-14-evidence-4-ablation-45s">Slide 14 — Evidence 4, ablation <em>(~45s)</em></h2>
+<p>The interesting bit isn't which feature wins, it's that <strong>adding the first
+derivative helps in the lab and hurts in the wild.</strong> Velocity partly encodes
+recording conditions. Same inversion across filterbanks: LFCC best in the lab,
+worst in the wild; MFCC the reverse.</p>
+<h2 id="slide-15-difficulties-60s">Slide 15 — Difficulties <em>(~60s)</em></h2>
+<p>Don't read all four. Pick the CQCC one — it's the most interesting and shows
+you read the reference implementation instead of guessing:</p>
+<blockquote>
+<p><em>A plain constant-Q filter at 15.6 Hz needs 8.8 seconds of audio. Our clips
+are 4. The official implementation uses a variable-Q transform with a
+bandwidth offset that shortens it to 0.29 seconds. That parameter looks like
+a detail and is actually what makes the feature computable at all.</em></p>
+</blockquote>
+<p>Offer the others if asked.</p>
+<h2 id="slide-16-status-60s">Slide 16 — Status <em>(~60s)</em> ⭐</h2>
+<p><strong>Name the gap yourself.</strong> Tier 3 is not started, and your own timeline had it
+at 18–27 October.</p>
+<p>Then the frame: the mid-eval promise was a baseline-validated classical model
+plus <em>preliminary</em> in-domain modern results. Delivered that, plus the complete
+Tier 2 comparison, a control experiment, and significance testing — none of
+which was promised yet. Tier 3 is inference-only on already-trained models.</p>
+<p>Naming it first is much stronger than being asked.</p>
+<h2 id="slide-17-close-20s">Slide 17 — Close <em>(~20s)</em></h2>
+<p>Read the line, then stop and invite questions.</p>
+<hr />
+<h2 id="handling-the-hard-questions">Handling the hard questions</h2>
+<p><strong>"Why is your classical model beating the published baseline?"</strong>
+Best question they can ask, and you tested it. Go to slide 7.</p>
+<p><strong>"Isn't 0.64% suspiciously good?"</strong>
+In-domain, on a benchmark, with a 94M-parameter pretrained model — it's in
+line with the literature. The point of the project is that <strong>this number is not
+evidence of deployment readiness</strong>, which Tier 2 demonstrates.</p>
+<p><strong>"Your dev EER is 0.13%. Overfitting?"</strong>
+Dev contains the same six attack algorithms as training, so near-perfect dev
+performance is expected and not informative. Tier 1 is the honest in-domain
+number because all 13 attacks there are unseen.</p>
+<p><strong>"Why not just train on In-the-Wild?"</strong>
+That would defeat the experiment — the question is whether a lab-trained
+detector transfers. Training on it would also leave nothing to test on. It's
+the right <em>augmentation</em> idea though, and that's the natural next step:
+augment with codecs and noise so "clean" stops predicting "genuine".</p>
+<p><strong>"Is the ranking inversion just noise?"</strong>
+No — McNemar on paired per-clip decisions, p &lt; 0.001 for every headline gap and
+p ≈ 0.002 for the closest one. Slide 13.</p>
+<p><strong>"What's the practical takeaway?"</strong>
+Benchmark performance is not deployment readiness, and the gap is <em>wider</em> for
+higher-capacity models. If you're deploying a detector on phone audio, test on
+phone audio — which is exactly what Tier 3 does.</p>
+<hr />
+<h2 id="before-you-walk-in">Before you walk in</h2>
+<ul>
+<li>Open <code>results/mid_eval_report.html</code> in a tab — every table and chart, backup
+  for any number you're asked about.</li>
+<li>Know these six cold: <strong>0.64 / 19.85</strong> (modern), <strong>8.97 vs 9.57</strong> (validation),
+  <strong>18.85</strong> (best classical in the wild), <strong>88.9</strong> (worst inversion).</li>
+<li>Have the one sentence ready. If you only get thirty seconds, say that.</li>
+</ul></body></html>

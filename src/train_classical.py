@@ -16,7 +16,7 @@ EXPERIMENT 2 — the official ASVspoof baseline recipe (validation)
 Both experiments are fit on train, tuned on dev, and reported on the eval
 split (Tier 1) and In-the-Wild (Tier 2).
 
-    python src/classical.py [--kinds mfcc,cqcc20] [--skip-frame] [--skip-svm]
+    python src/train_classical.py [--kinds mfcc,cqcc20] [--skip-frame] [--skip-svm]
 """
 import os
 

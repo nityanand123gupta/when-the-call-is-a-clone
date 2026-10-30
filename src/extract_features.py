@@ -1,6 +1,6 @@
 """Extract classical features for every split.
 
-    python src/run_extract.py [split ...]      # default: all four
+    python src/extract_features.py [split ...]      # default: all four
 
 Produces, per split and per feature family, a pooled .npy (the proposal's
 configuration) and a frame-level .npy memmap (for the additional baseline

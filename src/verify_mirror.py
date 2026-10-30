@@ -9,7 +9,7 @@ release, so this script checks it rather than assuming it:
   3. every clip's label AND attack id matches the official protocol, per file
   4. the embedded audio really decodes, is 16 kHz mono, and is lossless FLAC
 
-Run:  python src/verify_parquet.py [split ...]
+Run:  python src/verify_mirror.py [split ...]
 """
 import io
 import sys

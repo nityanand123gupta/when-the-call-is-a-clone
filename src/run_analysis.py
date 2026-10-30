@@ -11,7 +11,7 @@ cover:
 The ablation reuses the cached frame-level features, slicing out the static /
 delta / delta-delta blocks and re-pooling, so nothing is re-extracted.
 
-    python src/analysis.py
+    python src/run_analysis.py
 """
 import os
 
@@ -33,7 +33,7 @@ from metrics import compute_eer, mcnemar                       # noqa: E402
 
 warnings.filterwarnings("ignore")
 
-# score files written by classical.py / modern.py
+# score files written by train_classical.py / train_wav2vec2.py
 SYSTEMS = {
     "wav2vec2":            "scores_w2v2_{tier}.npy",
     "frame-GMM cqcc20":    "scores_framegmm_cqcc20_{tier}.npy",

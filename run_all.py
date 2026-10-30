@@ -12,14 +12,14 @@ RAM partway through. Separate processes release everything between stages.
 Expected wall-clock from scratch, on the development machine
 (RTX 5060 8 GB, 20 cores, 16 GB RAM):
 
-    verify            ~1 min
-    extract          ~35 min      <- the long pole, 28 GB written
-    classical        ~12 min
-    modern (train)   ~25 min
-    modern (score)   ~20 min
-    analysis          ~8 min
-    embeddings        ~3 min
-    report             <1 min
+    verify            ~1 min    environment + dataset checks
+    extract          ~35 min    <- the long pole, writes 28 GB
+    classical        ~12 min    GMMs and SVMs
+    windowing         ~3 min    the 4-second-window control
+    wav2vec2         ~45 min    fine-tune, then score both tiers
+    analysis          ~8 min    McNemar + feature ablation
+    tsne              ~3 min    embedding plot
+    report             <1 min   build the HTML report
 
 With caches present, everything except scoring is skipped and a re-run takes
 a few minutes.
@@ -62,40 +62,40 @@ def classical_done():
 # (name, description, [commands], skip-predicate)
 STAGES = [
     ("verify", "Check environment, datasets and the mirror vs official protocol",
-     [[PY, "-u", str(SRC / "verify_setup.py")]],
+     [[PY, "-u", str(SRC / "verify_data.py")]],
      lambda: False),
 
     ("extract", "Extract MFCC / CQCC-20 / CQCC-30 / LFCC, pooled + frame-level",
-     [[PY, "-u", str(SRC / "run_extract.py")]],
+     [[PY, "-u", str(SRC / "extract_features.py")]],
      features_cached),
 
     ("classical", "Pooled GMM + SVM (proposal config) and frame-level GMM (baseline)",
      [c for k in FEATURES for c in (
-         [PY, "-u", str(SRC / "classical.py"), "--kinds", k, "--skip-frame"],
-         [PY, "-u", str(SRC / "classical.py"), "--kinds", k,
+         [PY, "-u", str(SRC / "train_classical.py"), "--kinds", k, "--skip-frame"],
+         [PY, "-u", str(SRC / "train_classical.py"), "--kinds", k,
           "--skip-svm", "--skip-pooled-gmm"])],
      classical_done),
 
-    ("fulllength", "Control: 4-second window vs native-length audio",
-     [[PY, "-u", str(SRC / "fulllength.py"), "--kind", "cqcc30",
+    ("windowing", "Control: 4-second window vs native-length audio",
+     [[PY, "-u", str(SRC / "experiment_windowing.py"), "--kind", "cqcc30",
        "--no-extract"]],
      lambda: (RESULTS / "fulllength_check_cqcc30.json").exists()),
 
-    ("modern", "Fine-tune wav2vec2-base, then score Tier 1 and Tier 2",
-     [[PY, "-u", str(SRC / "modern.py"), "--epochs", "3",
+    ("wav2vec2", "Fine-tune wav2vec2-base, then score Tier 1 and Tier 2",
+     [[PY, "-u", str(SRC / "train_wav2vec2.py"), "--epochs", "3",
        "--batch-size", "16", "--accum", "2"]],
      lambda: (RESULTS / "modern_results.json").exists()),
 
     ("analysis", "McNemar significance testing and feature ablation",
-     [[PY, "-u", str(SRC / "analysis.py")]],
+     [[PY, "-u", str(SRC / "run_analysis.py")]],
      lambda: (RESULTS / "analysis.json").exists()),
 
-    ("embeddings", "t-SNE of the fine-tuned wav2vec2 embeddings",
-     [[PY, "-u", str(SRC / "embeddings.py")]],
+    ("tsne", "t-SNE of the fine-tuned wav2vec2 embeddings",
+     [[PY, "-u", str(SRC / "experiment_tsne.py")]],
      lambda: (RESULTS / "tsne_embeddings.png").exists()),
 
     ("report", "Build the HTML results report",
-     [[PY, "-u", str(SRC / "report.py")]],
+     [[PY, "-u", str(SRC / "make_report.py")]],
      lambda: False),
 ]
 

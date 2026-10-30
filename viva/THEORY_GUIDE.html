@@ -1,0 +1,760 @@
+<!DOCTYPE html><html><head><meta charset='utf-8'><title>THEORY_GUIDE</title><style>body{font-family:Georgia,serif;max-width:860px;margin:0 auto;padding:40px 28px;line-height:1.62;color:#1a1a1a}
+h1{font-size:27px;color:#10233d;border-bottom:2px solid #10233d;padding-bottom:8px}
+h2{font-size:21px;color:#10233d;margin-top:34px;border-bottom:1px solid #d8d8d8;padding-bottom:5px}
+h3{font-size:16.5px;color:#2a4a6d;margin-top:22px}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:14px}
+th,td{border:1px solid #d8d8d8;padding:7px 10px;text-align:left}
+th{background:#10233d;color:#fff}
+tr:nth-child(even){background:#f7f7f5}
+code{background:#eef0f2;padding:1px 5px;border-radius:3px;font-size:13px}
+blockquote{border-left:4px solid #2a78d6;margin:14px 0;padding:8px 16px;background:#f3f6fa;font-style:normal}
+strong{color:#10233d}
+</style></head><body><h1 id="theory-guide-everything-behind-this-project">Theory Guide — everything behind this project</h1>
+<p><em>Companion to the mid-evaluation deck. No code — concepts, reasoning, and the
+decisions we actually faced. Written so that reading this is enough to defend
+the project in a viva.</em></p>
+<hr />
+<h2 id="part-0-the-one-paragraph-summary">Part 0 — The one-paragraph summary</h2>
+<p>We built two voice-deepfake detectors: a <strong>classical</strong> one (hand-designed
+acoustic features into a probabilistic model) and a <strong>modern</strong> one (a
+self-supervised transformer fine-tuned end to end). Both trained on the same
+lab benchmark. We then tested both on progressively more realistic audio. The
+modern model is twelve times better in the lab — and no better than the
+<em>simplest</em> classical baseline on real-world audio, where several classical
+systems don't merely degrade but <strong>invert</strong>, confidently calling cloned audio
+real. The reason is that the benchmark lets both paradigms learn a shortcut:
+"clean recording = genuine". That shortcut is perfect in the lab and backwards
+in the world.</p>
+<hr />
+<h2 id="part-1-the-problem-domain">Part 1 — The problem domain</h2>
+<h3 id="11-what-a-voice-deepfake-is">1.1 What a voice deepfake is</h3>
+<p>Two families of attack:</p>
+<ul>
+<li><strong>Text-to-speech (TTS)</strong> — generate speech in a target voice from text.</li>
+<li><strong>Voice conversion (VC)</strong> — take real speech from speaker A and re-render it
+  in speaker B's voice.</li>
+</ul>
+<p>Both leave traces. A vocoder reconstructing a waveform from a spectral
+representation doesn't reproduce natural phase relationships perfectly, tends
+to under-model very high frequencies, and produces unnaturally smooth
+trajectories. <strong>Anti-spoofing</strong> (also "countermeasure", CM) is the task of
+detecting those traces.</p>
+<h3 id="12-why-this-is-not-ordinary-classification">1.2 Why this is not ordinary classification</h3>
+<p>Three things make it unusual, and all three shape the project:</p>
+<ol>
+<li><strong>The attacker moves.</strong> A detector is deployed against synthesis methods
+   that did not exist at training time. Testing on attacks you trained on
+   measures memorisation, not detection.</li>
+<li><strong>The classes are wildly imbalanced.</strong> ASVspoof is about 9 spoof clips per
+   genuine one, because there are many attack algorithms and one reality.</li>
+<li><strong>The decision is a threshold on a score,</strong> not a hard label. In deployment
+   you choose where to sit on the security/convenience trade-off.</li>
+</ol>
+<h3 id="13-asvspoof">1.3 ASVspoof</h3>
+<p>The standard benchmark series. We use <strong>ASVspoof 2019 Logical Access (LA)</strong> —
+"logical access" meaning synthetic speech injected directly into a system, as
+opposed to "physical access" (replay attacks through a speaker).</p>
+<p>Its key design feature, and the reason it's the right dataset here:</p>
+<table>
+<thead>
+<tr>
+<th>Split</th>
+<th>Attacks</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>train</td>
+<td>A01–A06</td>
+<td>fit the model</td>
+</tr>
+<tr>
+<td>dev</td>
+<td>A01–A06</td>
+<td>tune</td>
+</tr>
+<tr>
+<td><strong>eval</strong></td>
+<td><strong>A07–A19</strong></td>
+<td><strong>13 completely different algorithms</strong></td>
+</tr>
+</tbody>
+</table>
+<p>The generalisation test is <em>built into the benchmark</em>. Evaluating on the eval
+split already asks "does this work on attacks you've never seen?"</p>
+<h3 id="14-in-the-wild">1.4 In-the-Wild</h3>
+<p>A second dataset: genuine and cloned speech of 58 public figures, collected
+from the internet rather than generated in a lab. The spoofing tools are
+unknown and uncontrolled, and crucially <strong>the recording conditions are
+uncontrolled too</strong>. That second property turns out to matter more than the
+first — see Part 6.</p>
+<hr />
+<h2 id="part-2-the-evaluation-metric">Part 2 — The evaluation metric</h2>
+<h3 id="21-why-not-accuracy">2.1 Why not accuracy</h3>
+<p>With a 9:1 imbalance, calling everything "spoof" scores 90%. Accuracy also
+hides <em>where</em> you sit on the trade-off between the two error types:</p>
+<ul>
+<li><strong>False acceptance</strong> — a spoof accepted as genuine (the security failure).</li>
+<li><strong>False rejection</strong> — a genuine clip rejected (the usability failure).</li>
+</ul>
+<p>Moving the threshold trades one for the other. A single accuracy number picks
+one arbitrary point on that curve and hides the rest.</p>
+<h3 id="22-equal-error-rate-eer">2.2 Equal Error Rate (EER)</h3>
+<p>Sweep the threshold across all possible values. At each, compute the false
+acceptance rate (FAR) and false rejection rate (FRR). As the threshold rises,
+FAR falls and FRR rises; they cross exactly once. <strong>The EER is the rate at
+that crossing point.</strong></p>
+<p>Why it's the right metric here:</p>
+<ul>
+<li><strong>Threshold-free.</strong> It characterises the score's ranking quality, not one
+  operating point, so two systems are compared on discriminative power.</li>
+<li><strong>Insensitive to class priors.</strong> FAR and FRR are each normalised within
+  their own class, so the 9:1 imbalance does not bias it.</li>
+<li><strong>It is the field's convention</strong>, so our numbers are directly comparable to
+  published ones — which is what makes validation possible at all.</li>
+</ul>
+<p><strong>Intuition for the values.</strong> 0% = perfect separation. 50% = the score is
+uninformative, identical to a coin flip. <strong>Above 50% is the interesting case</strong>:
+it means the score is <em>anti-correlated</em> with truth — the system has learned the
+right structure and attached the wrong sign. You could invert its output and do
+better than chance. Several of our classical systems land at 80–89%.</p>
+<blockquote>
+<p><strong>Viva question: "why not AUC/ROC?"</strong> EER is a single point on the ROC
+curve (where FAR = FRR). AUC summarises the whole curve. Both are
+threshold-free; EER is simply the anti-spoofing convention, and using the
+convention is what lets us check our implementation against published work.</p>
+</blockquote>
+<h3 id="23-secondary-metrics-and-why-each-exists">2.3 Secondary metrics, and why each exists</h3>
+<ul>
+<li><strong>Precision / recall / F1 per class</strong> — the proposal flags class imbalance as
+  a risk; per-class numbers expose a model that is quietly ignoring the
+  minority class.</li>
+<li><strong>Per-attack accuracy</strong> — a single EER can hide "excellent on 12 attacks,
+  useless on the 13th". That breakdown is what makes failure <em>diagnosable</em>.</li>
+<li><strong>Bootstrap confidence intervals</strong> — resample the test set with replacement
+  many times, recompute the EER each time, and report the middle 95% of the
+  resulting distribution. Answers: "if I'd drawn a different test set of this
+  size, how much would this number move?"</li>
+<li><strong>McNemar's test</strong> — see Part 7.</li>
+</ul>
+<hr />
+<h2 id="part-3-classical-features-turning-audio-into-vectors">Part 3 — Classical features: turning audio into vectors</h2>
+<p>All three feature families follow the same recipe and differ in <strong>one step</strong>:
+how the frequency axis is divided up. That makes them a controlled comparison.</p>
+<h3 id="31-the-shared-pipeline">3.1 The shared pipeline</h3>
+<ol>
+<li><strong>Frame the signal.</strong> Speech is non-stationary over seconds but roughly
+   stationary over ~25 ms. Cut into overlapping short windows.</li>
+<li><strong>Spectrum.</strong> Fourier transform each frame; take the power spectrum.
+   Phase is discarded.</li>
+<li><strong>Filterbank.</strong> Collapse hundreds of frequency bins into a few dozen bands
+   by weighted averaging. <strong>This is the step that differs between families.</strong></li>
+<li><strong>Log.</strong> Take the logarithm of each band's energy. Two reasons: human
+   loudness perception is roughly logarithmic, and — more importantly — it
+   turns multiplication into addition, which sets up the next step.</li>
+<li><strong>DCT → cepstrum.</strong> Apply a discrete cosine transform across the frequency
+   axis. This is the clever part, explained below.</li>
+<li><strong>Deltas.</strong> Append first and second time-derivatives.</li>
+<li><strong>Pooling.</strong> Summarise the whole clip as the mean and standard deviation of
+   each coefficient over time.</li>
+</ol>
+<h3 id="32-what-the-cepstrum-actually-does">3.2 What the cepstrum actually does</h3>
+<p>A speech spectrum is approximately the product of two things: the <strong>source</strong>
+(vocal-fold buzz, which gives fine comb-like structure) and the <strong>filter</strong>
+(vocal-tract shape, which gives the slow spectral envelope carrying phoneme
+identity).</p>
+<p>Taking the log turns that product into a <strong>sum</strong>. The DCT then acts like a
+second Fourier transform <em>over the frequency axis</em>, separating slowly-varying
+components (low "quefrency" — the envelope) from rapidly-varying ones (high
+quefrency — the pitch harmonics). Keeping the first ~20 coefficients keeps the
+envelope and discards pitch.</p>
+<p>Two side benefits that matter practically:</p>
+<ul>
+<li><strong>Decorrelation.</strong> Adjacent filterbank energies are highly correlated; DCT
+  coefficients much less so. This is precisely what makes a <strong>diagonal</strong>
+  covariance GMM a reasonable model later — see Part 4.</li>
+<li><strong>Compression.</strong> ~70 filter energies → 20 numbers.</li>
+</ul>
+<h3 id="33-mfcc-mel-frequency-cepstral-coefficients">3.3 MFCC — mel-frequency cepstral coefficients</h3>
+<p>Filterbank spaced on the <strong>mel scale</strong>: roughly linear below 1 kHz,
+logarithmic above. This mimics human hearing, which resolves low frequencies
+finely and high frequencies coarsely.</p>
+<p>MFCCs are the default in speech recognition for exactly that reason — they
+keep what humans use for phoneme identity. <strong>For anti-spoofing that's a
+liability</strong>: we don't care what was said, we care about synthesis artifacts,
+and mel spacing deliberately throws away high-frequency detail where vocoder
+artifacts concentrate.</p>
+<h3 id="34-cqcc-constant-q-cepstral-coefficients">3.4 CQCC — constant-Q cepstral coefficients</h3>
+<p>Designed specifically for anti-spoofing. Built on the <strong>Constant-Q Transform</strong>
+rather than the plain STFT.</p>
+<p><strong>Constant Q means constant ratio</strong> Q = centre frequency ÷ bandwidth. Each
+filter is a fixed <em>fraction</em> of an octave wide. Consequences:</p>
+<ul>
+<li>Frequency resolution is very high at low frequencies and lower at high ones.</li>
+<li>Time resolution is the reverse — short windows at high frequencies.</li>
+<li>Bins are spaced <strong>geometrically</strong> (each a fixed multiplier above the last),
+  matching musical pitch and the harmonic structure of voiced speech.</li>
+</ul>
+<p>The STFT, by contrast, uses one window length for everything, so resolution is
+uniform and a compromise everywhere.</p>
+<p><strong>Why this helps detect spoofing:</strong> vocoders tend to mis-model the very low and
+very high ends. The CQT gives much finer resolution down low than the STFT
+does, so artifacts there become visible.</p>
+<h4 id="the-step-that-makes-cqcc-unusual">The step that makes CQCC unusual</h4>
+<p>The CQT's bins are geometrically spaced, but the DCT assumes <strong>uniform</strong>
+spacing. So CQCC inserts a resampling step: the log-power spectrum is
+<strong>spline-interpolated from the geometric frequency axis onto a linear one</strong>
+before the DCT. Skipping this gives you something that isn't CQCC.</p>
+<h4 id="the-practical-trap-we-hit-good-viva-material">The practical trap we hit (good viva material)</h4>
+<p>Constant-Q has a hard consequence: <strong>low-frequency filters must be long</strong>.
+Filter length ≈ Q · sample_rate / frequency. With the standard configuration
+(96 bins/octave, lowest frequency 15.6 Hz), Q ≈ 138 and the lowest filter needs
+about <strong>141,000 samples — 8.8 seconds of audio</strong>. Our clips are 4 seconds. The
+transform is not merely slow; it is undefined.</p>
+<p>The resolution is that the official implementation does <strong>not</strong> use a pure
+constant-Q transform. It uses a <strong>variable-Q transform (VQT)</strong>, which adds a
+constant bandwidth offset γ:</p>
+<blockquote>
+<p>bandwidth = f / Q + γ</p>
+</blockquote>
+<p>At high frequencies f/Q dominates and behaviour is constant-Q as intended. At
+low frequencies γ dominates, putting a floor under the bandwidth and therefore
+a <strong>ceiling on the filter length</strong>. With the standard γ ≈ 3.3 Hz, that 8.8-second
+filter becomes <strong>0.29 seconds</strong>.</p>
+<blockquote>
+<p><strong>This is the single best "what was hard" answer in the project.</strong> The
+parameter looks like an implementation detail and is actually what makes the
+feature computable on short audio at all. We found it by reading the
+reference implementation instead of reconstructing from the paper.</p>
+</blockquote>
+<h3 id="35-lfcc-linear-frequency-cepstral-coefficients">3.5 LFCC — linear-frequency cepstral coefficients</h3>
+<p>Filterbank spaced <strong>uniformly</strong> in Hz. No perceptual weighting at all — every
+frequency band gets equal width, so high frequencies keep full resolution. It's
+the ASVspoof baseline's other standard feature, and we carry it as an extra
+because it provides a <em>second</em> published number to validate against.</p>
+<h3 id="36-deltas-and-why-theyre-interesting-here">3.6 Deltas, and why they're interesting here</h3>
+<p>Static coefficients describe one frame. <strong>Deltas</strong> (first derivative) describe
+how fast each coefficient is changing; <strong>delta-deltas</strong> (second derivative)
+describe acceleration. They capture dynamics — co-articulation, transitions —
+that a single frame cannot.</p>
+<p>Our ablation found something worth being able to explain: adding deltas
+<strong>improved</strong> in-domain accuracy and <strong>hurt</strong> out-of-domain accuracy. The
+interpretation is that velocity information partly encodes recording
+conditions (reverberation, compression, channel) rather than synthesis
+artifacts, so it is exactly the kind of feature that helps on a benchmark and
+betrays you off it.</p>
+<h3 id="37-pooling-clip-level-vs-frame-level">3.7 Pooling: clip-level vs frame-level</h3>
+<p>This distinction drives a whole experimental decision, so it's worth being
+precise.</p>
+<ul>
+<li><strong>Frame-level</strong> — every ~10 ms frame is a separate observation. A 4-second
+  clip gives hundreds. The model sees fine temporal detail.</li>
+<li><strong>Clip-level (pooled)</strong> — collapse all frames into one vector per clip by
+  taking the mean and standard deviation of each coefficient. A whole clip
+  becomes 120 numbers.</li>
+</ul>
+<p>Pooling discards all temporal structure and keeps only "typical value" and
+"how much it varies". That's a drastic reduction — and in our results, it is
+precisely why the pooled model generalises better (Part 6).</p>
+<hr />
+<h2 id="part-4-classical-models">Part 4 — Classical models</h2>
+<h3 id="41-gaussian-mixture-models">4.1 Gaussian Mixture Models</h3>
+<p>A GMM models a probability density as a weighted sum of Gaussians:</p>
+<blockquote>
+<p>p(x) = Σ wₖ · N(x | μₖ, Σₖ)</p>
+</blockquote>
+<p>with weights summing to 1. With enough components it can approximate any
+density, which is what makes it a good generic model for "what does genuine
+speech look like in feature space".</p>
+<p><strong>Fitting: Expectation–Maximisation.</strong> A chicken-and-egg problem — knowing
+which component generated each point would make fitting trivial, and knowing
+the components would make assignment trivial. EM alternates:</p>
+<ul>
+<li><strong>E-step</strong> — given current parameters, compute each point's <em>responsibility</em>
+  (soft, probabilistic assignment) to each component.</li>
+<li><strong>M-step</strong> — given responsibilities, update each component's weight, mean and
+  covariance as responsibility-weighted statistics.</li>
+</ul>
+<p>Each iteration provably does not decrease the likelihood. It converges to a
+local optimum, so initialisation matters.</p>
+<p><strong>Diagonal covariance.</strong> We constrain each Σₖ to be diagonal — modelling each
+dimension's variance but no cross-dimension correlation. Justification: it
+reduces parameters from O(d²) to O(d) per component, which matters enormously
+at 512 components; it avoids singular covariance matrices; and <strong>the DCT in the
+feature extractor has already largely decorrelated the dimensions</strong>, so the
+correlations we're discarding are small. This is standard in speech.</p>
+<h3 id="42-scoring-by-likelihood-ratio">4.2 Scoring by likelihood ratio</h3>
+<p>Two GMMs are trained separately: one on genuine speech, one on spoofed. For a
+test clip, the score is</p>
+<blockquote>
+<p>score = log p(x | genuine model) − log p(x | spoof model)</p>
+</blockquote>
+<p>A <strong>log-likelihood ratio</strong>. Positive means the genuine model explains the clip
+better. This is the Bayes-optimal statistic for deciding between two
+hypotheses with equal priors (Neyman–Pearson), which is the principled reason
+to use it rather than, say, distance to the nearest mean.</p>
+<p>For frame-level features, each frame gets a ratio and the clip score is their
+<strong>mean</strong> — equivalent to assuming frames are independent given the class.
+That's false (adjacent frames are correlated) but works well, and averaging
+over hundreds of frames gives a stable score.</p>
+<p><strong>Why 512 components?</strong> It's the ASVspoof baseline specification. It's feasible
+because frame-level training gives millions of observations. <strong>It is not
+feasible on pooled features</strong> — 2,580 genuine clips cannot support 512
+components (five points per component). This is exactly why we ran both
+configurations: the published numbers come from the frame-level system, so
+only that system can validate our implementation.</p>
+<h3 id="43-support-vector-machines">4.3 Support Vector Machines</h3>
+<p>A different philosophy: <strong>discriminative</strong> rather than generative. A GMM models
+what each class <em>looks like</em>; an SVM models only the <em>boundary between them</em>.</p>
+<p>The SVM finds the separating hyperplane with the <strong>maximum margin</strong> — the
+largest distance to the nearest training point of either class. Large margins
+tend to generalise better. Only the points on the margin — the <strong>support
+vectors</strong> — determine the solution.</p>
+<p><strong>The kernel trick.</strong> Real data isn't linearly separable. Rather than
+explicitly mapping to a higher-dimensional space, a kernel computes inner
+products <em>in</em> that space directly. The <strong>RBF kernel</strong></p>
+<blockquote>
+<p>K(x, y) = exp(−γ‖x − y‖²)</p>
+</blockquote>
+<p>corresponds to an infinite-dimensional space, and behaves like a smooth
+similarity measure that decays with distance.</p>
+<p><strong>Two hyperparameters, both about complexity:</strong></p>
+<ul>
+<li><strong>C</strong> — penalty for misclassifying training points. Large C means fit the
+  training data hard (risking overfitting); small C allows errors for a wider
+  margin.</li>
+<li><strong>γ</strong> — how far a single point's influence reaches. Large γ means tight,
+  local decision regions that can wrap around individual points; small γ gives
+  smooth, broad boundaries.</li>
+</ul>
+<p>We tune both by grid search on the dev set. Note that our SVMs achieved the
+<em>best</em> dev scores of any classical system — and failed worst in the wild. That
+is a very clean illustration of what "overfitting to the domain" means, as
+distinct from overfitting to individual training points.</p>
+<hr />
+<h2 id="part-5-the-modern-model">Part 5 — The modern model</h2>
+<h3 id="51-self-supervised-pretraining-and-why-its-the-point">5.1 Self-supervised pretraining, and why it's the point</h3>
+<p>Labelled speech is expensive; raw audio is nearly free. <strong>Self-supervised
+learning</strong> builds a task out of unlabelled data itself.</p>
+<p><strong>wav2vec 2.0</strong> works like this:</p>
+<ol>
+<li>A convolutional encoder turns the raw waveform into ~20 ms frame
+   representations. (No hand-designed features — it learns its own front end.)</li>
+<li>Some frames are <strong>masked</strong>.</li>
+<li>A <strong>transformer</strong> reads the whole (partly masked) sequence and must identify
+   the correct representation for each masked position, distinguishing it from
+   distractors sampled elsewhere in the clip — a <strong>contrastive</strong> objective.</li>
+<li>Targets come from a learned, <strong>quantised</strong> codebook of discrete speech units,
+   which stops the model from cheating with continuous shortcuts.</li>
+</ol>
+<p>To solve this the model must learn phonetic structure, speaker characteristics,
+and channel properties — all without a single label. Pretrained on ~960 hours
+of unlabelled speech, it arrives at a downstream task already knowing a great
+deal about what speech is.</p>
+<h3 id="52-why-transformers-suit-audio">5.2 Why transformers suit audio</h3>
+<p><strong>Self-attention</strong> lets every position attend to every other position directly,
+with weights computed from the content itself. Compared to RNNs: no vanishing
+gradient over long sequences, and fully parallel over time. Compared to CNNs:
+the receptive field is global at every layer, not grown gradually.</p>
+<p>For spoofing detection that matters because artifacts may be <strong>non-local</strong> —
+an inconsistency between how one phoneme and a distant one were synthesised.</p>
+<h3 id="53-fine-tuning-for-detection">5.3 Fine-tuning for detection</h3>
+<p>The pretrained model outputs a sequence of vectors. We need one decision per
+clip, so:</p>
+<ol>
+<li><strong>Mean-pool</strong> the hidden states over time → one 768-dimensional vector.</li>
+<li>A <strong>linear classification head</strong> maps that to two logits.</li>
+<li>Train <strong>end to end</strong> — the whole encoder updates, not just the head.</li>
+</ol>
+<p><strong>Mean pooling</strong> assumes the evidence is distributed across the clip rather
+than concentrated at one instant, which fits vocoder artifacts well.</p>
+<p><strong>Why a small learning rate (1e-5)?</strong> The pretrained weights are the entire
+value of the model. A normal learning rate would take large early steps driven
+by a randomly-initialised head and destroy those representations — <em>catastrophic
+forgetting</em>. <strong>Warmup</strong> (starting near zero and ramping up) protects the early
+steps specifically, when gradients from the untrained head are least
+meaningful.</p>
+<p><strong>Why freeze the convolutional front end?</strong> It learns generic low-level filters
+that are unlikely to improve from 25k clips, and fine-tuning it is a known
+source of instability.</p>
+<p><strong>Class weighting.</strong> With 9:1 imbalance, the loss is reweighted inversely to
+class frequency so the minority class isn't ignored.</p>
+<h3 id="54-reading-the-representation-with-t-sne">5.4 Reading the representation with t-SNE</h3>
+<p><strong>t-SNE</strong> projects high-dimensional points to 2-D while preserving <em>local
+neighbourhood structure</em>: it converts distances into probabilities of being
+neighbours and finds a 2-D arrangement matching them.</p>
+<p><strong>Read it carefully.</strong> Cluster <em>shapes</em>, <em>sizes</em> and <em>distances between</em>
+clusters are not meaningful — only "which points group together" is. Perplexity
+roughly sets how many neighbours count as local.</p>
+<p>For us it answers a question EER cannot: <em>has the model's feature space stopped
+being organised by the thing we care about?</em> On the benchmark, genuine and
+cloned occupy nearly disjoint regions. On real-world audio the same weights
+produce a heavily intermingled space. The failure is structural, not just a
+threshold problem.</p>
+<hr />
+<h2 id="part-6-the-core-result-and-its-explanation">Part 6 — The core result and its explanation</h2>
+<h3 id="61-what-happened">6.1 What happened</h3>
+<table>
+<thead>
+<tr>
+<th>System</th>
+<th>Tier 1 (lab)</th>
+<th>Tier 2 (real world)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>wav2vec2</td>
+<td><strong>0.64%</strong></td>
+<td>19.85%</td>
+</tr>
+<tr>
+<td>LFCC frame-GMM</td>
+<td>5.23%</td>
+<td><strong>64.91%</strong></td>
+</tr>
+<tr>
+<td>CQCC-20 frame-GMM</td>
+<td>7.91%</td>
+<td>49.21%</td>
+</tr>
+<tr>
+<td>CQCC-20 pooled GMM</td>
+<td>12.27%</td>
+<td><strong>18.85%</strong></td>
+</tr>
+<tr>
+<td>CQCC-20 pooled SVM</td>
+<td>12.51%</td>
+<td>85.23%</td>
+</tr>
+</tbody>
+</table>
+<p>Two things to notice. The modern model wins the lab by a wide margin. And the
+ranking <strong>inverts</strong>: systems that were best in the lab are worst in the wild,
+and the weakest classical system is the most robust.</p>
+<h3 id="62-shortcut-learning">6.2 Shortcut learning</h3>
+<p>The explanation is a single idea with a name in the literature: <strong>shortcut
+learning</strong> (or "Clever Hans" behaviour). A model learns a feature that is
+perfectly predictive <em>on the training distribution</em> but is not the causal
+mechanism you intended.</p>
+<p>Here the shortcut is <strong>recording condition</strong>:</p>
+<ul>
+<li>In ASVspoof, genuine speech is clean studio recording; spoofed speech is
+  synthesiser output. "Clean and well-recorded" therefore predicts "genuine"
+  almost perfectly.</li>
+<li>In the wild, genuine audio is noisy podcast and interview recordings, while
+  the fakes are polished TTS. <strong>The cue reverses.</strong></li>
+</ul>
+<p>A model that learned the shortcut doesn't degrade to chance — it confidently
+produces the <em>opposite</em> answer. That is exactly what an EER of 85% means, and
+why we verified the labels before believing it.</p>
+<h3 id="63-why-capacity-predicts-fragility">6.3 Why capacity predicts fragility</h3>
+<p>This is the part worth being able to argue:</p>
+<ul>
+<li>A <strong>512-component GMM</strong> and an <strong>RBF SVM</strong> both have enough flexibility to
+  carve out the recording-condition structure in fine detail. They model the
+  shortcut well, so they fail hard when it inverts.</li>
+<li>The <strong>pooled GMM</strong> sees 120 numbers per clip — means and standard deviations,
+  no temporal structure, 8 components. It is too coarse to represent the
+  shortcut sharply, so it leans on cruder, more transferable cues.</li>
+</ul>
+<p>The usual framing of overfitting is memorising training <em>examples</em>; here the
+model generalises perfectly to 71,237 unseen clips and 13 unseen attacks while
+still having overfit to the <em>domain</em>. <strong>Held-out test performance does not
+measure robustness to distribution shift</strong> — you need genuinely different data,
+which is what Tier 2 is for.</p>
+<h3 id="64-the-honest-comparison">6.4 The honest comparison</h3>
+<p>Modern ML wins the lab decisively and ties the simplest classical baseline in
+the wild (19.85% vs 18.85%, with McNemar putting the small difference in the
+<em>classical</em> model's favour at p ≈ 0.002). The fair conclusion is not "deep
+learning wins" or "classical wins" — it is:</p>
+<blockquote>
+<p><strong>Benchmark performance is not evidence of deployment readiness, and the
+gap between them is larger for higher-capacity models.</strong></p>
+</blockquote>
+<hr />
+<h2 id="part-7-statistical-validation">Part 7 — Statistical validation</h2>
+<h3 id="71-why-significance-testing-at-all">7.1 Why significance testing at all</h3>
+<p>Two systems scoring 19.85% and 18.85% on the same test set — is that a real
+difference or sampling noise? With ~31,000 clips, small EER differences can
+easily be noise. Reporting a ranking without testing it is an overclaim.</p>
+<h3 id="72-mcnemars-test">7.2 McNemar's test</h3>
+<p>The right test for <strong>two classifiers on the same test set</strong> — exactly our
+situation, so we can use <em>paired</em> comparison, which is far more powerful than
+treating the results as independent.</p>
+<p>Build a 2×2 table of agreement:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>B correct</th>
+<th>B wrong</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>A correct</strong></td>
+<td>a</td>
+<td><strong>b</strong></td>
+</tr>
+<tr>
+<td><strong>A wrong</strong></td>
+<td><strong>c</strong></td>
+<td>d</td>
+</tr>
+</tbody>
+</table>
+<p>The cells where both agree (a and d) carry <strong>no information</strong> about which is
+better. Only the <strong>discordant</strong> cells matter: b (only A right) and c (only B
+right). Under the null hypothesis that the systems are equally good, each
+discordant case is a coin flip, so b and c should be about equal.</p>
+<p>The statistic (with continuity correction):</p>
+<blockquote>
+<p>χ² = (|b − c| − 1)² / (b + c),  df = 1</p>
+</blockquote>
+<p>For few discordant pairs (&lt; ~25) the chi-square approximation is unreliable and
+an exact binomial test is used instead.</p>
+<p><strong>Our subtlety:</strong> McNemar needs hard decisions, but EER is threshold-free. We
+threshold each system at <strong>its own</strong> equal-error point — the operating point the
+EER describes — so each is evaluated where its own metric says it should be.</p>
+<h3 id="73-bootstrap-confidence-intervals">7.3 Bootstrap confidence intervals</h3>
+<p>Resample the test set with replacement, recompute the EER, repeat ~500–1000
+times, and report the 2.5th–97.5th percentiles. This estimates sampling
+variability without any distributional assumption — useful because the EER has
+no clean closed-form standard error.</p>
+<hr />
+<h2 id="part-8-experimental-design-decisions">Part 8 — Experimental design decisions</h2>
+<p>These are the "why did you do it that way" questions.</p>
+<h3 id="81-identical-input-for-both-paradigms">8.1 Identical input for both paradigms</h3>
+<p>Both models consume audio through the same path: 16 kHz mono, exactly 4
+seconds, repeat-padded if short and cropped if long (randomly during training
+for augmentation, centred at evaluation for determinism). If the classical arm
+saw whole utterances and the neural arm saw 4-second crops, any difference
+would be confounded by preprocessing. <strong>Byte-identical input is what makes it a
+controlled experiment.</strong></p>
+<h3 id="82-why-repeat-pad-rather-than-zero-pad">8.2 Why repeat-pad rather than zero-pad</h3>
+<p>Silence is not neutral. A model can learn "this clip has a silent tail" as a
+cue, which is an artifact of our preprocessing, not of the audio. Repeating the
+content avoids introducing a signal that wasn't there.</p>
+<h3 id="83-verifying-the-data">8.3 Verifying the data</h3>
+<p>We needed the ASVspoof audio from a mirror (the origin server was serving at
+0.08 MB/s — a 25-hour download). A mirror is only trustworthy if checked, so we
+compared <strong>every clip</strong> against the official protocol files on file ID, label
+and attack ID: 0 mismatches across 121,461 clips. And labels are always read
+from the official protocols, never the mirror — so even a corrupted mirror
+could only ever supply bad <em>audio</em>, never bad <em>ground truth</em>.</p>
+<h3 id="84-running-two-classical-configurations">8.4 Running two classical configurations</h3>
+<p>The proposal specified pooled features <em>and</em> "the exact ASVspoof baseline
+recipe". Those conflict: the real baseline is frame-level, and 512 components
+cannot be fitted to 2,580 pooled vectors. Rather than silently pick one, we ran
+both. The frame-level system validates the implementation against published
+numbers; the pooled system is the proposal's own configuration and the headline
+classical result. The comparison between them then became genuine evidence for
+the capacity argument (6.3).</p>
+<h3 id="85-the-control-experiment">8.5 The control experiment</h3>
+<p>All three frame-level GMMs beat their published baselines. Three out of three
+in the same direction is <strong>systematic, not noise</strong> — so it needed testing, not
+an explanation. Hypothesis: the 4-second window flatters the numbers. Test:
+rebuild on native-length audio, change nothing else, score identical clips.</p>
+<p>Result: native-length gives <strong>15.50%</strong> against the windowed <strong>8.95%</strong> —
+<em>worse</em>. The hypothesis was wrong, which is the useful outcome. Short clips
+cannot support CQCC's long constant-Q filters; repeat-padding fixes that. The
+close match to the published figure is genuine, and the windowing choice is now
+evidence-backed rather than asserted.</p>
+<hr />
+<h2 id="part-9-difficulties-and-the-alternatives-we-chose-between">Part 9 — Difficulties, and the alternatives we chose between</h2>
+<h3 id="91-cqcc-on-short-audio">9.1 CQCC on short audio</h3>
+<p><strong>Problem.</strong> A plain constant-Q filter at the standard lowest frequency needs
+8.8 seconds; clips are 4.</p>
+<p><strong>Alternatives considered.</strong> (a) Raise the lowest frequency, abandoning the
+low-frequency resolution that motivates CQCC. (b) Substitute LFCC, which is
+easier — but it's a different feature and the proposal specified CQCC. (c) Find
+out what the official implementation actually does.</p>
+<p><strong>Chosen: (c).</strong> It uses a variable-Q transform with a γ bandwidth offset,
+which caps filter length at 0.29 s. The right answer was to read the reference
+rather than reconstruct from the paper.</p>
+<h3 id="92-feature-extraction-too-slow">9.2 Feature extraction too slow</h3>
+<p><strong>Problem.</strong> 16 parallel workers gave only 16 clips/s — far below single-process
+expectations.</p>
+<p><strong>Diagnosis.</strong> NumPy spawns its own BLAS thread pool inside <em>each</em> worker.
+Sixteen processes × multiple threads each, on 20 cores: the CPU showed 99%
+utilisation while actually thrashing on context switches.</p>
+<p><strong>Chosen.</strong> Pin each worker to one thread, so parallelism happens at exactly
+one level. 16 → 85 clips/s; 2.7 hours → 35 minutes.</p>
+<p><strong>Transferable lesson:</strong> high CPU utilisation is not evidence of efficiency.</p>
+<h3 id="93-the-512-component-gmm">9.3 The 512-component GMM</h3>
+<p><strong>Problem.</strong> The official recipe fits over millions of frames and scores ~18
+million on the eval split — hours per feature family in scikit-learn.</p>
+<p><strong>Alternatives.</strong> (a) Fewer components, abandoning the baseline spec and the
+ability to validate. (b) Subsample aggressively, weakening the fit. (c)
+Reimplement EM on the GPU.</p>
+<p><strong>Chosen: (c).</strong> EM is matrix arithmetic and maps well to a GPU. 512 components
+over 300k frames: 10 iterations in 0.9 seconds. Same algorithm, same component
+count, same scoring — only the hardware changed, so the methodology is
+untouched.</p>
+<h3 id="94-processes-dying-silently">9.4 Processes dying silently</h3>
+<p><strong>Problem.</strong> Long runs terminated with no traceback.</p>
+<p><strong>Diagnosis.</strong> 16 GB RAM with 28 GB of cached features in the OS page cache;
+loading an entire split's audio (up to 4.4 GB) pushed it over.</p>
+<p><strong>Chosen.</strong> Stream audio from parquet in blocks rather than loading whole
+splits, and isolate each experiment in its own process so memory is released
+between stages.</p>
+<h3 id="95-charts-that-lied">9.5 Charts that lied</h3>
+<p><strong>Problem.</strong> A draft figure was labelled "cloned clips score higher" while
+plotting a system whose means ran the <em>correct</em> way — the caption contradicted
+its own data.</p>
+<p><strong>Cause.</strong> The caption was hard-coded while the data was selected separately.</p>
+<p><strong>Chosen.</strong> Derive the caption from the data, and select the illustrated system
+by <em>computing</em> which one inverts hardest rather than naming one by hand. A
+figure should not be able to assert something its own numbers contradict.</p>
+<hr />
+<h2 id="part-10-what-remains-and-the-limitations-to-state-honestly">Part 10 — What remains, and the limitations to state honestly</h2>
+<h3 id="101-tier-3-the-telephony-channel">10.1 Tier 3 — the telephony channel</h3>
+<p><strong>Not yet done</strong>, and it is the project's distinguishing contribution. The idea:
+real voice-cloning fraud arrives over a phone line, which applies <strong>G.711
+companding</strong> (8-bit logarithmic amplitude compression) and <strong>narrowband
+filtering</strong> (roughly 300–3400 Hz).</p>
+<p>That band-limiting is expected to matter a great deal here, because it
+<strong>destroys exactly the high-frequency region where vocoder artifacts live</strong>.
+CQCC's low-frequency advantage may survive it better than MFCC's; that is a
+testable prediction rather than a guess.</p>
+<h3 id="102-known-limitations">10.2 Known limitations</h3>
+<ul>
+<li><strong>Two tiers, not three.</strong> Success criterion #2 is not yet met.</li>
+<li><strong>In-the-Wild confounds two variables</strong> — unseen cloning tools <em>and</em> unseen
+  recording conditions. Our evidence points at recording conditions, but the
+  dataset cannot fully separate them. Tier 3 helps, because it changes the
+  channel while holding the cloning tools fixed.</li>
+<li><strong>The control experiment used 66% of the eval split</strong> (memory limits stopped
+  extraction early). Both configurations were scored on identical clips and the
+  subset is representative — 8.6:1 class ratio vs 8.7:1 overall, all 13 attacks
+  present — but it should be stated rather than glossed.</li>
+<li><strong>One pretrained model, one seed.</strong> No variance estimate over training runs.</li>
+<li><strong>Attention-pattern inspection</strong> was promised and is not done.</li>
+</ul>
+<hr />
+<h2 id="part-11-likely-viva-questions">Part 11 — Likely viva questions</h2>
+<p><strong>"Why is an EER above 50% worse than useless?"</strong>
+It means the score is anti-correlated with truth. Inverting the decision would
+beat chance. The model learned real structure and attached the wrong sign —
+which is strictly more dangerous than a model that knows nothing, because it is
+<em>confidently</em> wrong.</p>
+<p><strong>"Your classical model beat the published baseline. Did you make a mistake?"</strong>
+We tested exactly that rather than assuming. The suspected cause was our fixed
+4-second window; rebuilding on native-length audio made results <em>worse</em>, so the
+window isn't inflating anything. The match to published is genuine, and CQCC-30
+sits within 0.6 points.</p>
+<p><strong>"Why both a pooled and a frame-level GMM?"</strong>
+The proposal asked for pooled features and for the official baseline recipe,
+which are different systems. Only the frame-level one produces the published
+numbers, so only it can validate the implementation; the pooled one is the
+proposal's configuration. The contrast between them also became evidence for
+the capacity argument.</p>
+<p><strong>"Isn't the deep model just better?"</strong>
+In the lab, decisively — twelve times lower error. Outside it, no: 19.85%
+against the pooled GMM's 18.85%, with McNemar at p ≈ 0.002 favouring the
+classical model. The interesting result is that the <em>advantage</em> is
+benchmark-specific.</p>
+<p><strong>"How do you know the In-the-Wild result isn't a label bug?"</strong>
+Checked first. Counts match the published split exactly (19,963 genuine /
+11,816 cloned), and the score distributions are cleanly separated — just
+inverted. A label bug would scramble them, not reverse them.</p>
+<p><strong>"What would you do differently?"</strong>
+Train with recording-condition augmentation (codecs, noise, reverberation) so
+"clean" stops being predictive of "genuine", and the model is pushed toward
+artifact-based cues. The shortcut exists because the benchmark permits it.</p>
+<p><strong>"Why 4 seconds?"</strong>
+It bounds memory and compute, matches what the proposal specified for the
+neural model, and gives both paradigms identical input. The control experiment
+shows it is also the better choice for CQCC, since short clips cannot support
+the long constant-Q filters.</p>
+<hr />
+<h2 id="appendix-glossary">Appendix — Glossary</h2>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Bonafide</strong></td>
+<td>Genuine human speech (ASVspoof terminology)</td>
+</tr>
+<tr>
+<td><strong>Spoof</strong></td>
+<td>Synthetic or converted speech</td>
+</tr>
+<tr>
+<td><strong>CM</strong></td>
+<td>Countermeasure — a spoofing detector</td>
+</tr>
+<tr>
+<td><strong>LA</strong></td>
+<td>Logical Access — synthetic speech injected directly</td>
+</tr>
+<tr>
+<td><strong>EER</strong></td>
+<td>Equal Error Rate — where false accepts = false rejects</td>
+</tr>
+<tr>
+<td><strong>FAR / FRR</strong></td>
+<td>False Acceptance / False Rejection Rate</td>
+</tr>
+<tr>
+<td><strong>TTS / VC</strong></td>
+<td>Text-to-Speech / Voice Conversion</td>
+</tr>
+<tr>
+<td><strong>Vocoder</strong></td>
+<td>Reconstructs a waveform from a spectral representation</td>
+</tr>
+<tr>
+<td><strong>Cepstrum</strong></td>
+<td>DCT of the log spectrum; separates source from filter</td>
+</tr>
+<tr>
+<td><strong>Quefrency</strong></td>
+<td>The cepstrum's x-axis (time-like, from a frequency transform)</td>
+</tr>
+<tr>
+<td><strong>Q factor</strong></td>
+<td>Centre frequency ÷ bandwidth</td>
+</tr>
+<tr>
+<td><strong>VQT</strong></td>
+<td>Variable-Q Transform — constant-Q with a bandwidth offset γ</td>
+</tr>
+<tr>
+<td><strong>GMM</strong></td>
+<td>Gaussian Mixture Model</td>
+</tr>
+<tr>
+<td><strong>EM</strong></td>
+<td>Expectation–Maximisation</td>
+</tr>
+<tr>
+<td><strong>LLR</strong></td>
+<td>Log-Likelihood Ratio</td>
+</tr>
+<tr>
+<td><strong>RBF</strong></td>
+<td>Radial Basis Function kernel</td>
+</tr>
+<tr>
+<td><strong>SSL</strong></td>
+<td>Self-Supervised Learning</td>
+</tr>
+<tr>
+<td><strong>Shortcut learning</strong></td>
+<td>Learning a predictive-but-non-causal cue</td>
+</tr>
+<tr>
+<td><strong>Domain shift</strong></td>
+<td>Test distribution differs from training distribution</td>
+</tr>
+</tbody>
+</table></body></html>

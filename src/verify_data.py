@@ -1,6 +1,6 @@
 """One-shot setup check — run this before trusting any training run.
 
-    python src/verify_setup.py
+    python src/verify_data.py
 
 Confirms the environment, both datasets, the label ground truth, and that a
 clip from each dataset survives the shared preprocessing path. Exits non-zero
@@ -83,7 +83,7 @@ for split, exp in ASV_EXPECT.items():
            f"{len(proto)} clips = {n_bona} bonafide + {n_spoof} spoof, "
            f"{len(atks)} attacks {sorted(atks)}")
 
-print("\n  (per-file parquet/protocol agreement is checked by verify_parquet.py)")
+print("\n  (per-file parquet/protocol agreement is checked by verify_mirror.py)")
 
 print()
 print("=" * 72)

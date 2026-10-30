@@ -3,7 +3,7 @@
 Reads whatever experiments have finished and emits a self-contained HTML
 report with inline SVG charts, plus a markdown summary.
 
-    python src/report.py
+    python src/make_report.py
 """
 import json
 import html

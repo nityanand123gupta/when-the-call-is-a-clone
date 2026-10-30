@@ -16,8 +16,8 @@ Scores follow the project convention: higher = more bonafide. The score is
 logit(bonafide) - logit(spoof), which is monotone in P(bonafide) and so is a
 valid detection score for EER.
 
-    python src/modern.py --epochs 3
-    python src/modern.py --eval-only --checkpoint checkpoints/w2v2_best.pt
+    python src/train_wav2vec2.py --epochs 3
+    python src/train_wav2vec2.py --eval-only --checkpoint checkpoints/w2v2_best.pt
 """
 import os
 import sys

@@ -1,11 +1,36 @@
-"""Equal Error Rate, implemented exactly as in the official ASVspoof eval package.
+"""How we measure success: Equal Error Rate, and the statistics around it.
 
-Using the official algorithm (not sklearn's ROC) matters here: the whole point
-of the classical baseline is to check our number against the *published* 2019 LA
-baseline, so the metric has to be computed the same way theirs was.
+**Why not accuracy?** The data is about 9 spoof clips per genuine one, so a
+model that labels everything "spoof" already scores 90% while being completely
+useless. Accuracy also hides the trade-off we actually care about: letting a
+fake through (a security failure) versus rejecting a real person (an annoyance).
+Moving the decision threshold trades one against the other, and a single
+accuracy number silently picks one arbitrary point on that curve.
 
-Score convention throughout this project: HIGHER score = more likely BONAFIDE.
-Bonafide clips are the "target" class, spoof clips are "non-target".
+**What EER is.** Sweep the threshold across every possible value. At each one,
+measure how often fakes get accepted and how often real clips get rejected. As
+the threshold rises one goes down and the other goes up, so they cross exactly
+once. The rate at that crossing point is the Equal Error Rate.
+
+It is the right metric here for three reasons: it needs no chosen threshold, so
+it measures how well the scores *rank* clips; it is not affected by the class
+imbalance, because each error rate is measured within its own class; and it is
+what the anti-spoofing literature reports, so our numbers can be compared to
+published ones.
+
+Reading the numbers: 0% is perfect, 50% is a coin flip. **Above 50% is the
+interesting case** — it means the scores are backwards. The model has learned
+real structure and attached the wrong sign to it, so flipping its answer would
+beat guessing. Several of our classical systems do exactly that on real-world
+audio.
+
+This is implemented the same way the official ASVspoof evaluation package does
+it rather than using sklearn's ROC. That is deliberate: the entire point of the
+classical baseline is to check our number against the published one, so the
+metric has to be computed the way theirs was.
+
+Score convention everywhere in this project: **higher score = more likely to be
+genuine**. Genuine clips are the "target" class, spoofed clips "non-target".
 """
 import numpy as np
 

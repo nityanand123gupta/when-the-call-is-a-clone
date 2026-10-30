@@ -99,11 +99,11 @@ print(InTheWild().summary())"""),
 Per clip, for every split: do the file IDs, the bonafide/spoof label and the
 attack ID all agree with the official protocol file? Anything other than zero
 mismatches invalidates everything downstream."""),
-    code("""!python ../src/verify_parquet.py train dev eval"""),
+    code("""!python ../src/verify_mirror.py train dev eval"""),
     md("""### Full setup check
 
 Environment, both datasets, the shared preprocessing path and the EER metric."""),
-    code("""!python ../src/verify_setup.py"""),
+    code("""!python ../src/verify_data.py"""),
     md("""## What the audio looks like
 
 Every clip from every dataset goes through the same path — 16 kHz mono,
@@ -254,7 +254,7 @@ Two representations per family, because the project runs two experiments:
 > Each worker is pinned to a single BLAS thread. Without that, numpy spawns
 > its own thread pool inside all 16 processes and they fight over 20 cores —
 > it cost a **5x** slowdown (16 clips/s vs 85)."""),
-    code("""!python ../src/run_extract.py"""),
+    code("""!python ../src/extract_features.py"""),
     code("""from features import load_pooled, load_frames, ALL_KINDS
 for ds, sp in (("asv","train"), ("asv","dev"), ("asv","eval"), ("itw","all")):
     for k in ALL_KINDS:
@@ -321,10 +321,10 @@ for k in ("cqcc20", "cqcc30", "mfcc", "lfcc"):
         continue
     print(f"\\n{'='*70}\\n{k}\\n{'='*70}")
     if need_pooled:
-        subprocess.run([sys.executable, "-u", "../src/classical.py",
+        subprocess.run([sys.executable, "-u", "../src/train_classical.py",
                         "--kinds", k, "--skip-frame"])
     if need_frame:
-        subprocess.run([sys.executable, "-u", "../src/classical.py",
+        subprocess.run([sys.executable, "-u", "../src/train_classical.py",
                         "--kinds", k, "--skip-svm", "--skip-pooled-gmm"])"""),
     md("""## Results"""),
     code("""import json, pandas as pd
@@ -357,7 +357,7 @@ All three frame-level GMMs came in *better* than published. Three out of three
 in the same direction is systematic, so it was tested rather than explained
 away: the CQCC-30 GMM was rebuilt on **native-length audio**, changing nothing
 else. Both configurations are scored on exactly the same clips."""),
-    code("""!python ../src/fulllength.py --kind cqcc30 --no-extract"""),
+    code("""!python ../src/experiment_windowing.py --kind cqcc30 --no-extract"""),
     md("""---
 **Next:** `04_modern_wav2vec2.ipynb`."""),
 ])
@@ -380,7 +380,7 @@ The 70% arm, exactly as the proposal specifies:
   known to destroy pretrained representations"""),
     code(HEADER),
     code("""import torch
-from modern import Wav2Vec2Detector
+from train_wav2vec2 import Wav2Vec2Detector
 m = Wav2Vec2Detector()
 tot = sum(p.numel() for p in m.parameters())
 trn = sum(p.numel() for p in m.parameters() if p.requires_grad)
@@ -397,24 +397,36 @@ proposal flags as a risk.
 Audio is streamed from parquet in blocks rather than loaded whole — holding
 train and dev together is ~3.2 GB and does not fit alongside the model here.
 
-> **Already trained?** The cell below reuses `checkpoints/w2v2_best.pt` if it
-> exists and only scores the tiers (~20 min), instead of retraining (~45 min).
-> Set `RETRAIN = True` to force a fresh run."""),
-    code("""RETRAIN = False          # True forces fine-tuning from scratch
+> **This cell is expensive and reuses saved work by default.** Fine-tuning
+> takes about 45 minutes and scoring the two tiers (103,000 clips) another 25,
+> so re-running it just to read the results would be a poor trade. If
+> `results/modern_results.json` already exists, the cell simply reports what
+> was produced. Set `RERUN = True` to actually execute it:
+>
+> * checkpoint missing → full fine-tune, then score both tiers
+> * checkpoint present → score both tiers from the saved weights"""),
+    code("""RERUN = False            # True actually runs training / scoring
 
-import subprocess, sys
-from pathlib import Path
-from config import CHECKPOINTS
+import json, subprocess, sys
+from config import CHECKPOINTS, RESULTS
 
 ckpt = CHECKPOINTS / "w2v2_best.pt"
-if RETRAIN or not ckpt.exists():
-    cmd = ["--epochs", "3", "--batch-size", "16", "--accum", "2"]
-    print("fine-tuning from scratch...")
+done = RESULTS / "modern_results.json"
+
+if not RERUN and done.exists():
+    r = json.load(open(done))
+    print(f"Reusing saved results from a previous run.")
+    print(f"  checkpoint : {ckpt.name} "
+          f"({ckpt.stat().st_size/1e6:.0f} MB, epoch {r['epoch']})")
+    print(f"  Tier 1 EER : {r['tiers']['eval']['eer']:.2f}%")
+    print(f"  Tier 2 EER : {r['tiers']['itw']['eer']:.2f}%")
+    print("\\nSet RERUN = True above to fine-tune and score from scratch.")
 else:
-    cmd = ["--eval-only"]
-    print(f"reusing {ckpt.name} ({ckpt.stat().st_size/1e6:.0f} MB) "
-          f"— scoring Tier 1 and Tier 2 only")
-subprocess.run([sys.executable, "-u", "../src/modern.py"] + cmd)"""),
+    cmd = (["--eval-only"] if ckpt.exists()
+           else ["--epochs", "3", "--batch-size", "16", "--accum", "2"])
+    print("training from scratch..." if not ckpt.exists()
+          else "scoring both tiers from the saved checkpoint...")
+    subprocess.run([sys.executable, "-u", "../src/train_wav2vec2.py"] + cmd)"""),
     md("""## Results"""),
     code("""import json, pandas as pd
 from config import RESULTS
@@ -599,7 +611,7 @@ compared pairwise on identical clips."""),
     code("""import subprocess, sys, json
 from config import RESULTS
 if not (RESULTS / "analysis.json").exists():
-    subprocess.run([sys.executable, "-u", "../src/analysis.py"])
+    subprocess.run([sys.executable, "-u", "../src/run_analysis.py"])
 A = json.load(open(RESULTS / "analysis.json"))
 
 mc = pd.DataFrame(A["mcnemar"])
@@ -646,7 +658,7 @@ weights."""),
 from IPython.display import Image, display
 png = RESULTS / "tsne_embeddings.png"
 if not png.exists():
-    subprocess.run([sys.executable, "-u", "../src/embeddings.py"])
+    subprocess.run([sys.executable, "-u", "../src/experiment_tsne.py"])
 display(Image(str(png)))"""),
     md("""On the lab benchmark the classes occupy nearly disjoint regions —
 that is what a 0.64% EER looks like geometrically. On real-world audio the
@@ -654,7 +666,7 @@ same model's embedding space is heavily intermingled. The model has not
 merely lost accuracy: the feature space it learned stops being organised by
 the thing we care about."""),
     md("""## Build the report"""),
-    code("""!python ../src/report.py"""),
+    code("""!python ../src/make_report.py"""),
     code("""from IPython.display import IFrame, display
 display(IFrame(str((RESULTS / "mid_eval_report.html").as_posix()),
                width="100%", height=620))"""),
