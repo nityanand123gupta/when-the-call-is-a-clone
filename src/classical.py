@@ -34,7 +34,8 @@ from sklearn.preprocessing import StandardScaler               # noqa: E402
 from sklearn.svm import SVC                                    # noqa: E402
 
 from config import RESULTS, CHECKPOINTS, SEED, BONAFIDE, SPOOF  # noqa: E402
-from data import ASVspoofSplit, InTheWild                      # noqa: E402
+from data import (ASVspoofSplit, InTheWild,                    # noqa: E402
+                  InTheWildTelephony)
 from features import load_pooled, load_frames                  # noqa: E402
 from gmm import DiagGMM                                        # noqa: E402
 from metrics import (compute_eer, classification_report_at,    # noqa: E402
@@ -66,6 +67,9 @@ def tiers():
     itw = InTheWild()
     out["itw"] = dict(dataset="itw", split="all", labels=itw.labels,
                       attacks=itw.attacks, keys=itw.keys)
+    # Tier 3 reuses Tier 2's clips and labels; only the channel differs.
+    out["itwtel"] = dict(dataset="itwtel", split="all", labels=itw.labels,
+                         attacks=itw.attacks, keys=itw.keys)
     return out
 
 
@@ -152,12 +156,12 @@ def pooled_gmm(kind, T, results):
 
     out = dict(model="pooled-GMM", feature=kind, n_components=k,
                dev_eer=dev_eer, tiers={})
-    for tier in ("eval", "itw"):
+    for tier in ("eval", "itw", "itwtel"):
         X = scaler.transform(load_pooled(T[tier]["dataset"],
                                          T[tier]["split"], kind))
         sc = gb.score_samples(X) - gs.score_samples(X)
         out["tiers"][tier] = summarise(f"{tier}", sc, T[tier]["labels"],
-                                       T[tier]["attacks"], boot=(tier == "itw"))
+                                       T[tier]["attacks"], boot=(tier != "eval"))
         np.save(RESULTS / f"scores_pooledgmm_{kind}_{tier}.npy", sc)
     free_gpu(gb, gs)
     results.append(out)
@@ -207,12 +211,12 @@ def pooled_svm(kind, T, results, grid_n=6000):
     dev_eer, _ = eer_pct(-model.decision_function(Xdev_s), ydev)
     out = dict(model="pooled-SVM", feature=kind, C=C, gamma=str(gamma),
                dev_eer=dev_eer, tiers={})
-    for tier in ("eval", "itw"):
+    for tier in ("eval", "itw", "itwtel"):
         X = scaler.transform(load_pooled(T[tier]["dataset"],
                                          T[tier]["split"], kind))
         sc = -model.decision_function(X)
         out["tiers"][tier] = summarise(f"{tier}", sc, T[tier]["labels"],
-                                       T[tier]["attacks"], boot=(tier == "itw"))
+                                       T[tier]["attacks"], boot=(tier != "eval"))
         np.save(RESULTS / f"scores_pooledsvm_{kind}_{tier}.npy", sc)
     results.append(out)
     return out
@@ -295,10 +299,10 @@ def frame_gmm(kind, T, results, n_components=FRAME_K):
 
     out = dict(model="frame-GMM", feature=kind, n_components=n_components,
                dev_eer=dev_eer, published_eer=PUBLISHED.get(kind), tiers={})
-    for tier in ("eval", "itw"):
+    for tier in ("eval", "itw", "itwtel"):
         sc = _score_frames(gb, gs, T[tier]["dataset"], T[tier]["split"], kind)
         out["tiers"][tier] = summarise(f"{tier}", sc, T[tier]["labels"],
-                                       T[tier]["attacks"], boot=(tier == "itw"))
+                                       T[tier]["attacks"], boot=(tier != "eval"))
         np.save(RESULTS / f"scores_framegmm_{kind}_{tier}.npy", sc)
 
     pub = PUBLISHED.get(kind)

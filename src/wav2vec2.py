@@ -16,8 +16,8 @@ Scores follow the project convention: higher = more bonafide. The score is
 logit(bonafide) - logit(spoof), which is monotone in P(bonafide) and so is a
 valid detection score for EER.
 
-    python src/modern.py --epochs 3
-    python src/modern.py --eval-only --checkpoint checkpoints/w2v2_best.pt
+    python src/wav2vec2.py --epochs 3
+    python src/wav2vec2.py --eval-only --checkpoint checkpoints/w2v2_best.pt
 """
 import os
 import sys
@@ -33,7 +33,8 @@ from torch.utils.data import Dataset, DataLoader
 
 from config import (CHECKPOINTS, RESULTS, SEED, SAMPLE_RATE, CLIP_SAMPLES,
                     BONAFIDE, SPOOF)
-from data import ASVspoofSplit, InTheWild, decode, read_file, fix_length
+from data import (ASVspoofSplit, InTheWild, InTheWildTelephony,
+                  decode, read_file, fix_length)
 from metrics import compute_eer, classification_report_at, bootstrap_eer_ci
 
 warnings.filterwarnings("ignore")
@@ -53,18 +54,19 @@ class ClipDataset(Dataset):
         self.source = source
         self.train = train
         self.labels = source.labels
-        self.is_path = hasattr(source, "paths")
         self.rng = np.random.default_rng(seed)
 
     def __len__(self):
         return len(self.labels)
 
     def __getitem__(self, i):
-        if self.is_path:
-            wav = read_file(self.source.paths[i])
-        else:
-            wav = decode(self.source._bytes[i])
-        wav = fix_length(wav, train=self.train, rng=self.rng)
+        # Always go through the source's own read(). An earlier version
+        # branched on hasattr(source, "paths") and called read_file directly,
+        # which silently bypassed InTheWildTelephony.read() — so Tier 3 was
+        # scored on un-degraded audio and returned exactly the Tier 2 number.
+        # Delegating here means any dataset that transforms audio on read
+        # works without this class knowing about it.
+        wav = fix_length(self.source.read(i), train=self.train, rng=self.rng)
         return torch.from_numpy(wav), int(self.labels[i])
 
 
@@ -120,29 +122,47 @@ def evaluate(model, source, device, batch_size=32, amp=True, desc=""):
 
 @torch.no_grad()
 def evaluate_lazy(model, split_name, device, batch_size=32, amp=True,
-                  block=8000, desc=""):
+                  block=3000, desc=""):
     """Score a whole ASVspoof split without ever holding all its audio.
 
     The eval split is 4.4 GB of FLAC; loading it in one go alongside the
-    model does not fit. Audio is pulled one block of clips at a time.
+    model does not fit. Audio is pulled one block of clips at a time, and the
+    block is released before the next one is read.
+
+    The block size is deliberately small. At 8,000 clips this reproducibly
+    died three blocks into the eval split: roughly 500 MB of FLAC bytes per
+    block, and CPython does not necessarily return freed blocks to the OS
+    promptly, so the high-water mark crept up until the machine ran out.
+    3,000 clips keeps each block near 200 MB, and gc.collect() between blocks
+    makes the release deterministic rather than hopeful.
     """
+    import gc
+
     src = ASVspoofSplit(split_name, lazy=True)
     n = len(src)
     out, t0 = [], time.time()
 
     class _Block:
+        """One slice of a split, exposing the same read(i) as a real split."""
+
         def __init__(s, byts, labs):
             s._bytes, s.labels = byts, labs
 
-    for s0 in range(0, n, block):
-        idx = np.arange(s0, min(s0 + block, n))
-        blk = _Block(src.load_subset_bytes(idx), src.labels[idx])
+        def read(s, i):
+            return decode(s._bytes[i])
+
+    for s0, byts in src.iter_byte_blocks(block):
+        blk = _Block(byts, src.labels[s0:s0 + len(byts)])
         out.append(evaluate(model, blk, device, batch_size, amp))
+        blk._bytes = None
+        byts.clear()
         del blk
-        done = min(s0 + block, n)
+        gc.collect()
+        done = s0 + len(out[-1])
         rate = done / (time.time() - t0)
-        print(f"      {desc} {done}/{n} ({rate:.0f} clips/s, "
-              f"eta {(n-done)/rate/60:.1f} min)", flush=True)
+        if done % (block * 4) < block or done == n:
+            print(f"      {desc} {done}/{n} ({rate:.0f} clips/s, "
+                  f"eta {(n-done)/rate/60:.1f} min)", flush=True)
     return np.concatenate(out), src
 
 
@@ -186,6 +206,9 @@ def main():
     ap.add_argument("--dev-subset", type=int, default=6000,
                     help="clips used for the per-epoch dev check")
     ap.add_argument("--eval-only", action="store_true")
+    ap.add_argument("--tiers", default="eval,itw,itwtel",
+                    help="which tiers to score; results for tiers not listed "
+                         "are kept from the previous run")
     ap.add_argument("--checkpoint", default=str(CHECKPOINTS / "w2v2_best.pt"))
     ap.add_argument("--no-amp", action="store_true")
     args = ap.parse_args()
@@ -310,22 +333,47 @@ def main():
     print(f"\nloaded checkpoint from epoch {ck['epoch']} "
           f"(dev-subset EER {ck['dev_eer']:.2f}%)")
 
+    want = {s.strip() for s in args.tiers.split(",") if s.strip()}
+    # Keep tiers we are not re-scoring: each one costs 3-20 minutes and
+    # nothing about them changes when only a new tier is added.
     results = dict(model="wav2vec2-base", checkpoint=args.checkpoint,
                    epoch=ck["epoch"], history=history, tiers={})
+    prev_path = RESULTS / "modern_results.json"
+    if prev_path.exists():
+        prev = json.load(open(prev_path))
+        results["tiers"] = {k: v for k, v in prev.get("tiers", {}).items()
+                            if k not in want}
+        results["history"] = history or prev.get("history", [])
+        if results["tiers"]:
+            print(f"keeping previous results for: "
+                  f"{', '.join(sorted(results['tiers']))}")
 
-    print("\nTier 1 — ASVspoof 2019 LA eval (13 unseen attacks)")
-    sc, ev = evaluate_lazy(model, "eval", device, args.eval_batch, amp,
-                           desc="eval")
-    results["tiers"]["eval"] = summarise("eval", sc, ev.labels, ev.attacks)
-    np.save(RESULTS / "scores_w2v2_eval.npy", sc)
-    del ev
+    if "eval" in want:
+        print("\nTier 1 — ASVspoof 2019 LA eval (13 unseen attacks)")
+        sc, ev = evaluate_lazy(model, "eval", device, args.eval_batch, amp,
+                               desc="eval")
+        results["tiers"]["eval"] = summarise("eval", sc, ev.labels, ev.attacks)
+        np.save(RESULTS / "scores_w2v2_eval.npy", sc)
+        del ev
 
-    print("\nTier 2 — In-the-Wild (unseen cloning tools)")
-    itw = InTheWild()
-    sc = evaluate(model, itw, device, args.eval_batch, amp, desc="itw")
-    results["tiers"]["itw"] = summarise("itw", sc, itw.labels, itw.attacks,
-                                        boot=True)
-    np.save(RESULTS / "scores_w2v2_itw.npy", sc)
+    if "itw" in want:
+        print("\nTier 2 — In-the-Wild (unseen cloning tools)")
+        itw = InTheWild()
+        sc = evaluate(model, itw, device, args.eval_batch, amp, desc="itw")
+        results["tiers"]["itw"] = summarise("itw", sc, itw.labels, itw.attacks,
+                                            boot=True)
+        np.save(RESULTS / "scores_w2v2_itw.npy", sc)
+        del itw
+
+    if "itwtel" in want:
+        print("\nTier 3 — In-the-Wild through a simulated phone line")
+        itwtel = InTheWildTelephony()
+        sc = evaluate(model, itwtel, device, args.eval_batch, amp,
+                      desc="itw+tel")
+        results["tiers"]["itwtel"] = summarise("itw+telephony", sc,
+                                               itwtel.labels, itwtel.attacks,
+                                               boot=True)
+        np.save(RESULTS / "scores_w2v2_itwtel.npy", sc)
 
     with open(RESULTS / "modern_results.json", "w") as f:
         json.dump(results, f, indent=2)

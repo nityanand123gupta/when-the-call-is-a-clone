@@ -13,7 +13,7 @@ shrinks score variance, which can flatter the EER.
 This script rebuilds the CQCC-30 frame GMM on NATIVE-LENGTH audio, changing
 nothing else, so the only difference from the cached run is the windowing.
 
-    python src/fulllength.py [--kind cqcc30]
+    python src/windowing_control.py [--kind cqcc30]
 
 Frames are variable-length here, so they are streamed to a flat .f16 file
 with a companion array of per-clip frame counts instead of a fixed 3-D array.

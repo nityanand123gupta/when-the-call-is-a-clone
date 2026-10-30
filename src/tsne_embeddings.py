@@ -9,7 +9,7 @@ classes separate cleanly on ASVspoof eval but smear together on In-the-Wild,
 that is the generalisation failure made visible in the representation itself,
 not just inferred from an EER.
 
-    python src/embeddings.py [--n 3000]
+    python src/tsne_embeddings.py [--n 3000]
 """
 import argparse
 import warnings
@@ -22,7 +22,7 @@ import matplotlib.pyplot as plt                                # noqa: E402
 
 from config import RESULTS, CHECKPOINTS, SEED, BONAFIDE, SPOOF  # noqa: E402
 from data import ASVspoofSplit, InTheWild, fix_length, decode, read_file  # noqa: E402
-from modern import Wav2Vec2Detector                            # noqa: E402
+from wav2vec2 import Wav2Vec2Detector                            # noqa: E402
 
 warnings.filterwarnings("ignore")
 

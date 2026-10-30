@@ -9,7 +9,7 @@ release, so this script checks it rather than assuming it:
   3. every clip's label AND attack id matches the official protocol, per file
   4. the embedded audio really decodes, is 16 kHz mono, and is lossless FLAC
 
-Run:  python src/verify_parquet.py [split ...]
+Run:  python src/verify_mirror.py [split ...]
 """
 import io
 import sys
@@ -128,6 +128,17 @@ def check(split):
 
     print(f"\n{split}: {'PASS' if ok else 'FAIL'}")
     return ok
+
+
+def check_all(splits=("train", "dev", "eval")):
+    """Verify the mirror for each split. Returns {split: passed}."""
+    out = {}
+    for sp in splits:
+        if not PARQUET[sp].exists():
+            print(f"\n{sp}: parquet not downloaded yet — skipping")
+            continue
+        out[sp] = check(sp)
+    return out
 
 
 if __name__ == "__main__":

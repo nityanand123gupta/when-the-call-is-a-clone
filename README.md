@@ -82,7 +82,7 @@ computed. From scratch it takes roughly 1h 45m on the development machine
 
 **Datasets download automatically** from public sources — no access request
 needed. ASVspoof 2019 LA audio comes from a HuggingFace parquet mirror because
-the Edinburgh origin server serves at ~0.08 MB/s; `src/verify_parquet.py`
+the Edinburgh origin server serves at ~0.08 MB/s; `src/verify_mirror.py`
 checks the mirror clip-by-clip against the **official protocol files**
 (0 mismatches across 121,461 clips), and labels are always read from those
 protocols, never from the mirror.
@@ -123,25 +123,39 @@ about 20 minutes rather than two hours.
 ├── build_notebooks.py        regenerates notebooks/ from source
 ├── proposal/                 the approved proposal + its binding requirements
 ├── notebooks/                01–05, the intended entry point
-├── src/
-│   ├── config.py             paths, 16 kHz / 4 s constants
-│   ├── data.py               shared loader — both paradigms see identical audio
-│   ├── cqcc.py               CQCC, ported from the official EURECOM reference
-│   ├── features.py           MFCC / CQCC / LFCC, pooled + frame-level
-│   ├── gmm.py                512-component diagonal GMM, EM on the GPU
-│   ├── metrics.py            official ASVspoof EER, McNemar, bootstrap CIs
-│   ├── classical.py          both classical experiments
-│   ├── modern.py             wav2vec2-base fine-tuning and scoring
-│   ├── fulllength.py         the windowing control experiment
-│   ├── analysis.py           significance testing and feature ablation
-│   ├── embeddings.py         t-SNE of the learned representation
-│   ├── report.py             builds results/mid_eval_report.html
-│   └── verify_*.py           dataset and environment checks
-├── reference/CQCC/           official EURECOM CQCC code, for attribution
+├── src/                      see src/README.md for a guided tour
+│   │
+│   │   ── the library (nouns) — imported, not run ──
+│   ├── config.py                  all paths and constants
+│   ├── data.py                    audio loading + the shared 4-second window
+│   ├── cqcc.py                    Constant-Q Cepstral Coefficients
+│   ├── features.py                MFCC / CQCC / LFCC extraction
+│   ├── gmm.py                     Gaussian Mixture Model, EM on the GPU
+│   ├── metrics.py                 EER, McNemar, bootstrap intervals
+│   │
+│   │   ── the pipeline (verbs) — run in this order ──
+│   ├── verify_mirror.py           check downloaded audio against the protocol
+│   ├── verify_data.py             check environment + datasets are ready
+│   ├── extract_features.py        compute features for all 153,240 clips
+│   ├── classical.py         the classical 30% arm
+│   ├── wav2vec2.py          the modern 70% arm
+│   ├── analysis.py            significance testing + feature ablation
+│   ├── make_report.py             build results/mid_eval_report.html
+│   │
+│   │   ── extra experiments ──
+│   ├── windowing_control.py    does the 4-second window flatter us?
+│   └── tsne_embeddings.py         what did the neural network learn?
+│
+├── viva/                     presentation deck + theory guide
+├── reference/CQCC/           attribution for the ported CQCC algorithm
 ├── data/                     datasets + feature cache (gitignored, ~51 GB)
-├── checkpoints/              trained models
+├── checkpoints/              trained models (gitignored)
 └── results/                  scores, JSON results, report, figures
 ```
+
+**Naming rule:** files named after *things* (`config`, `data`, `features`) are
+the library — other code imports them. Files named after *actions*
+(`verify_`, `extract_`, `train_`, `run_`, `make_`) are scripts you run.
 
 **Start with `results/mid_eval_report.html`** — tables, charts and the written
 analysis in one self-contained page.

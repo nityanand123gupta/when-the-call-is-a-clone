@@ -33,7 +33,7 @@ from metrics import compute_eer, mcnemar                       # noqa: E402
 
 warnings.filterwarnings("ignore")
 
-# score files written by classical.py / modern.py
+# score files written by classical.py / wav2vec2.py
 SYSTEMS = {
     "wav2vec2":            "scores_w2v2_{tier}.npy",
     "frame-GMM cqcc20":    "scores_framegmm_cqcc20_{tier}.npy",

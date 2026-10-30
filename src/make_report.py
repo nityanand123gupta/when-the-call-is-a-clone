@@ -3,7 +3,7 @@
 Reads whatever experiments have finished and emits a self-contained HTML
 report with inline SVG charts, plus a markdown summary.
 
-    python src/report.py
+    python src/make_report.py
 """
 import json
 import html
@@ -68,7 +68,10 @@ def dumbbell_chart(rows):
     """One row per system, sorted by Tier 2. Readable at 13 systems, where a
     13-line slope chart is not: every label sits on its own row and cannot
     drift away from the value it describes."""
-    rows = sorted(rows, key=lambda r: r["itw"])
+    # Sorted by Tier 3, the most realistic condition, so the system that is
+    # actually best on phone audio sits at the bottom of the chart.
+    rows = sorted(rows, key=lambda r: (r["tel"] if r["tel"] is not None
+                                       else r["itw"]))
     y = np.arange(len(rows))
     fig, ax = plt.subplots(figsize=(9.5, 0.42 * len(rows) + 1.5))
 
@@ -78,15 +81,24 @@ def dumbbell_chart(rows):
 
     for i, r in enumerate(rows):
         c = MODEL_COLOR.get(r["model"], MUTED)
-        ax.plot([r["eval"], r["itw"]], [i, i], color=c, lw=2.2,
-                alpha=.75, zorder=2, solid_capstyle="round")
+        pts = [v for v in (r["eval"], r["itw"], r["tel"]) if v is not None]
+        ax.plot([min(pts), max(pts)], [i, i], color=c, lw=2.2,
+                alpha=.5, zorder=2, solid_capstyle="round")
+        # hollow = lab, filled = real world, diamond = phone line
         ax.scatter([r["eval"]], [i], s=52, facecolor=SURFACE, edgecolor=c,
                    lw=2, zorder=3)
         ax.scatter([r["itw"]], [i], s=58, color=c, zorder=3)
+        if r["tel"] is not None:
+            ax.scatter([r["tel"]], [i], s=74, color=c, marker="D",
+                       edgecolor=SURFACE, lw=1.2, zorder=4)
         ax.annotate(f"{r['eval']:.1f}", (r["eval"], i), xytext=(-7, 0),
                     textcoords="offset points", ha="right", va="center",
                     fontsize=8.5, color=INK2)
-        ax.annotate(f"{r['itw']:.1f}%", (r["itw"], i), xytext=(9, 0),
+        # Label the Tier 3 value at its own marker. Anchoring to max()
+        # put the Tier 3 number beside the Tier 2 dot on the SVM rows,
+        # where Tier 2 is the further-right of the two.
+        end = r["tel"] if r["tel"] is not None else r["itw"]
+        ax.annotate(f"{end:.1f}%", (end, i), xytext=(10, 0),
                     textcoords="offset points", ha="left", va="center",
                     fontsize=9, color=INK, fontweight="600")
 
@@ -94,8 +106,9 @@ def dumbbell_chart(rows):
     ax.set_yticklabels([_label(r) for r in rows], fontsize=9.5)
     ax.set_xlim(-6, 104)
     ax.set_ylim(-0.7, len(rows) - 0.3)
-    ax.set_xlabel("Equal Error Rate (%)   —   hollow = Tier 1 (lab),  "
-                  "filled = Tier 2 (In-the-Wild)", fontsize=9.5, color=INK2)
+    ax.set_xlabel("Equal Error Rate (%)    ○ Tier 1 lab    "
+                  "● Tier 2 real world    ◆ Tier 3 phone line",
+                  fontsize=9.5, color=INK2)
     ax.grid(axis="x", color=GRID, lw=0.8)
     ax.set_axisbelow(True)
     for s in ("top", "right", "left"):
@@ -366,7 +379,9 @@ def main():
 
     rows = [dict(model=r["model"], feature=r["feature"],
                  dev=r["dev_eer"], eval=r["tiers"]["eval"]["eer"],
-                 itw=r["tiers"]["itw"]["eer"]) for r in classical]
+                 itw=r["tiers"]["itw"]["eer"],
+                 tel=r["tiers"].get("itwtel", {}).get("eer"))
+            for r in classical]
     if modern:
         hist = modern.get("history") or []
         dev = hist[-1].get("dev_eer", float("nan")) if hist else float("nan")
@@ -380,7 +395,8 @@ def main():
                 pass
         rows.append(dict(model="wav2vec2", feature="wav2vec2", dev=dev,
                          eval=modern["tiers"]["eval"]["eer"],
-                         itw=modern["tiers"]["itw"]["eer"]))
+                         itw=modern["tiers"]["itw"]["eer"],
+                         tel=modern["tiers"].get("itwtel", {}).get("eer")))
         MODEL_COLOR["wav2vec2"] = "#4a3aa7"
         MODEL_LABEL["wav2vec2"] = "wav2vec2-base (modern, 70%)"
 
@@ -395,13 +411,20 @@ def main():
 
     # ---- main table
     order = {"frame-GMM": 0, "pooled-GMM": 1, "pooled-SVM": 2, "wav2vec2": 3}
+    def _cell(v):
+        """One EER cell, flagged red when the detector is worse than chance."""
+        if v is None:
+            return "<td class=n>&mdash;</td>"
+        cls = "n bad" if v > 50 else "n"
+        return f"<td class='{cls}'>{v:.2f}%</td>"
+
     main_rows = "".join(
         f"<tr><td>{MODEL_LABEL.get(r['model'], r['model'])}</td>"
         f"<td>{r['feature']}</td><td class=n>{r['dev']:.2f}%</td>"
         f"<td class=n>{r['eval']:.2f}%</td>"
-        f"<td class='n {'bad' if r['itw']>50 else ''}'>{r['itw']:.2f}%</td>"
-        f"<td class=n>{r['itw']-r['eval']:+.1f}</td></tr>"
-        for r in sorted(rows, key=lambda r: (order.get(r["model"], 9), r["feature"])))
+        f"{_cell(r['itw'])}{_cell(r['tel'])}</tr>"
+        for r in sorted(rows, key=lambda r: (order.get(r["model"], 9),
+                                             r["feature"])))
 
     # ---- charts
     chart1 = dumbbell_chart(rows)
@@ -594,8 +617,13 @@ that the official B01 system used 30.</p>
 only on ASVspoof&nbsp;2019 LA (attacks A01&ndash;A06) and is then evaluated
 unmodified on both tiers.</p>
 <table><thead><tr><th>System</th><th>Feature</th><th>Dev</th>
-<th>Tier 1 (eval)</th><th>Tier 2 (In-the-Wild)</th><th>&Delta;</th>
+<th>Tier 1<br><span style="font-weight:400;color:#898781">lab</span></th>
+<th>Tier 2<br><span style="font-weight:400;color:#898781">real world</span></th>
+<th>Tier 3<br><span style="font-weight:400;color:#898781">phone line</span></th>
 </tr></thead><tbody>{main_rows}</tbody></table>
+<p class=note>Red marks an EER above 50% &mdash; the detector is not merely
+poor there, it is <strong>systematically inverted</strong>, calling cloned
+audio real more confidently than it calls real audio real.</p>
 {modern_block}
 
 <h2>3. The main finding: the best in-domain model fails worst</h2>
@@ -609,12 +637,21 @@ than guessing.</figcaption></figure>
 accuracy the points would trend upward to the right; instead the systems
 furthest left — the strongest in the lab — sit highest.</figcaption></figure>
 
-<div class=key><strong>The ranking inverts completely.</strong> On the lab
-benchmark the frame-level GMM is the best classical system (7.91% for CQCC-20)
-and the pooled GMM the weakest (12.27%). On real-world audio that order flips:
-the pooled GMM is the <em>only</em> classical system that stays usable
-(18.85%), while the frame-level GMM falls to chance and the SVMs end up
-catastrophically inverted at 85&ndash;89%.</div>
+<div class=key><strong>The ranking inverts between Tier 1 and Tier 2 &mdash;
+and then inverts back at Tier 3.</strong>
+On the lab benchmark the frame-level GMM is the best classical system (7.91%
+for CQCC-20) and the pooled GMM the weakest (12.27%). On real-world audio that
+order flips: the pooled GMM is the <em>only</em> classical system that stays
+usable (18.85%), while the frame-level GMM falls to chance and the SVMs end up
+catastrophically inverted at 85&ndash;89%. Through a phone line it flips once
+more &mdash; the pooled GMM collapses to 57.77% while wav2vec2, which merely
+tied it on real-world audio, becomes the clear best system at 28.48%.</div>
+
+<p>Reading the SVM row at Tier 3 needs care. CQCC-20's pooled SVM goes from
+85.23% to 33.09%, which looks like the phone channel <em>helping</em>. It is
+not. A system at 85% is confidently backwards, and degrading its input towards
+noise pulls it back towards chance rather than towards competence. The honest
+description is an inversion partially unwinding, not an improvement.</p>
 
 <h2>4. Why it happens</h2>
 <p>An EER above 50% is not merely poor &mdash; it means the detector is
@@ -661,7 +698,8 @@ test.</p>
 <tr><td>Baseline validation vs published EER</td><td>Done &mdash; within 0.6 pp</td></tr>
 <tr><td>Tier 2 (In-the-Wild), classical</td><td>Done &mdash; ahead of plan</td></tr>
 <tr><td>wav2vec2-base fine-tuning (70% modern arm)</td><td>{'Done' if modern else 'In progress'}</td></tr>
-<tr><td>Tier 3 (telephony codec)</td><td>Not started &mdash; scheduled after mid-eval</td></tr>
+<tr><td>Tier 3 (telephony codec)</td><td>Done &mdash; all 13 systems</td></tr>
+<tr><td>Attention inspection on misclassified clips</td><td>Not started</td></tr>
 </tbody></table>
 <p class=note>Everything above is reproducible from cached features, saved
 models and per-clip score files in <code>results/</code>.</p>

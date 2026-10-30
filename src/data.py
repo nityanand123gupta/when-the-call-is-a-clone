@@ -1,13 +1,34 @@
-"""Shared data access for both pipelines.
+"""Loading audio — the one place both models get their data from.
 
-Everything downstream — classical features and wav2vec2 — pulls audio through
-this module, so the two paradigms are guaranteed to see byte-identical input.
-That is what makes the comparison in the proposal a fair one.
+This is probably the most important file for understanding the experiment, so
+it is worth reading before anything else.
 
-ASVspoof audio lives inside parquet files as embedded FLAC bytes; In-the-Wild
-audio is plain .wav files on disk. Both are exposed as the same thing:
-a list of records with (key, label, attack) plus a `read(i)` that returns a
-16 kHz mono float32 waveform.
+The project compares two very different approaches: hand-designed acoustic
+features fed to a GMM/SVM, and a 94-million-parameter neural network. For that
+comparison to mean anything, both have to see *exactly* the same audio. If the
+classical side quietly got whole utterances while the neural side got 4-second
+crops, any difference in results could just be the preprocessing.
+
+So everything goes through this module, and specifically through fix_length():
+
+    16 kHz mono, exactly 4 seconds
+    shorter clips  -> the audio is repeated until it fills 4 s
+    longer clips   -> cropped (randomly during training, from the centre at
+                      evaluation so the scores are repeatable)
+
+Why repeat rather than pad with silence: a silent tail is itself a pattern a
+model can learn, and it would be an artifact of our preprocessing rather than
+anything about the audio.
+
+The two datasets are stored quite differently — ASVspoof clips are FLAC bytes
+embedded inside parquet files, In-the-Wild clips are ordinary .wav files on
+disk — but both are exposed here with the same small interface, so nothing
+downstream has to care which is which.
+
+One rule is enforced strictly: **labels always come from the official ASVspoof
+protocol files, never from the audio mirror we download.** The mirror supplies
+sound and nothing else. Even a corrupted mirror could then only ever give us
+bad audio, never bad ground truth.
 """
 import io
 import csv
@@ -150,6 +171,26 @@ class ASVspoofSplit:
                 break
         return [out[int(i)] for i in indices]
 
+    def iter_byte_blocks(self, block=3000):
+        """Yield (start, bytes_list) over the split in one pass.
+
+        load_subset_bytes restarts the parquet scan each time it is called,
+        so asking for 24 sequential blocks re-reads the file 24 times. This
+        walks it once and hands out blocks as it goes, which is what any
+        sequential pass over a split actually wants.
+        """
+        pf = pq.ParquetFile(PARQUET[self.split])
+        buf, start = [], 0
+        for batch in pf.iter_batches(batch_size=256, columns=["audio"]):
+            for r in batch.column("audio").to_pylist():
+                buf.append(r["bytes"] if isinstance(r, dict) else r)
+                if len(buf) == block:
+                    yield start, buf
+                    start += len(buf)
+                    buf = []
+        if buf:
+            yield start, buf
+
     def iter_batches(self, batch_size=256):
         """Stream (waveforms, labels, attacks, keys) without holding it all.
 
@@ -201,6 +242,30 @@ class InTheWild:
     def summary(self):
         n_sp = int((self.labels == SPOOF).sum())
         return (f"in-the-wild: {len(self)} clips "
+                f"({len(self) - n_sp} bonafide / {n_sp} spoof)")
+
+
+class InTheWildTelephony(InTheWild):
+    """Tier 3 — the same In-the-Wild clips, pushed through a phone line.
+
+    Deliberately the *same clips* as Tier 2, so the only thing that changes
+    between the two tiers is the channel. Any drop from Tier 2 to Tier 3 is
+    therefore attributable to the telephony simulation and nothing else:
+    same speakers, same cloning tools, same recordings.
+
+    The codec is applied on read rather than written to disk as a second copy
+    of the dataset, which would cost another 8 GB for no benefit.
+    """
+
+    apply_codec = True          # extract_split checks this flag
+
+    def read(self, i):
+        from telephony import apply_telephony
+        return apply_telephony(super().read(i))
+
+    def summary(self):
+        n_sp = int((self.labels == SPOOF).sum())
+        return (f"in-the-wild + telephony: {len(self)} clips "
                 f"({len(self) - n_sp} bonafide / {n_sp} spoof)")
 
 
