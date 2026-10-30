@@ -99,11 +99,17 @@ print(InTheWild().summary())"""),
 Per clip, for every split: do the file IDs, the bonafide/spoof label and the
 attack ID all agree with the official protocol file? Anything other than zero
 mismatches invalidates everything downstream."""),
-    code("""!python ../src/verify_mirror.py train dev eval"""),
+    code("""from verify_mirror import check_all
+
+passed = check_all(["train", "dev", "eval"])
+print()
+print("all splits verified:", all(passed.values()))"""),
     md("""### Full setup check
 
 Environment, both datasets, the shared preprocessing path and the EER metric."""),
-    code("""!python ../src/verify_data.py"""),
+    code("""from verify_data import run_checks
+
+ok, total = run_checks()"""),
     md("""## What the audio looks like
 
 Every clip from every dataset goes through the same path — 16 kHz mono,
@@ -316,7 +322,20 @@ like a failure when it was simply a different system."""),
 alone. That is hours in scikit-learn and seconds on the GPU. Same algorithm,
 same component count, same likelihood-ratio scoring — only the arithmetic
 moved."""),
-    code("""!python ../src/gmm.py"""),
+    code("""from gmm import DiagGMM
+import numpy as np
+
+# Recover a known 3-cluster mixture, as a correctness check on the GPU EM.
+rng = np.random.default_rng(0)
+true_mu = np.array([[0, 0], [6, 6], [-6, 5]], dtype=np.float32)
+X = np.vstack([rng.normal(m, 1.0, (4000, 2)) for m in true_mu]).astype(np.float32)
+
+g = DiagGMM(n_components=3, n_iter=200, seed=0).fit(X)
+found = np.sort(g.state()["means"], axis=0)
+print("recovered means:")
+print(np.round(found, 2))
+print("max error vs truth:",
+      round(float(np.abs(found - np.sort(true_mu, axis=0)).max()), 3))"""),
     md("""## Run both experiments
 
 One process per feature family, and the frame-level GMM in its own process:
@@ -380,7 +399,12 @@ All three frame-level GMMs came in *better* than published. Three out of three
 in the same direction is systematic, so it was tested rather than explained
 away: the CQCC-30 GMM was rebuilt on **native-length audio**, changing nothing
 else. Both configurations are scored on exactly the same clips."""),
-    code("""!python ../src/windowing_control.py --kind cqcc30 --no-extract"""),
+    code("""import subprocess, sys
+# Runs in its own process: it fits two 512-component GMMs on the GPU and
+# this machine has repeatedly run out of RAM when that happens inside a
+# long-lived notebook kernel holding the feature cache.
+subprocess.run([sys.executable, "-u", "../src/windowing_control.py",
+                "--kind", "cqcc30", "--no-extract"])"""),
     md("""---
 **Next:** `04_modern_wav2vec2.ipynb`."""),
 ])
@@ -689,7 +713,8 @@ same model's embedding space is heavily intermingled. The model has not
 merely lost accuracy: the feature space it learned stops being organised by
 the thing we care about."""),
     md("""## Build the report"""),
-    code("""!python ../src/make_report.py"""),
+    code("""import make_report
+make_report.main()"""),
     code("""from IPython.display import IFrame, display
 display(IFrame(str((RESULTS / "mid_eval_report.html").as_posix()),
                width="100%", height=620))"""),
