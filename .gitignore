@@ -4,9 +4,8 @@ data/
 # Trained models — ~380 MB
 checkpoints/
 
-# Rendered exports (HTML/PDF of the notebooks). The notebooks themselves are
-# committed with their outputs, so these are redundant and large.
-export/
+# Slide review images — regenerate with viva/export_slides.py
+viva/slide_png/
 
 # Vendored third-party CQCC source (CC BY-NC-SA, EURECOM). Not redistributed;
 # reference/CQCC/ATTRIBUTION.md is kept so the port's provenance and licence
@@ -28,5 +27,4 @@ __pycache__/
 venv/
 .DS_Store
 Thumbs.db
-viva_full_backup/
-slide_png/
+viva/slide_png/
