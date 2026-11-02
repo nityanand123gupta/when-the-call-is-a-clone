@@ -39,17 +39,13 @@ LABEL = {"frame-GMM": "Frame-level GMM (official baseline recipe)",
 def load():
     cls = json.load(open(RESULTS / "classical_results.json"))
     mod = json.load(open(RESULTS / "modern_results.json"))
-    ana = json.load(open(RESULTS / "analysis.json"))
-    full = json.load(open(RESULTS / "fulllength_check_cqcc30.json"))
     rows = [dict(model=r["model"], feature=r["feature"],
-                 t1=r["tiers"]["eval"]["eer"], t2=r["tiers"]["itw"]["eer"],
-                 t3=r["tiers"].get("itwtel", {}).get("eer"))
+                 t1=r["tiers"]["eval"]["eer"], t2=r["tiers"]["itw"]["eer"])
             for r in cls]
     rows.append(dict(model="wav2vec2", feature="wav2vec2",
                      t1=mod["tiers"]["eval"]["eer"],
-                     t2=mod["tiers"]["itw"]["eer"],
-                     t3=mod["tiers"].get("itwtel", {}).get("eer")))
-    return cls, mod, ana, full, rows
+                     t2=mod["tiers"]["itw"]["eer"]))
+    return cls, mod, rows
 
 
 def name_of(r):
@@ -58,39 +54,29 @@ def name_of(r):
 
 
 def fig_dumbbell(rows):
-    d = sorted(rows, key=lambda r: (r["t3"] if r["t3"] is not None
-                                     else r["t2"]))
+    d = sorted(rows, key=lambda r: r["t2"])
     fig, ax = plt.subplots(figsize=(11, 5.6))
     ax.axvline(50, color=CRIT, ls="--", lw=1.6)
     ax.text(50.9, len(d) - 0.35, "50% = random guessing", color=CRIT,
             fontsize=10, fontweight="bold", va="top")
     for i, r in enumerate(d):
         c = COLOR[r["model"]]
-        pts = [v for v in (r["t1"], r["t2"], r["t3"]) if v is not None]
-        ax.plot([min(pts), max(pts)], [i, i], color=c, lw=2.4, alpha=.5,
+        ax.plot([r["t1"], r["t2"]], [i, i], color=c, lw=2.4, alpha=.6,
                 solid_capstyle="round", zorder=2)
         ax.scatter([r["t1"]], [i], s=58, facecolor=SURFACE, edgecolor=c,
                    lw=2, zorder=3)
         ax.scatter([r["t2"]], [i], s=64, color=c, zorder=3)
-        if r["t3"] is not None:
-            ax.scatter([r["t3"]], [i], s=82, color=c, marker="D",
-                       edgecolor=SURFACE, lw=1.3, zorder=4)
         ax.annotate(f"{r['t1']:.1f}", (r["t1"], i), xytext=(-8, 0),
                     textcoords="offset points", ha="right", va="center",
                     fontsize=9, color=INK2)
-        # anchor the bold value to the Tier 3 diamond itself: on the SVM
-        # rows Tier 2 is further right, so labelling max() would put the
-        # Tier 3 number beside the Tier 2 marker.
-        end = r["t3"] if r["t3"] is not None else r["t2"]
-        ax.annotate(f"{end:.1f}%", (end, i), xytext=(11, 0),
+        ax.annotate(f"{r['t2']:.1f}%", (r["t2"], i), xytext=(11, 0),
                     textcoords="offset points", ha="left", va="center",
                     fontsize=10, fontweight="bold", color=INK)
     ax.set_yticks(range(len(d)))
     ax.set_yticklabels([name_of(r) for r in d], fontsize=10)
     ax.set_xlim(-6, 105); ax.set_ylim(-0.7, len(d) - 0.3)
     ax.set_xlabel("Equal Error Rate (%)     ○ Tier 1 lab     "
-                  "● Tier 2 real world     ◆ Tier 3 phone line",
-                  fontsize=10.5, color=INK2)
+                  "● Tier 2 real world", fontsize=10.5, color=INK2)
     ax.grid(axis="x", color=GRID, lw=.9); ax.set_axisbelow(True)
     for s in ("top", "right", "left"):
         ax.spines[s].set_visible(False)
@@ -177,34 +163,6 @@ def fig_inversion(cls):
     plt.close(fig)
 
 
-def fig_ablation(ana):
-    ab = ana["ablation"]
-    labs = [r["config"] for r in ab]
-    x = np.arange(len(ab)); w = .36
-    fig, ax = plt.subplots(figsize=(9, 4.4))
-    ax.bar(x - w / 2, [r["eval_eer"] for r in ab], w, color=S1,
-           label="Tier 1 (lab)", zorder=3)
-    ax.bar(x + w / 2, [r["itw_eer"] for r in ab], w, color=S2,
-           label="Tier 2 (real world)", zorder=3)
-    for i, r in enumerate(ab):
-        ax.annotate(f"{r['eval_eer']:.1f}", (i - w / 2, r["eval_eer"]),
-                    xytext=(0, 3), textcoords="offset points", ha="center",
-                    fontsize=9, color=INK2)
-        ax.annotate(f"{r['itw_eer']:.1f}", (i + w / 2, r["itw_eer"]),
-                    xytext=(0, 3), textcoords="offset points", ha="center",
-                    fontsize=9, fontweight="bold", color=INK)
-    ax.set_xticks(x); ax.set_xticklabels(labs, fontsize=10)
-    ax.set_ylabel("EER (%)", fontsize=11, color=INK2)
-    ax.set_title("Adding velocity helps in the lab and hurts in the wild",
-                 fontsize=12)
-    ax.grid(axis="y", color=GRID, lw=.9); ax.set_axisbelow(True)
-    for s in ("top", "right"):
-        ax.spines[s].set_visible(False)
-    ax.tick_params(colors=MUTED)
-    ax.legend(fontsize=10, frameon=False)
-    fig.tight_layout()
-    fig.savefig(FIGS / "ablation.png", dpi=170, facecolor=SURFACE)
-    plt.close(fig)
 
 
 def fig_pipeline():
@@ -231,7 +189,7 @@ def fig_pipeline():
         "wav2vec2-base\n94.4M params\nfine-tuned", "#ece9f7", S4)
     box(3.0, .3, 2.6, 1.6, "CLASSICAL — 30%",
         "MFCC + CQCC\nGMM / SVM", "#fdeee7", S2)
-    box(6.4, 1.3, 2.6, 1.9, "3-TIER EVALUATION",
+    box(6.4, 1.3, 2.6, 1.9, "TWO-TIER EVALUATION",
         "1  in-domain\n2  In-the-Wild\n3  telephony codec", "#e9f6f0", S3)
     box(9.8, 1.5, 2.0, 1.4, "OUTPUT",
         "real / cloned\n+ generalisation\nverdict", "#eef2f7", BASELINE)
@@ -249,12 +207,11 @@ def fig_pipeline():
 if __name__ == "__main__":
     import warnings
     warnings.filterwarnings("ignore")
-    cls, mod, ana, full, rows = load()
+    cls, mod, rows = load()
     fig_pipeline()
     fig_dumbbell(rows)
     fig_scatter(rows)
     fig_inversion(cls)
-    fig_ablation(ana)
     print("figures ->", FIGS)
     for p in sorted(FIGS.glob("*.png")):
         print(f"   {p.name}")

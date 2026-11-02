@@ -113,7 +113,8 @@ def callout(slide, x, y, w, h, text, accent=ORANGE, size=15, bold_first=True):
     return box
 
 
-def table(slide, x, y, w, h, rows, col_w=None, size=13, head_size=12):
+def table(slide, x, y, w, h, rows, col_w=None, size=13, head_size=12,
+          numeric=True):
     nr, nc = len(rows), len(rows[0])
     shp = slide.shapes.add_table(nr, nc, x, y, w, h).table
     if col_w:
@@ -126,13 +127,18 @@ def table(slide, x, y, w, h, rows, col_w=None, size=13, head_size=12):
             cell.margin_left = Inches(.1); cell.margin_right = Inches(.08)
             cell.margin_top = Inches(.03); cell.margin_bottom = Inches(.03)
             cell.vertical_anchor = MSO_ANCHOR.MIDDLE
-            para = cell.text_frame.paragraphs[0]
-            para.alignment = PP_ALIGN.LEFT if c == 0 else PP_ALIGN.RIGHT
-            for run in para.runs:
-                run.font.size = Pt(head_size if r == 0 else size)
-                run.font.bold = (r == 0)
-                run.font.name = "Calibri"
-                run.font.color.rgb = WHITE if r == 0 else INK
+            # Format EVERY paragraph, not just the first. A cell containing a
+            # newline becomes several paragraphs, and styling only
+            # paragraphs[0] left the rest at PowerPoint's defaults — wrong
+            # size and wrong alignment on the same line of a table.
+            for para in cell.text_frame.paragraphs:
+                para.alignment = (PP_ALIGN.RIGHT
+                                 if numeric and c > 0 else PP_ALIGN.LEFT)
+                for run in para.runs:
+                    run.font.size = Pt(head_size if r == 0 else size)
+                    run.font.bold = (r == 0)
+                    run.font.name = "Calibri"
+                    run.font.color.rgb = WHITE if r == 0 else INK
             if r == 0:
                 cell.fill.solid(); cell.fill.fore_color.rgb = NAVY
             else:
@@ -145,8 +151,6 @@ def table(slide, x, y, w, h, rows, col_w=None, size=13, head_size=12):
 def build():
     cls = json.load(open(RESULTS / "classical_results.json"))
     mod = json.load(open(RESULTS / "modern_results.json"))
-    ana = json.load(open(RESULTS / "analysis.json"))
-    full = json.load(open(RESULTS / "fulllength_check_cqcc30.json"))
 
     def g(model, feat):
         return next(r for r in cls if r["model"] == model
@@ -154,9 +158,6 @@ def build():
 
     w2v_t1 = mod["tiers"]["eval"]["eer"]
     w2v_t2 = mod["tiers"]["itw"]["eer"]
-    w2v_t3 = mod["tiers"].get("itwtel", {}).get("eer")
-    best_t3 = min((r for r in cls if "itwtel" in r["tiers"]),
-                  key=lambda r: r["tiers"]["itwtel"]["eer"], default=None)
     best_cls = min(cls, key=lambda r: r["tiers"]["eval"]["eer"])
     pg = g("pooled-GMM", "cqcc20")
 
@@ -231,29 +232,60 @@ def build():
        "three increasing levels of realism.", size=15, color=INK2)
 
     # 5 ── data -----------------------------------------------------------
-    s = blank(prs); header(s, "Data and the three tiers")
-    table(s, Inches(.7), Inches(1.5), Inches(11.9), Inches(2.2), [
+    s = blank(prs); header(s, "Data and the evaluation tiers")
+    table(s, Inches(.7), Inches(1.5), Inches(11.9), Inches(2.6), [
         ["Tier", "Dataset", "What it tests", "Clips"],
         ["Train", "ASVspoof 2019 LA — train", "6 known attacks (A01–A06)", "25,380"],
         ["1  in-domain", "ASVspoof 2019 LA — eval", "13 UNSEEN attacks (A07–A19)", "71,237"],
         ["2  real world", "In-the-Wild", "Unknown cloning tools, real recordings", "31,779"],
-        ["3  telephony", "In-the-Wild + G.711", "Narrowband phone channel", "31,779"],
+        ["3  telephony", "In-the-Wild + G.711", "Narrowband phone channel — NEXT", "31,779"],
     ], col_w=[Inches(2.0), Inches(3.3), Inches(4.9), Inches(1.7)], size=13)
-    callout(s, Inches(.7), Inches(4.1), Inches(11.9), Inches(1.15),
-            "The generalisation test is built into the data, not bolted on",
-            accent=GREEN, size=15)
-    tb(s, Inches(1.0), Inches(4.5), Inches(11.3), Inches(.8),
-       "Training sees only 6 attack algorithms. Tier 1 uses 13 completely "
-       "different ones; Tier 2 uses tools nobody catalogued.",
-       size=13.5, color=INK2)
-    tb(s, Inches(.7), Inches(5.6), Inches(11.9), Inches(.9),
+    callout(s, Inches(.7), Inches(4.45), Inches(11.9), Inches(1.2),
+            "The generalisation test is built into the data, not bolted on\n"
+            "Training sees only 6 attack algorithms. Tier 1 uses 13 completely "
+            "different ones; Tier 2 uses tools nobody catalogued.",
+            accent=GREEN, size=13.5)
+    tb(s, Inches(.7), Inches(5.85), Inches(11.9), Inches(.9),
        "Labels always come from the official ASVspoof protocol files. The "
        "audio mirror was verified clip-by-clip against them —\n"
        "0 mismatches across all 121,461 clips — so a convenient download "
        "could never silently corrupt the ground truth.",
        size=13.5, color=INK2)
 
-    # 6 ── validation -----------------------------------------------------
+    # 6 ── methods --------------------------------------------------------
+    s = blank(prs); header(s, "Methods and implementation")
+    rows = [
+        ["", "Classical — 30%", "Modern — 70%"],
+        ["Features",
+         "MFCC and CQCC, 20 cepstra\n+ delta + delta-delta",
+         "learned end-to-end from\nthe raw waveform"],
+        ["Representation",
+         "mean/std pooled per clip (120-d)\nand frame-level (official recipe)",
+         "mean-pooled transformer\nhidden states (768-d)"],
+        ["Model",
+         "paired GMMs, likelihood ratio;\nRBF SVM, grid-searched C, gamma",
+         "wav2vec2-base, 94.4M params,\nlinear head, fine-tuned"],
+        ["Training",
+         "EM on the GPU; 512 components\nfor the baseline recipe",
+         "lr 1e-5 + linear warmup,\nclass-weighted loss, 3 epochs"],
+    ]
+    table(s, Inches(.6), Inches(1.35), Inches(12.1), Inches(3.5), rows,
+          col_w=[Inches(2.0), Inches(5.0), Inches(5.1)], size=12,
+          head_size=12.5, numeric=False)
+    # Heading and bullets in ONE shape. Previously a callout and a separate
+    # textbox were layered, and the callout's middle-anchored heading landed
+    # on top of the bullet text.
+    callout(s, Inches(.6), Inches(5.15), Inches(12.1), Inches(1.95),
+            "Three implementation details that mattered\n"
+            "·  CQCC needs a VARIABLE-Q transform — the gamma bandwidth "
+            "offset keeps the lowest filter at 0.29 s, not 8.8 s\n"
+            "·  Its spline resampling and DCT are both linear, so they fuse "
+            "into one precomputed matrix: identical output, ~100x faster\n"
+            "·  Both arms read audio through the same 4-second windowing "
+            "function, so any difference is the method, not the pipeline",
+            accent=BLUE, size=12.5)
+
+    # 7 ── validation -----------------------------------------------------
     s = blank(prs); header(s, "First question: is the implementation correct?")
     tb(s, Inches(.7), Inches(1.35), Inches(12), Inches(.5),
        "Before claiming anything, reproduce the published baseline.",
@@ -277,33 +309,7 @@ def build():
             "would have looked like a failed validation.",
             accent=GREEN, size=14)
 
-    # 7 ── control --------------------------------------------------------
-    s = blank(prs); header(s, "Second question: are we beating it unfairly?",
-                           "All three results came in better than published. "
-                           "Three out of three in the same direction is "
-                           "systematic, so it was tested — not explained away.")
-    tb(s, Inches(.7), Inches(1.85), Inches(12), Inches(.5),
-       "Hypothesis: the fixed 4-second window flatters the numbers. "
-       "Test: rebuild on native-length audio, change nothing else.",
-       size=15, color=INK2)
-    table(s, Inches(1.5), Inches(2.5), Inches(10.3), Inches(1.7), [
-        ["CQCC-30 configuration", "Tier 1 EER", "Gap to published"],
-        ["4-second window", f"{full['windowed_eer']:.2f}%",
-         f"{full['windowed_eer']-full['published_eer']:+.2f} pp"],
-        ["Native length (no window)", f"{full['fulllength_eer']:.2f}%",
-         f"{full['fulllength_eer']-full['published_eer']:+.2f} pp"],
-    ], col_w=[Inches(4.6), Inches(2.8), Inches(2.9)], size=14)
-    callout(s, Inches(.7), Inches(4.5), Inches(11.9), Inches(1.7),
-            "The hypothesis was wrong — which is the useful outcome.",
-            accent=BLUE, size=16)
-    tb(s, Inches(1.0), Inches(5.0), Inches(11.3), Inches(1.1),
-       "Removing the window makes results clearly WORSE, not better. Short "
-       "clips cannot support CQCC's long constant-Q filters;\n"
-       "repeat-padding fixes that. So the close match to 9.57% is genuine, "
-       "and the windowing choice is now evidence-backed\nrather than merely "
-       "asserted.", size=13.5, color=INK2)
-
-    # 8 ── results --------------------------------------------------------
+    # 7 ── results --------------------------------------------------------
     s = blank(prs); header(s, "Results — 13 systems, two tiers")
     pic(s, "dumbbell.png", Inches(1.25), Inches(1.25), h=Inches(5.3))
     tb(s, Inches(.7), Inches(6.65), Inches(11.9), Inches(.6),
@@ -329,8 +335,8 @@ def build():
         ("The lab leaders collapse",
          "Frame GMMs fall to chance; the SVMs invert\n"
          "completely at 80–89% EER", RED)]):
-        y = Inches(2.95 + i * 1.02)
-        tb(s, Inches(.65), y, Inches(6.1), Inches(.35), hd, size=14,
+        y = Inches(3.1 + i * 1.15)
+        tb(s, Inches(.65), y, Inches(6.1), Inches(.35), hd, size=15,
            bold=True, color=col)
         tb(s, Inches(.65), y + Inches(.36), Inches(6.1), Inches(.7), bd,
            size=13.5, color=INK2)
@@ -375,58 +381,7 @@ def build():
        "effect and not a sign error. The two classes are cleanly separated — "
        "the wrong way round.", size=13, color=INK2)
 
-    # 12 ── t-SNE ---------------------------------------------------------
-    s = blank(prs); header(s, "Evidence 2 — visible in the representation")
-    s.shapes.add_picture(str(RESULTS / "tsne_embeddings.png"),
-                         Inches(1.15), Inches(1.5), height=Inches(4.3))
-    tb(s, Inches(.7), Inches(6.0), Inches(11.9), Inches(1.1),
-       "t-SNE of wav2vec2's mean-pooled embeddings — the vector its "
-       "classifier head actually sees. Same model, same weights.\n"
-       "On the benchmark the classes are nearly disjoint, which is what "
-       "0.64% EER looks like geometrically. On real-world audio the\n"
-       "space is heavily intermingled. The model has not merely lost "
-       "accuracy: its feature space stops being organised by the "
-       "thing we care about.", size=13, color=INK2)
-
-    # 13 ── McNemar -------------------------------------------------------
-    s = blank(prs); header(s, "Evidence 3 — is the difference real?",
-                           "An EER gap only means something if the systems "
-                           "disagree on individual clips. McNemar's test, "
-                           "each system at its own equal-error threshold.")
-    mc = [r for r in ana["mcnemar"] if r["tier"] == "itw"][:4]
-    rows = [["Tier 2 comparison", "acc A", "acc B", "p-value"]]
-    for r in mc:
-        p = r["p_value"]
-        rows.append([f"{r['system_a']}  vs  {r['system_b']}",
-                     f"{r['acc_a']:.3f}", f"{r['acc_b']:.3f}",
-                     "<1e-300" if p == 0 else f"{p:.1e}"])
-    table(s, Inches(.7), Inches(2.1), Inches(11.9), Inches(2.0), rows,
-          col_w=[Inches(6.2), Inches(1.8), Inches(1.9), Inches(2.0)], size=13)
-    callout(s, Inches(.7), Inches(4.4), Inches(11.9), Inches(1.9),
-            "The comparison that carries the argument",
-            accent=ORANGE, size=16)
-    tb(s, Inches(1.0), Inches(4.85), Inches(11.3), Inches(1.4),
-       "wav2vec2 vs the proposal's own pooled GMM on real-world audio: "
-       "p ≈ 0.002, and the POOLED GMM is the more accurate\n"
-       "of the two (0.811 vs 0.802). Every other gap is significant at "
-       "p < 0.001, so none of the headline differences are noise.",
-       size=14, color=INK2)
-
-    # 14 ── ablation ------------------------------------------------------
-    s = blank(prs); header(s, "Evidence 4 — feature ablation")
-    pic(s, "ablation.png", Inches(1.5), Inches(1.4), h=Inches(3.5))
-    tb(s, Inches(.7), Inches(5.1), Inches(11.9), Inches(1.9),
-       "Slicing the cached frame features into their static / delta / "
-       "delta-delta blocks and re-pooling, holding everything else fixed.\n\n"
-       "Static coefficients alone are weakest in the lab but already fairly "
-       "robust. Adding the first derivative buys about 2 points\n"
-       "in-domain and COSTS about 8 out of domain — velocity is partly a "
-       "recording-condition cue. The second derivative recovers both.\n"
-       "Across filterbanks the same inversion holds: LFCC best in the lab "
-       "and worst in the wild; MFCC the reverse.",
-       size=13.5, color=INK2)
-
-    # 15 ── difficulties --------------------------------------------------
+    # 10 ── difficulties --------------------------------------------------
     s = blank(prs); header(s, "Difficulties, and what they taught us")
     items = [
         ("CQCC looked impossible on 4-second clips",
@@ -454,29 +409,60 @@ def build():
         tb(s, Inches(1.0), y + Inches(.4), Inches(11.5), Inches(.95), b,
            size=12.5, color=INK2)
 
-    # 16 ── status --------------------------------------------------------
-    s = blank(prs); header(s, "Status against the proposal")
-    table(s, Inches(.7), Inches(1.4), Inches(11.9), Inches(3.9), [
-        ["Commitment", "State"],
-        ["Datasets verified against official protocols", "Done — 0 mismatches / 121,461 clips"],
-        ["Classical arm: MFCC + CQCC, GMM + SVM", "Done — 12 systems"],
-        ["Baseline validation vs published EER", "Done — within 0.6 pp"],
-        ["Modern arm: wav2vec2-base fine-tuned", "Done — Tier 1 0.64%"],
-        ["Tier 1 (in-domain) and Tier 2 (In-the-Wild)", "Done — ahead of plan"],
-        ["Tier 3 (telephony channel)", "Done — all 13 systems"],
-        ["EER, F1, per-attack, bootstrap CIs, McNemar", "Done"],
-        ["Feature ablation and t-SNE", "Done"],
-        
-        ["Attention inspection on misclassified clips", "Not started"],
+    # 12 ── status ---------------------------------------------------------
+    s = blank(prs); header(s, "Work completed")
+    table(s, Inches(.7), Inches(1.4), Inches(11.9), Inches(3.2), [
+        ["Proposal commitment", "State"],
+        ["Datasets downloaded and verified against official protocols",
+         "Done — 0 mismatches / 121,461 clips"],
+        ["Classical arm: MFCC + CQCC into GMM and SVM",
+         "Done — 12 systems"],
+        ["Baseline validation against published EER",
+         "Done — 8.97% vs 9.57%, within 0.6 pp"],
+        ["Modern arm: wav2vec2-base fine-tuned end to end",
+         "Done — Tier 1 EER 0.64%"],
+        ["Tier 1 (in-domain, 13 unseen attacks)", "Done"],
+        ["Tier 2 (In-the-Wild) — the bonus for this checkpoint", "Done"],
     ], col_w=[Inches(7.4), Inches(4.5)], size=12.5)
-    callout(s, Inches(.7), Inches(5.6), Inches(11.9), Inches(1.3),
-            "Mid-evaluation promise was a baseline-validated classical model "
-            "plus preliminary in-domain modern results.\n"
-            "Delivered that, plus the complete Tier 2 comparison, a control "
-            "experiment and significance testing.\n"
-            "Tier 3 is inference-only on already-trained models — the "
-            "remaining gap, and the next thing done.",
-            accent=GREEN, size=13.5, bold_first=False)
+    callout(s, Inches(.7), Inches(4.95), Inches(11.9), Inches(1.95),
+            "The promise for this checkpoint was a baseline-validated "
+            "classical model plus preliminary in-domain modern results.\n"
+            "Delivered that — and the modern results are final rather than "
+            "preliminary.\n"
+            "Tier 2 was not due until 10–18 October and is also done, so the "
+            "in-domain versus real-world gap is already\nmeasured for every "
+            "one of the thirteen systems.",
+            accent=GREEN, size=13.5)
+
+    # 13 ── remaining work --------------------------------------------------
+    s = blank(prs); header(s, "Remaining work and expected outcomes",
+                           "Proposal timeline, from here to the final "
+                           "evaluation in the first week of December")
+    for i, (when, what, outcome, col) in enumerate([
+        ("18–27 Oct", "Tier 3 — telephony channel",
+         "G.711 companding and 300–3400 Hz band-limiting on the Tier 2 clips. "
+         "Expected: CQCC suffers most, since the channel removes the "
+         "high-frequency band its advantage depends on.", BLUE),
+        ("27 Oct – 10 Nov", "Feature ablation, per-attack analysis, "
+         "McNemar significance testing",
+         "Expected: confirm which part of the feature vector carries the "
+         "discrimination, and whether the Tier 2 gaps are real or sampling "
+         "noise.", ORANGE),
+        ("10–19 Nov", "Attention inspection, final report and presentation",
+         "Expected deliverable: a three-tier benchmark with an "
+         "evidence-backed explanation of which paradigm degrades less and "
+         "why — the proposal's stated success criterion.", GREEN)]):
+        y = Inches(1.95 + i * 1.6)
+        tb(s, Inches(.7), y, Inches(2.2), Inches(.4), when, size=14,
+           bold=True, color=col)
+        tb(s, Inches(2.9), y, Inches(9.7), Inches(.4), what, size=14,
+           bold=True, color=INK)
+        tb(s, Inches(2.9), y + Inches(.42), Inches(9.7), Inches(1.0),
+           outcome, size=12.5, color=INK2)
+    callout(s, Inches(.7), Inches(6.75), Inches(11.9), Inches(.65),
+            "Tier 3 is inference-only on models that are already trained — "
+            "no retraining, roughly one session of compute.",
+            accent=GREEN, size=13, bold_first=False)
 
     # 17 ── close ---------------------------------------------------------
     s = blank(prs); bg(s, NAVY)

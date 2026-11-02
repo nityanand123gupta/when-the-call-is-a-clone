@@ -166,11 +166,8 @@ def _init_worker():
 
 def _run_chunk(payload):
     """Decode a chunk of clips and extract every requested family."""
-    kinds, items, is_path, want_frames, codec = payload
+    kinds, items, is_path, want_frames = payload
     from data import decode, read_file, fix_length
-    telephony = None
-    if codec:
-        from telephony import apply_telephony as telephony
 
     n = len(items)
     pooled = {k: np.empty((n, pooled_dim(k)), dtype=np.float32) for k in kinds}
@@ -179,10 +176,7 @@ def _run_chunk(payload):
               if want_frames else None)
 
     for i, item in enumerate(items):
-        raw = read_file(item) if is_path else decode(item)
-        if telephony is not None:
-            raw = telephony(raw)
-        wav = fix_length(raw)
+        wav = fix_length(read_file(item) if is_path else decode(item))
         got = extract_all_frames(wav, kinds=kinds)
         for k in kinds:
             f = got[k]
@@ -241,8 +235,7 @@ def extract_split(dataset_obj, dataset, split, kinds=ALL_KINDS,
                 frames_path(dataset, split, k), mode="w+", dtype=np.float16,
                 shape=(n, frames_dim(k), SPECS[k]["n_frames"]))
 
-    codec = bool(getattr(dataset_obj, "apply_codec", False))
-    jobs = [(todo, c, is_path, want_frames, codec)
+    jobs = [(todo, c, is_path, want_frames)
             for c in _chunks(items, chunk_size)]
     gb = sum(n * frames_dim(k) * SPECS[k]["n_frames"] * 2 for k in todo) / 1e9
     print(f"  {dataset}/{split}: {n} clips x {'+'.join(todo)} "
@@ -287,14 +280,13 @@ def extract_all_splits(kinds=ALL_KINDS, want_frames=True):
     Splits are opened lazily so no audio is read when the cache is warm.
     """
     import time
-    from data import ASVspoofSplit, InTheWild, InTheWildTelephony
+    from data import ASVspoofSplit, InTheWild
 
     splits = [
         (lambda: ASVspoofSplit("train", lazy=True), "asv", "train"),
         (lambda: ASVspoofSplit("dev", lazy=True), "asv", "dev"),
         (lambda: ASVspoofSplit("eval", lazy=True), "asv", "eval"),
         (InTheWild, "itw", "all"),
-        (InTheWildTelephony, "itwtel", "all"),
     ]
     t0 = time.time()
     bar = "=" * 72

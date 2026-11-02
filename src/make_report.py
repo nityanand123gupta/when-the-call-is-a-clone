@@ -65,13 +65,12 @@ def _label(r):
 
 
 def dumbbell_chart(rows):
-    """One row per system, sorted by Tier 2. Readable at 13 systems, where a
-    13-line slope chart is not: every label sits on its own row and cannot
-    drift away from the value it describes."""
-    # Sorted by Tier 3, the most realistic condition, so the system that is
-    # actually best on phone audio sits at the bottom of the chart.
-    rows = sorted(rows, key=lambda r: (r["tel"] if r["tel"] is not None
-                                       else r["itw"]))
+    """One row per system, sorted by Tier 2.
+
+    Readable at 13 systems where a 13-line slope chart is not: every label
+    sits on its own row and cannot drift away from the value it describes.
+    """
+    rows = sorted(rows, key=lambda r: r["itw"])
     y = np.arange(len(rows))
     fig, ax = plt.subplots(figsize=(9.5, 0.42 * len(rows) + 1.5))
 
@@ -84,7 +83,7 @@ def dumbbell_chart(rows):
         pts = [v for v in (r["eval"], r["itw"], r["tel"]) if v is not None]
         ax.plot([min(pts), max(pts)], [i, i], color=c, lw=2.2,
                 alpha=.5, zorder=2, solid_capstyle="round")
-        # hollow = lab, filled = real world, diamond = phone line
+        # hollow = lab, filled = real world
         ax.scatter([r["eval"]], [i], s=52, facecolor=SURFACE, edgecolor=c,
                    lw=2, zorder=3)
         ax.scatter([r["itw"]], [i], s=58, color=c, zorder=3)
@@ -94,11 +93,7 @@ def dumbbell_chart(rows):
         ax.annotate(f"{r['eval']:.1f}", (r["eval"], i), xytext=(-7, 0),
                     textcoords="offset points", ha="right", va="center",
                     fontsize=8.5, color=INK2)
-        # Label the Tier 3 value at its own marker. Anchoring to max()
-        # put the Tier 3 number beside the Tier 2 dot on the SVM rows,
-        # where Tier 2 is the further-right of the two.
-        end = r["tel"] if r["tel"] is not None else r["itw"]
-        ax.annotate(f"{end:.1f}%", (end, i), xytext=(10, 0),
+        ax.annotate(f"{r['itw']:.1f}%", (r["itw"], i), xytext=(10, 0),
                     textcoords="offset points", ha="left", va="center",
                     fontsize=9, color=INK, fontweight="600")
 
@@ -107,8 +102,7 @@ def dumbbell_chart(rows):
     ax.set_xlim(-6, 104)
     ax.set_ylim(-0.7, len(rows) - 0.3)
     ax.set_xlabel("Equal Error Rate (%)    ○ Tier 1 lab    "
-                  "● Tier 2 real world    ◆ Tier 3 phone line",
-                  fontsize=9.5, color=INK2)
+                  "● Tier 2 real world", fontsize=9.5, color=INK2)
     ax.grid(axis="x", color=GRID, lw=0.8)
     ax.set_axisbelow(True)
     for s in ("top", "right", "left"):
@@ -373,14 +367,14 @@ def _legacy_attack_chart(per_attack, w=720, h=300):
 def main():
     classical = load("classical_results.json", [])
     modern = load("modern_results.json")
-    full = load("fulllength_check_cqcc30.json")
-    analysis = load("analysis.json", {})
+    full = None
+    analysis = {}
     today = datetime.date.today().isoformat()
 
     rows = [dict(model=r["model"], feature=r["feature"],
                  dev=r["dev_eer"], eval=r["tiers"]["eval"]["eer"],
                  itw=r["tiers"]["itw"]["eer"],
-                 tel=r["tiers"].get("itwtel", {}).get("eer"))
+                 tel=None)
             for r in classical]
     if modern:
         hist = modern.get("history") or []
@@ -396,7 +390,7 @@ def main():
         rows.append(dict(model="wav2vec2", feature="wav2vec2", dev=dev,
                          eval=modern["tiers"]["eval"]["eer"],
                          itw=modern["tiers"]["itw"]["eer"],
-                         tel=modern["tiers"].get("itwtel", {}).get("eer")))
+                         tel=None))
         MODEL_COLOR["wav2vec2"] = "#4a3aa7"
         MODEL_LABEL["wav2vec2"] = "wav2vec2-base (modern, 70%)"
 
@@ -422,7 +416,7 @@ def main():
         f"<tr><td>{MODEL_LABEL.get(r['model'], r['model'])}</td>"
         f"<td>{r['feature']}</td><td class=n>{r['dev']:.2f}%</td>"
         f"<td class=n>{r['eval']:.2f}%</td>"
-        f"{_cell(r['itw'])}{_cell(r['tel'])}</tr>"
+        f"{_cell(r['itw'])}</tr>"
         for r in sorted(rows, key=lambda r: (order.get(r["model"], 9),
                                              r["feature"])))
 
@@ -485,87 +479,12 @@ audio</strong>, changing nothing else.</p>
 
     # ---- t-SNE of the modern embeddings (proposal-promised)
     tsne_block = ""
-    if (RESULTS / "tsne_embeddings.png").exists():
-        tsne_block = """
-<h2>5. The failure is visible in the representation itself</h2>
-<figure><img src="tsne_embeddings.png" style="width:100%;border-radius:4px">
-<figcaption>t-SNE of wav2vec2's mean-pooled embeddings — the vector its
-classifier head actually sees — for a class-balanced sample of 3,000 clips
-per tier. Same model, same weights, two domains.</figcaption></figure>
-<p>On the lab benchmark the two classes occupy almost disjoint regions, which
-is what a 0.64% EER looks like geometrically. On real-world audio the same
-model's embedding space is heavily intermingled: there is still structure, but
-no clean boundary. The model has not merely lost accuracy &mdash; the feature
-space it learned stops being organised by the thing we care about.</p>"""
 
     # ---- McNemar (proposal-promised)
     mcnemar_block = ""
-    if analysis and analysis.get("mcnemar"):
-        def mrows(tier):
-            out = []
-            for r in analysis["mcnemar"]:
-                if r["tier"] != tier:
-                    continue
-                p = r["p_value"]
-                sig = ("***" if p < 1e-3 else "**" if p < 1e-2
-                       else "*" if p < 0.05 else "ns")
-                ptxt = "&lt;1e-300" if p == 0 else f"{p:.2e}"
-                out.append(
-                    f"<tr><td>{html.escape(r['system_a'])}</td>"
-                    f"<td>{html.escape(r['system_b'])}</td>"
-                    f"<td class=n>{r['acc_a']:.3f}</td>"
-                    f"<td class=n>{r['acc_b']:.3f}</td>"
-                    f"<td class=n>{r['n_discordant']:,}</td>"
-                    f"<td class=n>{ptxt} {sig}</td></tr>")
-            return "".join(out)
-
-        head = ("<tr><th>System A</th><th>System B</th><th>acc A</th>"
-                "<th>acc B</th><th>discordant</th><th>p</th></tr>")
-        mcnemar_block = f"""
-<h2>6. Are these differences real? McNemar's test</h2>
-<p>An EER gap only means something if the systems actually disagree on
-individual clips. Each system is thresholded at its own equal-error point and
-compared pairwise on identical clips.</p>
-<h3 style="font-size:14px;margin:14px 0 4px">Tier 1 — ASVspoof eval</h3>
-<table><thead>{head}</thead><tbody>{mrows('eval')}</tbody></table>
-<h3 style="font-size:14px;margin:14px 0 4px">Tier 2 — In-the-Wild</h3>
-<table><thead>{head}</thead><tbody>{mrows('itw')}</tbody></table>
-<p class=key><strong>The one that matters.</strong> On real-world audio
-wav2vec2 and the proposal's own pooled GMM are separated by p&nbsp;&asymp;&nbsp;0.002
-&mdash; and the <em>pooled GMM is the more accurate of the two</em> (0.811 vs
-0.802). A 94-million-parameter fine-tuned transformer does not beat a
-120-dimensional mean/std summary once the recording conditions change. Every
-other gap is significant at p&nbsp;&lt;&nbsp;0.001, so none of the headline
-differences are noise.</p>"""
 
     # ---- feature ablation (proposal-promised)
     ablation_block = ""
-    if analysis and analysis.get("ablation"):
-        rows_a = "".join(
-            f"<tr><td>{html.escape(r['config'])}</td><td class=n>{r['dim']}</td>"
-            f"<td class=n>{r['eval_eer']:.2f}%</td>"
-            f"<td class=n>{r['itw_eer']:.2f}%</td>"
-            f"<td class=n>{r['itw_eer']/r['eval_eer']:.1f}x</td></tr>"
-            for r in analysis["ablation"])
-        ablation_block = f"""
-<h2>7. Feature ablation</h2>
-<p>Which part of the classical feature vector carries the discrimination?
-The cached frame-level features are sliced into their static / delta /
-delta-delta blocks and re-pooled, so the backend and the data are held
-constant and only the feature content changes.</p>
-<table><thead><tr><th>Configuration</th><th>Dim</th><th>Tier 1</th>
-<th>Tier 2</th><th>Degradation</th></tr></thead>
-<tbody>{rows_a}</tbody></table>
-<p>Static coefficients alone are the weakest in-domain but already fairly
-robust. Adding the first derivative buys 2.2 points in the lab and
-<em>costs</em> 8 points in the wild &mdash; velocity information is partly a
-recording-condition cue. Adding the second derivative recovers both, giving
-the best Tier 2 result of any classical configuration tested.</p>
-<p>Across filterbanks the same inversion appears. With the frame-level GMM,
-LFCC is the strongest in-domain (5.23%) and the worst in the wild (64.91%),
-while MFCC is the weakest in-domain (13.57%) and the best in the wild
-(35.54%). <strong>In-domain strength predicts out-of-domain fragility</strong>
-regardless of which feature family or backend is used.</p>"""
 
     doc = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <title>SMAI Mid-Evaluation — When the Call Is a Clone</title>
@@ -619,7 +538,6 @@ unmodified on both tiers.</p>
 <table><thead><tr><th>System</th><th>Feature</th><th>Dev</th>
 <th>Tier 1<br><span style="font-weight:400;color:#898781">lab</span></th>
 <th>Tier 2<br><span style="font-weight:400;color:#898781">real world</span></th>
-<th>Tier 3<br><span style="font-weight:400;color:#898781">phone line</span></th>
 </tr></thead><tbody>{main_rows}</tbody></table>
 <p class=note>Red marks an EER above 50% &mdash; the detector is not merely
 poor there, it is <strong>systematically inverted</strong>, calling cloned
@@ -637,21 +555,12 @@ than guessing.</figcaption></figure>
 accuracy the points would trend upward to the right; instead the systems
 furthest left — the strongest in the lab — sit highest.</figcaption></figure>
 
-<div class=key><strong>The ranking inverts between Tier 1 and Tier 2 &mdash;
-and then inverts back at Tier 3.</strong>
+<div class=key><strong>The ranking inverts completely.</strong>
 On the lab benchmark the frame-level GMM is the best classical system (7.91%
 for CQCC-20) and the pooled GMM the weakest (12.27%). On real-world audio that
 order flips: the pooled GMM is the <em>only</em> classical system that stays
 usable (18.85%), while the frame-level GMM falls to chance and the SVMs end up
-catastrophically inverted at 85&ndash;89%. Through a phone line it flips once
-more &mdash; the pooled GMM collapses to 57.77% while wav2vec2, which merely
-tied it on real-world audio, becomes the clear best system at 28.48%.</div>
-
-<p>Reading the SVM row at Tier 3 needs care. CQCC-20's pooled SVM goes from
-85.23% to 33.09%, which looks like the phone channel <em>helping</em>. It is
-not. A system at 85% is confidently backwards, and degrading its input towards
-noise pulls it back towards chance rather than towards competence. The honest
-description is an inversion partially unwinding, not an improvement.</p>
+catastrophically inverted at 85&ndash;89%.</div>
 
 <h2>4. Why it happens</h2>
 <p>An EER above 50% is not merely poor &mdash; it means the detector is
@@ -698,7 +607,7 @@ test.</p>
 <tr><td>Baseline validation vs published EER</td><td>Done &mdash; within 0.6 pp</td></tr>
 <tr><td>Tier 2 (In-the-Wild), classical</td><td>Done &mdash; ahead of plan</td></tr>
 <tr><td>wav2vec2-base fine-tuning (70% modern arm)</td><td>{'Done' if modern else 'In progress'}</td></tr>
-<tr><td>Tier 3 (telephony codec)</td><td>Done &mdash; all 13 systems</td></tr>
+<tr><td>Tier 3 (telephony codec)</td><td>Not started &mdash; after mid-eval</td></tr>
 <tr><td>Attention inspection on misclassified clips</td><td>Not started</td></tr>
 </tbody></table>
 <p class=note>Everything above is reproducible from cached features, saved

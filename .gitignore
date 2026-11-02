@@ -28,3 +28,5 @@ __pycache__/
 venv/
 .DS_Store
 Thumbs.db
+viva_full_backup/
+slide_png/

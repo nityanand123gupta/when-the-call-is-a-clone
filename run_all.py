@@ -15,10 +15,7 @@ Expected wall-clock from scratch, on the development machine
     verify            ~1 min    environment + dataset checks
     extract          ~35 min    <- the long pole, writes 28 GB
     classical        ~12 min    GMMs and SVMs
-    windowing         ~3 min    the 4-second-window control
-    wav2vec2         ~45 min    fine-tune, then score both tiers
-    analysis          ~8 min    McNemar + feature ablation
-    tsne              ~3 min    embedding plot
+    wav2vec2         ~45 min    fine-tune, then score Tier 1 and Tier 2
     report             <1 min   build the HTML report
 
 With caches present, everything except scoring is skipped and a re-run takes
@@ -76,23 +73,13 @@ STAGES = [
           "--skip-svm", "--skip-pooled-gmm"])],
      classical_done),
 
-    ("windowing", "Control: 4-second window vs native-length audio",
-     [[PY, "-u", str(SRC / "windowing_control.py"), "--kind", "cqcc30",
-       "--no-extract"]],
-     lambda: (RESULTS / "fulllength_check_cqcc30.json").exists()),
 
     ("wav2vec2", "Fine-tune wav2vec2-base, then score Tier 1 and Tier 2",
      [[PY, "-u", str(SRC / "wav2vec2.py"), "--epochs", "3",
        "--batch-size", "16", "--accum", "2"]],
      lambda: (RESULTS / "modern_results.json").exists()),
 
-    ("analysis", "McNemar significance testing and feature ablation",
-     [[PY, "-u", str(SRC / "analysis.py")]],
-     lambda: (RESULTS / "analysis.json").exists()),
 
-    ("tsne", "t-SNE of the fine-tuned wav2vec2 embeddings",
-     [[PY, "-u", str(SRC / "tsne_embeddings.py")]],
-     lambda: (RESULTS / "tsne_embeddings.png").exists()),
 
     ("report", "Build the HTML results report",
      [[PY, "-u", str(SRC / "make_report.py")]],

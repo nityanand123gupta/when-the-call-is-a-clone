@@ -250,26 +250,24 @@ Two representations per family, because the project runs two experiments:
 * **frames** `(n_clips, 3·n_ceps, T)` — per-frame. Feeds the additional
   frame-level GMM that reproduces the official baseline recipe.
 
-185,019 clips across five splits, ~40 minutes, 33 GB.
+153,240 clips across four splits, ~35 minutes, 28 GB.
 
 > **Already extracted?** `extract_split` checks the cache per
 > (dataset, split, family) and skips anything present, so re-running this
-> cell costs seconds rather than 40 minutes. Nothing is recomputed unless
+> cell costs seconds rather than 35 minutes. Nothing is recomputed unless
 > `data/cache/` is deleted.
 
 Two details worth noticing in the cell below. The ASVspoof splits are opened
 with `lazy=True`, which indexes the clips and reads their labels **without
 pulling any audio into memory** — `extract_split` loads audio only if
 something actually needs extracting, and loading a whole split eagerly costs
-up to 4.4 GB. And `InTheWildTelephony` is Tier 3: the same clips as Tier 2
-with a simulated phone channel applied as they are read, so the only
-difference between the two tiers is the channel itself.
+up to 4.4 GB.
 
 > Inside `extract_split`, each worker process is pinned to a single BLAS
 > thread. Without that, numpy spawns its own thread pool inside all 16
 > processes and they fight over 20 cores — a **5x** slowdown
 > (16 clips/s versus 85)."""),
-    code("""from data import ASVspoofSplit, InTheWild, InTheWildTelephony
+    code("""from data import ASVspoofSplit, InTheWild
 from features import extract_split, ALL_KINDS
 
 SPLITS = [
@@ -277,15 +275,13 @@ SPLITS = [
     (ASVspoofSplit("dev",   lazy=True), "asv",    "dev"),     # tuning
     (ASVspoofSplit("eval",  lazy=True), "asv",    "eval"),    # Tier 1
     (InTheWild(),                       "itw",    "all"),     # Tier 2
-    (InTheWildTelephony(),              "itwtel", "all"),     # Tier 3
 ]
 
 for source, dataset, split in SPLITS:
     print(f"\\n{source.summary()}")
     extract_split(source, dataset, split, kinds=ALL_KINDS, want_frames=True)"""),
     code("""from features import load_pooled, load_frames, ALL_KINDS
-for ds, sp in (("asv","train"), ("asv","dev"), ("asv","eval"),
-               ("itw","all"), ("itwtel","all")):
+for ds, sp in (("asv","train"), ("asv","dev"), ("asv","eval"), ("itw","all")):
     for k in ALL_KINDS:
         P, F = load_pooled(ds, sp, k), load_frames(ds, sp, k)
         print(f"{ds}/{sp:5s} {k:7s} pooled{str(P.shape):14s} frames{F.shape}")"""),
@@ -393,18 +389,6 @@ print()
 print("CQCC-30 lands within 0.6 pp of the published 9.57%.")
 print("That also answers the coefficient-count question: 30 (29 + 0th)")
 print("tracks the published baseline far more closely than 20 does.")"""),
-    md("""## Control: is the 4-second window flattering these numbers?
-
-All three frame-level GMMs came in *better* than published. Three out of three
-in the same direction is systematic, so it was tested rather than explained
-away: the CQCC-30 GMM was rebuilt on **native-length audio**, changing nothing
-else. Both configurations are scored on exactly the same clips."""),
-    code("""import subprocess, sys
-# Runs in its own process: it fits two 512-component GMMs on the GPU and
-# this machine has repeatedly run out of RAM when that happens inside a
-# long-lived notebook kernel holding the feature cache.
-subprocess.run([sys.executable, "-u", "../src/windowing_control.py",
-                "--kind", "cqcc30", "--no-extract"])"""),
     md("""---
 **Next:** `04_modern_wav2vec2.ipynb`."""),
 ])
@@ -650,68 +634,6 @@ degrades gracefully instead.
 
 **The weakest in-domain model generalises best** — the central claim the
 project set out to test."""),
-    md("""## Is the difference real? McNemar's test
-
-An EER gap only means something if the systems actually disagree on
-individual clips. Each system is thresholded at its own equal-error point and
-compared pairwise on identical clips."""),
-    code("""import subprocess, sys, json
-from config import RESULTS
-if not (RESULTS / "analysis.json").exists():
-    subprocess.run([sys.executable, "-u", "../src/analysis.py"])
-A = json.load(open(RESULTS / "analysis.json"))
-
-mc = pd.DataFrame(A["mcnemar"])
-mc["p"] = mc.p_value.map(lambda p: "<1e-300" if p == 0 else f"{p:.1e}")
-mc["sig"] = mc.p_value.map(lambda p: "***" if p < 1e-3 else
-                           "**" if p < 1e-2 else "*" if p < .05 else "ns")
-mc[["tier", "system_a", "system_b", "acc_a", "acc_b",
-    "n_discordant", "p", "sig"]].round(3)"""),
-    md("""**The comparison that carries the argument** is `wav2vec2` vs
-`pooled-GMM cqcc20` on Tier 2: p ≈ 0.002, and the *pooled GMM is the more
-accurate of the two*. A 94-million-parameter fine-tuned transformer does not
-beat a 120-dimensional mean/std summary once the recording conditions change.
-Every other gap is significant at p < 0.001, so none of the headline
-differences are noise."""),
-    md("""## Feature ablation
-
-The cached frame-level features are sliced into their static / delta /
-delta-delta blocks and re-pooled, holding the backend and the data constant
-so only the feature content changes."""),
-    code("""ab = pd.DataFrame(A["ablation"])
-ab["degradation"] = (ab.itw_eer / ab.eval_eer).round(1)
-print(ab[["config", "dim", "eval_eer", "itw_eer", "degradation"]]
-      .round(2).to_string(index=False))
-print()
-print("Static alone is weakest in the lab but already fairly robust.")
-print("Adding the first derivative buys ~2 pp in-domain and COSTS ~8 pp out")
-print("of domain — velocity is partly a recording-condition cue. The second")
-print("derivative recovers both.")"""),
-    md("""### The same inversion across filterbanks
-
-With the frame-level GMM, LFCC is strongest in the lab (5.23%) and worst in
-the wild (64.91%); MFCC is weakest in the lab (13.57%) and best in the wild
-(35.54%). **In-domain strength predicts out-of-domain fragility**, whichever
-feature family or backend is used."""),
-    code("""fam = pd.DataFrame(A["family_comparison"])
-fam.pivot(index="feature", columns="model",
-          values=["eval_eer", "itw_eer"]).round(2)"""),
-    md("""## The failure, visible in the representation
-
-t-SNE of wav2vec2's mean-pooled embeddings — the vector its classifier head
-actually sees — for a class-balanced sample from each tier. Same model, same
-weights."""),
-    code("""from pathlib import Path
-from IPython.display import Image, display
-png = RESULTS / "tsne_embeddings.png"
-if not png.exists():
-    subprocess.run([sys.executable, "-u", "../src/tsne_embeddings.py"])
-display(Image(str(png)))"""),
-    md("""On the lab benchmark the classes occupy nearly disjoint regions —
-that is what a 0.64% EER looks like geometrically. On real-world audio the
-same model's embedding space is heavily intermingled. The model has not
-merely lost accuracy: the feature space it learned stops being organised by
-the thing we care about."""),
     md("""## Build the report"""),
     code("""import make_report
 make_report.main()"""),
