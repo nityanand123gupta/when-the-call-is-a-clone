@@ -281,25 +281,34 @@ def build():
 
     # 5 ── data -----------------------------------------------------------
     s = blank(prs); header(s, "Data and the evaluation tiers")
-    table(s, Inches(.7), Inches(1.5), Inches(11.9), Inches(2.6), [
-        ["Tier", "Dataset", "What it tests", "Clips"],
-        ["Train", "ASVspoof 2019 LA — train", "6 known attacks (A01–A06)", "25,380"],
-        ["1  in-domain", "ASVspoof 2019 LA — eval", "13 UNSEEN attacks (A07–A19)", "71,237"],
-        ["2  real world", "In-the-Wild", "Unknown cloning tools, real recordings", "31,779"],
-        ["3  telephony", "In-the-Wild + G.711", "Narrowband phone channel — NEXT", "31,779"],
-    ], col_w=[Inches(2.0), Inches(3.3), Inches(4.9), Inches(1.7)], size=13,
-       left_cols=(1, 2))
-    callout(s, Inches(.7), Inches(4.45), Inches(11.9), Inches(1.2),
-            "The generalisation test is built into the data, not bolted on\n"
-            "Training sees only 6 attack algorithms. Tier 1 uses 13 completely "
-            "different ones; Tier 2 uses tools nobody catalogued.",
-            accent=GREEN, size=13.5)
-    tb(s, Inches(.7), Inches(5.85), Inches(11.9), Inches(.9),
+    table(s, Inches(.7), Inches(1.4), Inches(11.9), Inches(3.1), [
+        ["Tier", "Dataset", "What it tests", "Genuine", "Spoof", "Total"],
+        ["Train", "ASVspoof 2019 LA — train", "6 known attacks (A01–A06)",
+         "2,580", "22,800", "25,380"],
+        ["Tuning", "ASVspoof 2019 LA — dev", "Same 6 attacks — thresholds only",
+         "2,548", "22,296", "24,844"],
+        ["1  in-domain", "ASVspoof 2019 LA — eval",
+         "13 UNSEEN attacks (A07–A19)", "7,355", "63,882", "71,237"],
+        ["2  real world", "In-the-Wild",
+         "Unknown cloning tools, real recordings", "19,963", "11,816", "31,779"],
+        ["3  telephony", "In-the-Wild + G.711",
+         "Narrowband phone channel — NEXT", "19,963", "11,816", "31,779"],
+    ], col_w=[Inches(1.7), Inches(3.1), Inches(4.3), Inches(1.0), Inches(1.0),
+              Inches(0.8)], size=12.5, left_cols=(1, 2))
+    callout(s, Inches(.7), Inches(4.75), Inches(11.9), Inches(1.25),
+            "The class balance flips between the two tiers — which is why the "
+            "metric has to be balance-free\n"
+            "ASVspoof runs about 1 genuine to 9 spoofed. In-the-Wild runs the "
+            "other way, 1.7 genuine to 1 spoofed. A model tuned to\n"
+            "either prior would be measured unfairly on the other; EER is "
+            "computed within each class, so it is not affected.",
+            accent=GREEN, size=13)
+    tb(s, Inches(.7), Inches(6.2), Inches(11.9), Inches(.9),
        "Labels always come from the official ASVspoof protocol files. The "
        "audio mirror was verified clip-by-clip against them —\n"
        "0 mismatches across all 121,461 clips — so a convenient download "
        "could never silently corrupt the ground truth.",
-       size=13.5, color=INK2)
+       size=13, color=INK2)
 
     # 6 ── why these features ---------------------------------------------
     s = blank(prs); header(s, "Why these features — hearing vs. artifacts")

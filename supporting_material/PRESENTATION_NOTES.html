@@ -58,7 +58,7 @@ strong { color: #10233d; }
 </style></head><body><h1>Presentation Notes — what to say, slide by slide</h1>
 <p><strong>Deck:</strong> <code>mid_eval_presentation.pptx</code> — 28 slides, 28 pages in the PDF.
 <strong>Target:</strong> a 30-minute slot — about 25 minutes of speaking, leaving room for
-questions. The per-slide timings below sum to <strong>24m55s</strong>, which sits inside that
+questions. The per-slide timings below sum to <strong>25m00s</strong>, which sits inside that
 target with a margin for pauses.</p>
 <p>If you get cut short, <strong>slides 12, 14, 18 and 20 are the ones that must survive</strong> —
 validation, results, the finding, and the explanation. Slide 19, the paired test,
@@ -255,19 +255,38 @@ measuring my own tuning, not the model's transfer.</p>
   tuning, no hyperparameter selection. Fully held out.</p>
 </li>
 </ul>
-<h2>Slide 5 — Data and the evaluation tiers <em>(~45s)</em></h2>
-<p><strong>Say:</strong> This is the slide that makes the generalisation test credible. Training:
-25,380 clips, six known attacks. Tier 1 is the official eval split — 71,237
-clips, thirteen attacks A07–A19, <strong>none</strong> in training, so even my "in-domain"
-number is already an unseen-attack number. Tier 2 is In-the-Wild: 31,779 clips,
-real recordings and clones from tools nobody catalogued. The point is that the
-generalisation test is <strong>built into the data</strong>, not bolted on. Then one line on
-rigour: labels always come from the official ASVspoof protocol files, never from
-the audio mirror's own label column, and I verified the mirror clip-by-clip —
-zero mismatches across all 121,461 clips. A convenient download can give me bad
-audio; it can never silently give me bad ground truth.</p>
+<h2>Slide 5 — Data and the evaluation tiers <em>(~50s)</em></h2>
+<p><strong>Say:</strong> This is the slide that makes the generalisation test credible. Training
+is 25,380 clips over six known attacks; dev is another 24,844 with the same six,
+used only to choose thresholds and hyperparameters. Tier 1 is the official eval
+split — 71,237 clips, thirteen attacks A07–A19, <strong>none</strong> of them in training, so
+even my "in-domain" number is already an unseen-attack number. Tier 2 is
+In-the-Wild: 31,779 clips, real recordings and clones from tools nobody
+catalogued.</p>
+<p>Point at the two class columns, because they are the reason the next few slides
+pick the metric they do. <strong>ASVspoof runs about one genuine clip to nine spoofed.
+In-the-Wild runs the other way — 19,963 genuine against 11,816 spoofed, roughly
+1.7 to 1.</strong> The balance does not just differ, it inverts. Any metric that
+depends on the class prior would be measuring a different thing on each tier.
+EER is computed within each class separately, so it is not affected — that is
+slide 11.</p>
+<p>Then one line on rigour: labels always come from the official ASVspoof protocol
+files, never from the audio mirror's own label column, and I verified the mirror
+clip-by-clip — zero mismatches across all 121,461 clips. A convenient download
+can give me bad audio; it can never silently give me bad ground truth.</p>
 <p><strong>If asked:</strong></p>
 <ul>
+<li>
+<p><em>Why show dev at all if you don't report on it?</em> Because every hyperparameter
+  came from it — GMM component counts, SVM C and gamma, which wav2vec2 epoch to
+  keep. Showing it is how I evidence that nothing was tuned on a test tier.</p>
+</li>
+<li>
+<p><em>Doesn't the reversed balance make the two tiers incomparable?</em> Not for EER,
+  which is a within-class quantity. It would wreck a comparison on accuracy:
+  the majority-class baseline is 89.68% on Tier 1 and only 62.8% on Tier 2, so
+  the same accuracy number means very different things on the two tiers.</p>
+</li>
 <li>
 <p><em>Why a mirror at all?</em> The Edinburgh origin server served at ~0.08 MB/s. The
   mirror supplies sound only, verified against the protocols.</p>
