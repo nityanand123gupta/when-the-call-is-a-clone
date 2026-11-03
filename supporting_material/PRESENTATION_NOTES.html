@@ -474,7 +474,8 @@ onto a linear axis first. Skip that and the output is not CQCC.</p>
 <li>
 <p><em>What did the resampling cost?</em> Naively, interpolating to about 8,100 points
   and running an 8,000-point DCT per frame. Both steps are linear, so I fused
-  them into one precomputed matrix — slide 10.</p>
+  them into one precomputed matrix — slide 10. Timed at 68.1 ms against 3.3 ms
+  per clip, about 20×, with the two paths agreeing to 1e-14.</p>
 </li>
 </ul>
 <h2>Slide 10 — Why these classifiers <em>(~45s)</em></h2>
@@ -569,9 +570,9 @@ already, don't make it
 twice. <strong>Second</strong>, the spline resampling from geometric to linear frequency and
 the DCT are both linear, so I fuse them into one precomputed matrix — 864 bins
 straight to 30 coefficients in a single matmul, instead of interpolating to
-~8,100 points and running an 8,000-point DCT per frame. Identical output, and on
-an operation count I'd expect something on the order of a hundredfold saving —
-that's an estimate from the shapes involved, not a benchmark I've run.
+~8,100 points and running an 8,000-point DCT per frame. The output is identical
+to 1e-14 — it is an exact refactor, not an approximation — and I timed it at
+<strong>about 20× faster, 68.1 ms against 3.3 ms per clip</strong>.
 <strong>Third</strong>, both arms read audio through the same 4-second window, so any
 difference is the method.</p>
 <p><strong>If asked:</strong> <em>(the first two are now answered by slides 9 and 6 — if you've

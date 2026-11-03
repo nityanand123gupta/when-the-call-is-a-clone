@@ -74,7 +74,10 @@ def _plan(sr, n_keep=CF + 1):
     # spectrum, and we only ever keep the first n_keep cepstral coefficients.
     # So instead of interpolating to ~8k points and running an 8k-point DCT
     # per clip, build  op = DCT(M)[:n_keep]  once, where M is the interpolation
-    # matrix, and apply  static = op @ log_p.  Identical output, ~100x cheaper.
+    # matrix, and apply  static = op @ log_p.  Identical output -- the two
+    # paths agree to 1e-14 -- and measured at ~20x faster (68.1 ms vs 3.3 ms
+    # per 251-frame clip). An earlier comment here claimed ~100x; that was an
+    # estimate, never timed, and it was wrong.
     eye = np.eye(n_bins)
     M = CubicSpline(freqs, eye, axis=0, extrapolate=False)(grid)  # (n_grid, n_bins)
     op = dct(M, type=2, axis=0, norm="ortho")[:n_keep, :]         # (n_keep, n_bins)
@@ -192,3 +195,30 @@ if __name__ == "__main__":
     print(f"\nspeed: {dt*1000:.1f} ms/clip -> {1/dt:.1f} clips/s")
     print(f"153,240 clips single-threaded = {153240*dt/3600:.1f} h"
           f"  |  across 16 procs = {153240*dt/3600/16*60:.0f} min")
+
+    # --- the fused-matrix claim, measured rather than asserted -----------
+    # The docstring says the fused `op` matrix is an exact refactor and worth
+    # roughly 20x. Both halves are checked here so the number in the write-up
+    # is reproducible: an earlier comment claimed ~100x purely from the shapes
+    # involved, and timing it showed that was about five times too generous.
+    from scipy.interpolate import CubicSpline
+
+    n_frames = 251
+    log_p = rng.normal(size=(p["n_bins"], n_frames))
+
+    t = time.time()
+    for _ in range(10):
+        interp = CubicSpline(p["freqs"], log_p, axis=0)(p["grid"])
+        naive = dct(interp, type=2, axis=0, norm="ortho")[:CF + 1]
+    t_naive = (time.time() - t) / 10
+
+    t = time.time()
+    for _ in range(10):
+        fused = p["op"] @ log_p
+    t_fused = (time.time() - t) / 10
+
+    print(f"\nfused-matrix check, {n_frames} frames:")
+    print(f"  naive  spline->{len(p['grid'])} pts + DCT : {t_naive*1000:7.1f} ms")
+    print(f"  fused  ({CF+1} x {p['n_bins']}) matmul      : {t_fused*1000:7.1f} ms")
+    print(f"  speedup {t_naive/t_fused:.1f}x   "
+          f"max|diff| {np.abs(naive - fused).max():.1e} (exact refactor)")

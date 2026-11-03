@@ -191,7 +191,8 @@ print(f"with gamma filter at fmin: {Q*16000/(p['fmin']+p['gamma']/alpha):>9,.0f}
 CQCC resamples the log-power spectrum from geometric to linear frequency
 (~8,100 points) and then takes a DCT, keeping only the first 20–30
 coefficients. Both steps are **linear**, so they compose into a single
-precomputed matrix. Identical output, ~100x cheaper."""),
+precomputed matrix. Identical output -- the two paths agree to 1e-14 --
+and measured at **~20x faster**: 68.1 ms against 3.3 ms per clip."""),
     code("""from scipy.fftpack import dct
 from scipy.interpolate import CubicSpline
 import librosa, time

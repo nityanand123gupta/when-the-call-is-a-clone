@@ -567,7 +567,8 @@ def build():
             "·  CQCC needs a VARIABLE-Q transform — the gamma bandwidth "
             "offset keeps the lowest filter at 0.29 s, not 8.8 s\n"
             "·  Its spline resampling and DCT are both linear, so they fuse "
-            "into one precomputed matrix: identical output, ~100x faster\n"
+            "into one precomputed matrix: output identical to 1e-14, and "
+            "measured ~20x faster (68.1 ms → 3.3 ms per clip)\n"
             "·  Both arms read audio through the same 4-second windowing "
             "function, so any difference is the method, not the pipeline",
             accent=BLUE, size=12.5)

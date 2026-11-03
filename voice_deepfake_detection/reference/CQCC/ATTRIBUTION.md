@@ -44,5 +44,5 @@ files exist only so the two can be compared.
    linear and only the first 20–30 cepstral coefficients are kept, so they
    compose into a single precomputed `(n_keep, n_bins)` operator. Verified
    identical to the unfused path at ~1e-16 relative error (machine epsilon),
-   and roughly 100× faster than interpolating to ~8,100 points and running an
+   and roughly 20× faster (measured) than interpolating to ~8,100 points and running an
    8,100-point DCT per clip.
