@@ -1,6 +1,6 @@
-"""Build the viva/mid-evaluation deck and its figures.
+"""Build the mid-evaluation deck figures.
 
-    python viva/build_viva.py
+    python supporting_material/build_figures.py
 
 Figures are regenerated from results/*.json so the deck can never drift
 from the numbers it claims.
@@ -15,9 +15,10 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt                                 # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "src"))
-RESULTS = ROOT / "results"
-VIVA = ROOT / "viva"
+PROJECT = ROOT / "voice_deepfake_detection"      # the research project lives here
+sys.path.insert(0, str(PROJECT / "src"))
+RESULTS = PROJECT / "results"
+VIVA = Path(__file__).resolve().parent
 FIGS = VIVA / "figures"
 FIGS.mkdir(parents=True, exist_ok=True)
 

@@ -1,24 +1,28 @@
-# Datasets and derived features — ~51 GB, all regenerable with run_all.py
-data/
+# The repository holds two top-level folders:
+#   voice_deepfake_detection/  the research project itself
+#   supporting_material/       scripts that build the deck, report and documents
 
-# Trained models — ~380 MB
-checkpoints/
+# Datasets and derived features — ~18 GB, regenerable with run_all.py
+voice_deepfake_detection/data/
 
-# Slide review images — regenerate with viva/export_slides.py
-viva/slide_png/
+# Trained models — ~360 MB
+voice_deepfake_detection/checkpoints/
 
 # Vendored third-party CQCC source (CC BY-NC-SA, EURECOM). Not redistributed;
 # reference/CQCC/ATTRIBUTION.md is kept so the port's provenance and licence
 # stay documented, and run_all.py does not depend on the vendored files.
-reference/CQCC/*.py
-reference/CQCC/*.txt
-reference/CQCC/CQT_toolbox_2013/
+voice_deepfake_detection/reference/CQCC/*.py
+voice_deepfake_detection/reference/CQCC/*.txt
+voice_deepfake_detection/reference/CQCC/CQT_toolbox_2013/
 
-# Per-clip score arrays and run logs — regenerable; the JSON results,
-# the report and the figures are committed.
-results/*.npy
-results/*.npz
-results/*.log
+# Per-clip score arrays and run logs — regenerable; the JSON results, the
+# report and the figures are committed.
+voice_deepfake_detection/results/*.npy
+voice_deepfake_detection/results/*.npz
+voice_deepfake_detection/results/*.log
+
+# Slide review PNGs — regenerable, archived out of the project
+supporting_material/slide_png/
 
 __pycache__/
 *.py[cod]
@@ -27,4 +31,3 @@ __pycache__/
 venv/
 .DS_Store
 Thumbs.db
-viva/slide_png/

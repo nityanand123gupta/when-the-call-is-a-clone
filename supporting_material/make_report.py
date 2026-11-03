@@ -3,11 +3,19 @@
 Reads whatever experiments have finished and emits a self-contained HTML
 report with inline SVG charts, plus a markdown summary.
 
-    python src/make_report.py
+    python supporting_material/make_report.py
 """
+import sys
 import json
 import html
 import datetime
+from pathlib import Path
+
+# This script generates a report *about* the project; it is not part of the
+# research pipeline, so it reaches into the project rather than living in it.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent
+                       / "voice_deepfake_detection" / "src"))
+HERE = Path(__file__).resolve().parent   # reports are written here
 
 import numpy as np
 import matplotlib
@@ -67,7 +75,7 @@ def _label(r):
 def dumbbell_chart(rows):
     """One row per system, sorted by Tier 2.
 
-    Readable at 13 systems where a 13-line slope chart is not: every label
+    Readable where a slope chart with one line per system is not: every label
     sits on its own row and cannot drift away from the value it describes.
     """
     rows = sorted(rows, key=lambda r: r["itw"])
@@ -303,8 +311,9 @@ def _legacy_hist_chart(scores, labels, w=720, h=300, title=""):
 def main():
     classical = load("classical_results.json", [])
     modern = load("modern_results.json")
-    full = None
-    analysis = {}
+    # The windowing control is optional: the report still builds without it,
+    # it just drops that section.
+    full = load("fulllength_check_cqcc30.json")
     today = datetime.date.today().isoformat()
 
     rows = [dict(model=r["model"], feature=r["feature"],
@@ -505,13 +514,20 @@ speech is clean studio recording and the fakes are synthesiser output, so
 exactly that shortcut. In the wild the cue reverses: genuine audio is noisy
 podcast and interview recording, while the fakes are polished text-to-speech.
 The model applies the same rule and lands on the wrong answer.</p>
-<p>This also explains why capacity predicts fragility here. The frame-level GMM
-and the RBF SVM both have enough flexibility to fit the recording-condition
-shortcut in fine detail, and both collapse. The pooled GMM sees only a 120-dim
-mean/std summary per clip, cannot represent the shortcut as sharply, and so
-degrades gracefully. <strong>The weakest in-domain model generalises
-best</strong> &mdash; which is the central claim the project set out to
-test.</p>
+<p>This also tracks how sharply each model can carve the training distribution.
+The frame-level GMM and the RBF SVM both have enough flexibility to fit the
+recording-condition shortcut in fine detail, and both collapse. The pooled GMM
+sees only a 120-dim mean/std summary per clip, cannot represent the shortcut as
+sharply, and so degrades gracefully. <strong>The best real-world system is a
+mid-ranked lab system, not the lab leader</strong> &mdash; the pooled CQCC-20
+GMM is 5th of 10 on the benchmark and 1st in the wild.</p>
+<p>Read that as a tendency rather than a law. Across all ten systems the rank
+correlation between in-domain strength and degradation is only
+&rho;&nbsp;=&nbsp;&minus;0.28 (p&nbsp;=&nbsp;0.43), it reverses inside the
+pooled-GMM family, and wav2vec2 carries by far the most capacity here alongside
+the second-best wild EER. What holds more firmly is that model family predicts
+wild-domain behaviour: mean Tier&nbsp;2 EER is 24.9% for the pooled GMMs,
+46.6% for the frame-level GMMs and 74.0% for the SVMs.</p>
 
 
 
@@ -533,7 +549,7 @@ test.</p>
 models and per-clip score files in <code>results/</code>.</p>
 </body></html>"""
 
-    out = RESULTS / "mid_eval_report.html"
+    out = HERE / "mid_eval_report.html"
     out.write_text(doc, encoding="utf-8")
     print(f"report -> {out}")
 
@@ -550,8 +566,8 @@ models and per-clip score files in <code>results/</code>.</p>
     for r in sorted(rows, key=lambda r: (order.get(r["model"], 9), r["feature"])):
         md.append(f"| {r['model']} | {r['feature']} | {r['dev']:.2f}% | "
                   f"{r['eval']:.2f}% | {r['itw']:.2f}% | {r['itw']-r['eval']:+.1f} |")
-    (RESULTS / "mid_eval_summary.md").write_text("\n".join(md), encoding="utf-8")
-    print(f"summary -> {RESULTS/'mid_eval_summary.md'}")
+    (HERE / "mid_eval_summary.md").write_text("\n".join(md), encoding="utf-8")
+    print(f"summary -> {HERE/'mid_eval_summary.md'}")
 
 
 if __name__ == "__main__":

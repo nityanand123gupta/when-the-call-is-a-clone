@@ -1,6 +1,6 @@
-"""Render the two viva markdown documents to HTML and PDF.
+"""Render the two presentation markdown documents to HTML and PDF.
 
-    python viva/render_docs.py
+    python supporting_material/render_docs.py
 
 THEORY_GUIDE.md and PRESENTATION_NOTES.md are the sources of truth; the .html
 and .pdf next to them are generated copies handed to a reader who would rather

@@ -1,6 +1,6 @@
 """Generate the project notebooks.
 
-Run:  python build_notebooks.py
+Run:  python supporting_material/build_notebooks.py
 
 The notebooks are the interface you read, run and submit; src/*.py stays as
 the importable library they call into. That split is not a style preference:
@@ -12,7 +12,7 @@ import — feature extraction would die immediately and lose its 5x speedup.
 import nbformat as nbf
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent / "voice_deepfake_detection"
 OUT = ROOT / "notebooks"
 OUT.mkdir(exist_ok=True)
 
@@ -137,7 +137,7 @@ for col, (i, name) in enumerate([(i_bona, "bonafide (real)"),
     ax[1, col].set_ylabel("freq bin"); ax[1, col].set_xlabel("frame")
 plt.tight_layout(); plt.show()"""),
     md("""---
-**Next:** `02_features.ipynb` — MFCC and CQCC extraction."""),
+**Next:** `02_feature_extraction.ipynb` — MFCC and CQCC extraction."""),
 ])
 
 # ==========================================================================
@@ -287,7 +287,7 @@ for ds, sp in (("asv","train"), ("asv","dev"), ("asv","eval"), ("itw","all")):
         P, F = load_pooled(ds, sp, k), load_frames(ds, sp, k)
         print(f"{ds}/{sp:5s} {k:7s} pooled{str(P.shape):14s} frames{F.shape}")"""),
     md("""---
-**Next:** `03_classical.ipynb` — GMM and SVM."""),
+**Next:** `03_classical_models.ipynb` — GMM and SVM."""),
 ])
 
 # ==========================================================================
@@ -391,7 +391,7 @@ print("CQCC-30 lands within 0.6 pp of the published 9.57%.")
 print("That also answers the coefficient-count question: 30 (29 + 0th)")
 print("tracks the published baseline far more closely than 20 does.")"""),
     md("""---
-**Next:** `04_modern_wav2vec2.ipynb`."""),
+**Next:** `04_wav2vec2_finetuning.ipynb`."""),
 ])
 
 # ==========================================================================
@@ -473,7 +473,7 @@ for t, nm in (("eval", "Tier 1 — ASVspoof eval (13 unseen attacks)"),
           + (f"  CI95 [{ci[0]:.2f}, {ci[1]:.2f}]" if ci else "")
           + f"   F1(spoof) {x['spoof']['f1']:.3f}")"""),
     md("""---
-**Next:** `05_results.ipynb` — the comparison the project is about."""),
+**Next:** `05_results_and_analysis.ipynb` — the comparison the project is about."""),
 ])
 
 # ==========================================================================
@@ -619,14 +619,109 @@ detail, and both collapse. The pooled GMM sees only a 120-dimensional
 mean/std summary per clip, cannot represent the shortcut as sharply, and
 degrades gracefully instead.
 
-**The weakest in-domain model generalises best** — the central claim the
-project set out to test."""),
-    md("""## Build the report"""),
-    code("""import make_report
-make_report.main()"""),
-    code("""from IPython.display import IFrame, display
-display(IFrame(str((RESULTS / "mid_eval_report.html").as_posix()),
-               width="100%", height=620))"""),
+**The best real-world system is a mid-ranked lab system, not the lab leader** —
+the pooled CQCC-20 GMM sits 5th of 10 on the benchmark and 1st in the wild.
+That is the tendency the project set out to test. Read it as a tendency rather
+than a law: across all ten systems the rank correlation between in-domain
+strength and degradation is only rho = -0.28 (p = 0.43), and wav2vec2 has the
+most capacity of anything here alongside the second-best wild EER."""),
+    md("""## Is the implementation correct?
+
+Everything above is worthless if the pipeline is wrong, so before any claim:
+reproduce a published number. The official ASVspoof 2019 LA baseline B01
+reports **9.57% EER** for the CQCC-GMM, using the frame-level recipe."""),
+    code("""val = [{"feature": r["feature"],
+        "ours %": round(r["tiers"]["eval"]["eer"], 2),
+        "published %": r["published_eer"],
+        "gap (pp)": round(r["tiers"]["eval"]["eer"] - r["published_eer"], 2)}
+       for r in cls
+       if r["model"] == "frame-GMM" and r.get("published_eer")]
+pd.DataFrame(val).sort_values("gap (pp)", key=abs).reset_index(drop=True)"""),
+    md("""CQCC-30 lands within 0.6 points of the published figure, CQCC-20 is
+1.66 off. That also settles an ambiguity: the B01 write-up describes 29+0th
+coefficients while the released code ships 19+0th, and **30 tracks the
+published number far more closely**, which is evidence the official system
+used 30.
+
+Both came in *better* than published, so that was tested rather than explained
+away — `src/windowing_control.py` rebuilt the CQCC-30 GMM on native-length
+audio. Without the 4-second window the EER gets **worse**, so the window was
+not flattering us."""),
+    code("""ctl = RESULTS / "fulllength_check_cqcc30.json"
+if ctl.exists():
+    c = json.load(open(ctl))
+    display(pd.DataFrame([
+        {"configuration": "4-second window",
+         "mean frames/clip": round(c["mean_frames_windowed"]),
+         "EER %": round(c["windowed_eer"], 2)},
+        {"configuration": "native length",
+         "mean frames/clip": round(c["mean_frames_full"]),
+         "EER %": round(c["fulllength_eer"], 2)},
+        {"configuration": "published baseline", "mean frames/clip": None,
+         "EER %": c["published_eer"]}]))
+    print(f"\\nRemoving the window costs "
+          f"{c['fulllength_eer'] - c['windowed_eer']:+.2f} points - "
+          f"the window is not an unfair advantage.")"""),
+    md("""## Lab rank against real-world rank
+
+If in-domain strength predicted out-of-domain robustness, these points would
+trend upward. They do not."""),
+    code("""fig, ax = plt.subplots(figsize=(7.4, 5.2))
+ax.axhline(50, color="#d03b3b", ls="--", lw=1.4)
+ax.text(0.4, 51.5, "worse than guessing", color="#d03b3b", fontsize=9)
+
+for sysname, g in df.groupby("system"):
+    ax.scatter(g["tier1"], g["tier2"], s=85, label=sysname,
+               color=COL.get(sysname, "#888"), edgecolor="white", lw=1.3,
+               zorder=3)
+for _, r in df.iterrows():
+    ax.annotate(r["feature"], (r["tier1"], r["tier2"]), xytext=(7, -3),
+                textcoords="offset points", fontsize=8, color="#52514e")
+
+ax.set_xlabel("Tier 1 EER % - lab benchmark")
+ax.set_ylabel("Tier 2 EER % - real-world audio")
+ax.set_title("Better in the lab does not mean better in the wild")
+ax.grid(color="#e1e0d9", lw=0.8); ax.set_axisbelow(True)
+for s in ("top", "right"): ax.spines[s].set_visible(False)
+ax.legend(frameon=False, fontsize=9)
+plt.tight_layout(); plt.show()"""),
+    md("""### Stating it honestly
+
+It is tempting to call this a law. It is not — so here is the actual
+statistic, including the case that argues against it."""),
+    code("""from scipy.stats import spearmanr
+
+rho, p = spearmanr(df["tier1"], df["tier2"] - df["tier1"])
+print(f"rank correlation, in-domain strength vs degradation")
+print(f"   rho = {rho:+.2f},  p = {p:.2f}   ->  "
+      f"{'significant' if p < 0.05 else 'NOT significant'} at n={len(df)}\\n")
+
+fam = (df.groupby("system")["tier2"]
+         .agg(["count", "mean", "min", "max"]).round(2)
+         .sort_values("mean"))
+print("mean Tier 2 EER by model family:"); display(fam)
+
+w = df[df.system == "wav2vec2"].iloc[0]
+rank = int((df["tier2"] < w["tier2"]).sum()) + 1
+print(f"Counter-example: wav2vec2 has by far the most capacity "
+      f"(94.4M parameters)\\n   yet ranks {rank} of {len(df)} in the wild.")"""),
+    md("""So the defensible claim is **not** "the weakest model generalises best".
+It is that **model family predicts real-world behaviour better than lab rank
+does**: every pooled GMM stays usable, every SVM collapses, and the best
+real-world system is a mid-ranked lab system rather than the lab leader.
+
+## Where this leaves the project
+
+Rows 1–5 of the proposal timeline are complete: both datasets verified,
+features extracted, the classical baseline validated against the published
+figure, wav2vec2 fine-tuned, and both paradigms evaluated unmodified on
+real-world audio.
+
+Scheduled next: Tier 3 (telephony codec), McNemar significance testing on the
+per-clip decisions, the feature ablation, and t-SNE of the embeddings.
+
+A formatted HTML version of all of the above is produced by
+`python supporting_material/make_report.py`."""),
 ])
 
 def has_outputs(path):
@@ -648,9 +743,9 @@ if __name__ == "__main__":
                          "those, or bare --force for all")
     args = ap.parse_args()
 
-    books = [("01_setup_and_data", n01), ("02_features", n02),
-             ("03_classical", n03), ("04_modern_wav2vec2", n04),
-             ("05_results", n05)]
+    books = [("01_setup_and_data", n01), ("02_feature_extraction", n02),
+             ("03_classical_models", n03), ("04_wav2vec2_finetuning", n04),
+             ("05_results_and_analysis", n05)]
 
     def forced(name):
         if args.force is None:

@@ -1,9 +1,9 @@
-"""Build the mid-evaluation / viva presentation.
+"""Build the mid-evaluation presentation.
 
-    python viva/build_viva.py && python viva/make_deck.py
+    python supporting_material/build_figures.py && python supporting_material/make_deck.py
 
 Every number is read from results/*.json, so the deck cannot drift from the
-experiments. Run build_viva.py first to regenerate the figures.
+experiments. Run build_figures.py first to regenerate the figures.
 """
 import sys
 import json
@@ -15,10 +15,11 @@ from pptx.dml.color import RGBColor
 from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "src"))
-RESULTS = ROOT / "results"
-FIGS = ROOT / "viva" / "figures"
-OUT = ROOT / "viva" / "mid_eval_presentation.pptx"
+PROJECT = ROOT / "voice_deepfake_detection"      # the research project lives here
+sys.path.insert(0, str(PROJECT / "src"))
+RESULTS = PROJECT / "results"
+FIGS = Path(__file__).resolve().parent / "figures"
+OUT = Path(__file__).resolve().parent / "mid_eval_presentation.pptx"
 
 NAVY = RGBColor(0x10, 0x23, 0x3D)
 WHITE = RGBColor(0xFF, 0xFF, 0xFF)

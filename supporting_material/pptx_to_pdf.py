@@ -1,6 +1,6 @@
 """Convert the deck to PDF using the installed PowerPoint.
 
-    python viva/pptx_to_pdf.py [input.pptx] [output.pdf]
+    python supporting_material/pptx_to_pdf.py [input.pptx] [output.pdf]
 
 PowerPoint's own exporter is used rather than a third-party renderer so the
 PDF matches exactly what the examiner sees when the deck is opened — same

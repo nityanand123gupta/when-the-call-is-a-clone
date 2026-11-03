@@ -82,7 +82,7 @@ STAGES = [
 
 
     ("report", "Build the HTML results report",
-     [[PY, "-u", str(SRC / "make_report.py")]],
+     [[PY, "-u", str(ROOT.parent / "supporting_material" / "make_report.py")]],
      lambda: False),
 ]
 

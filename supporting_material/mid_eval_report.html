@@ -42,6 +42,24 @@ This also answers the coefficient-count question: 30 coefficients (29 + the
 that the official B01 system used 30.</p>
 
 
+<h2>Control: does the 4-second window explain beating the baseline?</h2>
+<p>Both frame-level GMMs with a published figure to compare against came in
+better than it. Two out of two in the same direction is systematic, so it was
+tested rather than explained away. The CQCC-30 GMM was rebuilt on
+<strong>native-length audio</strong>, changing nothing else.</p>
+<table><thead><tr><th>Configuration</th><th>Mean frames/clip</th>
+<th>Tier 1 EER</th><th>Gap to published</th></tr></thead><tbody>
+<tr><td>4-second window</td><td class=n>251</td>
+    <td class=n>8.95%</td>
+    <td class=n>-0.62</td></tr>
+<tr><td>Native length</td><td class=n>194</td>
+    <td class=n>15.50%</td>
+    <td class=n>+5.93</td></tr>
+<tr><td>Published CQCC-GMM</td><td class=n>&mdash;</td>
+    <td class=n>9.57%</td><td class=n>&mdash;</td></tr>
+</tbody></table>
+<p class=note><strong>Verdict.</strong> The window does <em>not</em> explain it. Windowing moves the EER by
+6.56 points.</p>
 
 <h2>2. All systems, both tiers</h2>
 <p>Three classical systems &times; four feature families. Every system trains
@@ -50,7 +68,7 @@ unmodified on both tiers.</p>
 <table><thead><tr><th>System</th><th>Feature</th><th>Dev</th>
 <th>Tier 1<br><span style="font-weight:400;color:#898781">lab</span></th>
 <th>Tier 2<br><span style="font-weight:400;color:#898781">real world</span></th>
-</tr></thead><tbody><tr><td>Frame-level GMM (baseline recipe)</td><td>cqcc20</td><td class=n>0.21%</td><td class=n>7.91%</td><td class='n'>49.21%</td></tr><tr><td>Frame-level GMM (baseline recipe)</td><td>cqcc30</td><td class=n>0.04%</td><td class=n>8.97%</td><td class='n bad'>54.99%</td></tr><tr><td>Frame-level GMM (baseline recipe)</td><td>mfcc</td><td class=n>8.60%</td><td class=n>13.57%</td><td class='n'>35.54%</td></tr><tr><td>Pooled GMM (proposal config)</td><td>cqcc20</td><td class=n>3.41%</td><td class=n>12.27%</td><td class='n'>18.85%</td></tr><tr><td>Pooled GMM (proposal config)</td><td>cqcc30</td><td class=n>1.22%</td><td class=n>12.63%</td><td class='n'>21.62%</td></tr><tr><td>Pooled GMM (proposal config)</td><td>mfcc</td><td class=n>15.39%</td><td class=n>17.13%</td><td class='n'>34.23%</td></tr><tr><td>Pooled SVM (proposal config)</td><td>cqcc20</td><td class=n>0.59%</td><td class=n>12.51%</td><td class='n bad'>85.23%</td></tr><tr><td>Pooled SVM (proposal config)</td><td>cqcc30</td><td class=n>0.50%</td><td class=n>11.51%</td><td class='n bad'>88.90%</td></tr><tr><td>Pooled SVM (proposal config)</td><td>mfcc</td><td class=n>10.94%</td><td class=n>14.97%</td><td class='n'>47.94%</td></tr><tr><td>wav2vec2-base (modern, 70%)</td><td>wav2vec2</td><td class=n>0.13%</td><td class=n>0.64%</td><td class='n'>19.85%</td></tr></tbody></table>
+</tr></thead><tbody><tr><td>Frame-level GMM (baseline recipe)</td><td>cqcc20</td><td class=n>0.21%</td><td class=n>7.91%</td><td class='n'>49.21%</td></tr><tr><td>Frame-level GMM (baseline recipe)</td><td>cqcc30</td><td class=n>0.04%</td><td class=n>8.97%</td><td class='n bad'>54.99%</td></tr><tr><td>Frame-level GMM (baseline recipe)</td><td>mfcc</td><td class=n>8.60%</td><td class=n>13.57%</td><td class='n'>35.54%</td></tr><tr><td>Pooled GMM (proposal config)</td><td>cqcc20</td><td class=n>3.41%</td><td class=n>12.27%</td><td class='n'>18.85%</td></tr><tr><td>Pooled GMM (proposal config)</td><td>cqcc30</td><td class=n>1.22%</td><td class=n>12.63%</td><td class='n'>21.62%</td></tr><tr><td>Pooled GMM (proposal config)</td><td>mfcc</td><td class=n>15.39%</td><td class=n>17.13%</td><td class='n'>34.23%</td></tr><tr><td>Pooled SVM (proposal config)</td><td>cqcc20</td><td class=n>0.59%</td><td class=n>12.51%</td><td class='n bad'>85.23%</td></tr><tr><td>Pooled SVM (proposal config)</td><td>cqcc30</td><td class=n>0.50%</td><td class=n>11.51%</td><td class='n bad'>88.90%</td></tr><tr><td>Pooled SVM (proposal config)</td><td>mfcc</td><td class=n>10.94%</td><td class=n>14.97%</td><td class='n'>47.94%</td></tr><tr><td>wav2vec2-base (modern, 70%)</td><td>wav2vec2</td><td class=n>nan%</td><td class=n>0.64%</td><td class='n'>19.85%</td></tr></tbody></table>
 <p class=note>Red marks an EER above 50% &mdash; the detector is not merely
 poor there, it is <strong>systematically inverted</strong>, calling cloned
 audio real more confidently than it calls real audio real.</p>
@@ -88,13 +106,20 @@ speech is clean studio recording and the fakes are synthesiser output, so
 exactly that shortcut. In the wild the cue reverses: genuine audio is noisy
 podcast and interview recording, while the fakes are polished text-to-speech.
 The model applies the same rule and lands on the wrong answer.</p>
-<p>This also explains why capacity predicts fragility here. The frame-level GMM
-and the RBF SVM both have enough flexibility to fit the recording-condition
-shortcut in fine detail, and both collapse. The pooled GMM sees only a 120-dim
-mean/std summary per clip, cannot represent the shortcut as sharply, and so
-degrades gracefully. <strong>The weakest in-domain model generalises
-best</strong> &mdash; which is the central claim the project set out to
-test.</p>
+<p>This also tracks how sharply each model can carve the training distribution.
+The frame-level GMM and the RBF SVM both have enough flexibility to fit the
+recording-condition shortcut in fine detail, and both collapse. The pooled GMM
+sees only a 120-dim mean/std summary per clip, cannot represent the shortcut as
+sharply, and so degrades gracefully. <strong>The best real-world system is a
+mid-ranked lab system, not the lab leader</strong> &mdash; the pooled CQCC-20
+GMM is 5th of 10 on the benchmark and 1st in the wild.</p>
+<p>Read that as a tendency rather than a law. Across all ten systems the rank
+correlation between in-domain strength and degradation is only
+&rho;&nbsp;=&nbsp;&minus;0.28 (p&nbsp;=&nbsp;0.43), it reverses inside the
+pooled-GMM family, and wav2vec2 carries by far the most capacity here alongside
+the second-best wild EER. What holds more firmly is that model family predicts
+wild-domain behaviour: mean Tier&nbsp;2 EER is 24.9% for the pooled GMMs,
+46.6% for the frame-level GMMs and 74.0% for the SVMs.</p>
 
 
 

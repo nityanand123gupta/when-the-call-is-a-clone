@@ -1,6 +1,6 @@
 """Execute the notebooks in place so they carry their outputs.
 
-    python execute_notebooks.py [01 02 ...]
+    python supporting_material/execute_notebooks.py [01 02 ...]
 
 A notebook with empty cells asks the reader to run it before they can learn
 anything. Executing them means the repository can simply be read. Everything
@@ -17,7 +17,7 @@ import nbformat
 from nbclient import NotebookClient
 from nbclient.exceptions import CellExecutionError
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent / "voice_deepfake_detection"
 NB = ROOT / "notebooks"
 TIMEOUT = 7200          # per cell; the training cell can be long
 
