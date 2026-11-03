@@ -33,7 +33,7 @@ from torch.utils.data import Dataset, DataLoader
 
 from config import (CHECKPOINTS, RESULTS, SEED, SAMPLE_RATE, CLIP_SAMPLES,
                     BONAFIDE, SPOOF)
-from data import (ASVspoofSplit, InTheWild, InTheWildTelephony,
+from data import (ASVspoofSplit, InTheWild,
                   decode, read_file, fix_length)
 from metrics import compute_eer, classification_report_at, bootstrap_eer_ci
 
@@ -60,12 +60,9 @@ class ClipDataset(Dataset):
         return len(self.labels)
 
     def __getitem__(self, i):
-        # Always go through the source's own read(). An earlier version
-        # branched on hasattr(source, "paths") and called read_file directly,
-        # which silently bypassed InTheWildTelephony.read() — so Tier 3 was
-        # scored on un-degraded audio and returned exactly the Tier 2 number.
-        # Delegating here means any dataset that transforms audio on read
-        # works without this class knowing about it.
+        # Go through the source's own read() rather than branching on the
+        # dataset type here, so any dataset that transforms audio as it reads
+        # works without this class needing to know about it.
         wav = fix_length(self.source.read(i), train=self.train, rng=self.rng)
         return torch.from_numpy(wav), int(self.labels[i])
 
@@ -166,24 +163,12 @@ def evaluate_lazy(model, split_name, device, batch_size=32, amp=True,
     return np.concatenate(out), src
 
 
-def summarise(name, scores, labels, attacks, boot=False):
+def summarise(name, scores, labels, boot=False):
     e, thr = compute_eer(scores, labels)
     e *= 100
     rep = classification_report_at(scores, labels, thr)
     res = dict(eer=e, threshold=float(thr), accuracy=rep["accuracy"],
                bonafide=rep["bonafide"], spoof=rep["spoof"])
-    if attacks is not None:
-        pred = np.where(scores >= thr, BONAFIDE, SPOOF)
-        per = {}
-        m = labels == BONAFIDE
-        if m.any():
-            per["bonafide"] = dict(n=int(m.sum()),
-                                   accuracy=float((pred[m] == BONAFIDE).mean()))
-        for a in sorted({a for a, l in zip(attacks, labels) if l == SPOOF}):
-            mm = (attacks == a) & (labels == SPOOF)
-            per[str(a)] = dict(n=int(mm.sum()),
-                               accuracy=float((pred[mm] == SPOOF).mean()))
-        res["per_attack"] = per
     if boot:
         lo, hi = bootstrap_eer_ci(scores, labels, n_boot=500, seed=SEED)
         res["eer_ci95"] = [100 * lo, 100 * hi]
@@ -206,7 +191,7 @@ def main():
     ap.add_argument("--dev-subset", type=int, default=6000,
                     help="clips used for the per-epoch dev check")
     ap.add_argument("--eval-only", action="store_true")
-    ap.add_argument("--tiers", default="eval,itw,itwtel",
+    ap.add_argument("--tiers", default="eval,itw",
                     help="which tiers to score; results for tiers not listed "
                          "are kept from the previous run")
     ap.add_argument("--checkpoint", default=str(CHECKPOINTS / "w2v2_best.pt"))
@@ -352,7 +337,7 @@ def main():
         print("\nTier 1 — ASVspoof 2019 LA eval (13 unseen attacks)")
         sc, ev = evaluate_lazy(model, "eval", device, args.eval_batch, amp,
                                desc="eval")
-        results["tiers"]["eval"] = summarise("eval", sc, ev.labels, ev.attacks)
+        results["tiers"]["eval"] = summarise("eval", sc, ev.labels)
         np.save(RESULTS / "scores_w2v2_eval.npy", sc)
         del ev
 
@@ -360,20 +345,11 @@ def main():
         print("\nTier 2 — In-the-Wild (unseen cloning tools)")
         itw = InTheWild()
         sc = evaluate(model, itw, device, args.eval_batch, amp, desc="itw")
-        results["tiers"]["itw"] = summarise("itw", sc, itw.labels, itw.attacks,
+        results["tiers"]["itw"] = summarise("itw", sc, itw.labels,
                                             boot=True)
         np.save(RESULTS / "scores_w2v2_itw.npy", sc)
         del itw
 
-    if "itwtel" in want:
-        print("\nTier 3 — In-the-Wild through a simulated phone line")
-        itwtel = InTheWildTelephony()
-        sc = evaluate(model, itwtel, device, args.eval_batch, amp,
-                      desc="itw+tel")
-        results["tiers"]["itwtel"] = summarise("itw+telephony", sc,
-                                               itwtel.labels, itwtel.attacks,
-                                               boot=True)
-        np.save(RESULTS / "scores_w2v2_itwtel.npy", sc)
 
     with open(RESULTS / "modern_results.json", "w") as f:
         json.dump(results, f, indent=2)

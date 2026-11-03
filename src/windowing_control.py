@@ -1,8 +1,8 @@
 """Control experiment: does the 4 s window explain beating the published EER?
 
-Every frame-level GMM we trained came in better than its published baseline
-(CQCC-30 8.97% vs 9.57%, CQCC-20 7.91% vs 9.57%, LFCC 5.23% vs 8.09%). Three
-out of three in the same direction is systematic, not noise.
+Both frame-level GMMs with a published figure to compare against came in
+better than it (CQCC-30 8.97% vs 9.57%, CQCC-20 7.91% vs 9.57%). Two out of
+two in the same direction is systematic, not noise.
 
 Leading hypothesis: our clips are forced to exactly 4 s, while the official
 baseline scores whole utterances. ASVspoof LA clips average ~3.5 s, so most
@@ -38,7 +38,7 @@ from config import CACHE, RESULTS, SEED, BONAFIDE, SPOOF       # noqa: E402
 warnings.filterwarnings("ignore")
 
 CHUNK = 32
-PUBLISHED = {"cqcc30": 9.57, "cqcc20": 9.57, "lfcc": 8.09}
+PUBLISHED = {"cqcc30": 9.57, "cqcc20": 9.57}
 
 
 def raw_path(split, kind):

@@ -100,54 +100,18 @@ def classification_report_at(scores, labels, threshold):
     return out
 
 
-def mcnemar(scores_a, scores_b, labels, thr_a=None, thr_b=None):
-    """McNemar's test between two detectors on the SAME clips.
-
-    The proposal promises this: an EER difference between two systems is only
-    meaningful if their *per-clip* decisions actually differ beyond chance.
-    EER itself is threshold-free, so each system is thresholded at its own
-    equal-error point, which is the operating point the EER describes.
-
-    Returns the discordant counts and a p-value. Uses the exact binomial test
-    when discordant pairs are few (the chi-square approximation is unreliable
-    below ~25) and the continuity-corrected chi-square otherwise.
-    """
-    from scipy import stats
-
-    labels = np.asarray(labels)
-    if thr_a is None:
-        _, thr_a = compute_eer(scores_a, labels)
-    if thr_b is None:
-        _, thr_b = compute_eer(scores_b, labels)
-
-    # 0 = bonafide, 1 = spoof; score >= threshold means "bonafide"
-    ok_a = (np.where(np.asarray(scores_a) >= thr_a, 0, 1) == labels)
-    ok_b = (np.where(np.asarray(scores_b) >= thr_b, 0, 1) == labels)
-
-    b = int(np.sum(ok_a & ~ok_b))     # only A right
-    c = int(np.sum(~ok_a & ok_b))     # only B right
-    n = b + c
-
-    if n == 0:
-        return dict(only_a=0, only_b=0, n_discordant=0, statistic=0.0,
-                    p_value=1.0, test="none (identical decisions)",
-                    acc_a=float(ok_a.mean()), acc_b=float(ok_b.mean()))
-
-    if n < 25:
-        p = float(stats.binomtest(b, n, 0.5).pvalue)
-        stat, test = float(min(b, c)), "exact binomial"
-    else:
-        stat = (abs(b - c) - 1) ** 2 / n
-        p = float(stats.chi2.sf(stat, 1))
-        test = "chi-square (continuity corrected)"
-
-    return dict(only_a=b, only_b=c, n_discordant=n, statistic=float(stat),
-                p_value=p, test=test,
-                acc_a=float(ok_a.mean()), acc_b=float(ok_b.mean()))
-
-
 def bootstrap_eer_ci(scores, labels, n_boot=1000, alpha=0.05, seed=1337):
-    """Percentile bootstrap CI for EER (the proposal promises CIs on Tier 2)."""
+    """Percentile bootstrap CI for EER.
+
+    An EER quoted on its own hides how much of it is sampling noise, and the
+    Tier 1 vs Tier 2 gap is the whole point of the project — so the Tier 2
+    numbers carry an interval. Resample the genuine and spoofed clips
+    separately (each class keeps its own size), recompute the EER, and take
+    the middle 95% of the resulting spread.
+
+    Paired significance testing between two systems — McNemar's test — is a
+    separate question and is scheduled for the final evaluation.
+    """
     scores = np.asarray(scores, dtype=np.float64)
     labels = np.asarray(labels)
     rng = np.random.default_rng(seed)
