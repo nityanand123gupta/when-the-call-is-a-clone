@@ -32,7 +32,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-DOCS = ("THEORY_GUIDE", "PRESENTATION_NOTES")
+DOCS = ("THEORY_GUIDE", "PRESENTATION_NOTES", "VIVA_QUESTIONS")
 PDF_DIR = ROOT / "pdf"      # every generated PDF lands here
 
 CHROME_CANDIDATES = (
