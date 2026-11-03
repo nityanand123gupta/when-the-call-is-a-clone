@@ -351,7 +351,49 @@ def build():
        "computed within each class and so does not move with the prior.",
        size=12.5, color=INK2)
 
-    # 7 ── why these features ---------------------------------------------
+    # 7 ── preprocessing and the exact feature recipe ----------------------
+    s = blank(prs); header(s, "Preprocessing and the exact recipe",
+                           "One shared path in, then the only thing that "
+                           "differs between systems is the filterbank")
+    table(s, Inches(.7), Inches(1.6), Inches(5.75), Inches(2.5), [
+        ["Shared preprocessing", "Why"],
+        ["Decode to mono float32", "One representation for both sources"],
+        ["Resample to 16 kHz", "ASVspoof native rate"],
+        ["Fix to exactly 4.0 s\n(64,000 samples)", "Identical input to both arms"],
+        ["Short clips: repeat-pad", "Silence padding is itself a learnable cue"],
+        ["Long clips: random crop\n(train) / centre crop (eval)",
+         "Augmentation, then reproducible scores"],
+    ], col_w=[Inches(2.75), Inches(3.0)], size=11.5, head_size=11.5,
+       left_cols=(0, 1))
+
+    callout(s, Inches(6.75), Inches(1.6), Inches(5.85), Inches(2.5),
+            "What is deliberately NOT done\n"
+            "No pre-emphasis. No voice-activity detection. No loudness or "
+            "channel normalisation (no CMVN).\n\n"
+            "This project is about recording conditions. Normalising them "
+            "away would erase the exact cue it set out to study — and any "
+            "transform is a confound unless both arms get it identically.",
+            accent=ORANGE, size=12.5)
+
+    table(s, Inches(.7), Inches(4.35), Inches(11.9), Inches(2.3), [
+        ["", "MFCC", "CQCC-20", "CQCC-30", "wav2vec2-base"],
+        ["Transform", "STFT → mel filterbank",
+         "Variable-Q transform", "Variable-Q transform",
+         "none — raw waveform"],
+        ["Window / hop", "25 ms / 10 ms", "— / 16 ms", "— / 16 ms",
+         "— / 20 ms (CNN stride)"],
+        ["Filterbank", "70 mel channels, 20 Hz–8 kHz",
+         "96 bins per octave, 9 octaves", "96 bins per octave, 9 octaves",
+         "learned convolutional front end"],
+        ["Static cepstra", "20", "20", "30", "—"],
+        ["+ Δ + ΔΔ  →  dims/frame", "60", "60", "90", "768 hidden"],
+        ["Frames per 4 s clip", "401", "251", "251", "199"],
+        ["Pooled vector per clip", "120  (mean+std)", "120  (mean+std)",
+         "180  (mean+std)", "768  (mean-pooled)"],
+    ], col_w=[Inches(2.7), Inches(2.4), Inches(2.3), Inches(2.3),
+              Inches(2.2)], size=11, head_size=11.5, left_cols=(0,))
+
+    # 8 ── why these features ---------------------------------------------
     s = blank(prs); header(s, "Why these features — hearing vs. artifacts")
     tb(s, Inches(.7), Inches(1.18), Inches(11.9), Inches(.5),
        "The classical arm has to pick a filterbank first. That single choice "
@@ -530,7 +572,40 @@ def build():
             "function, so any difference is the method, not the pipeline",
             accent=BLUE, size=12.5)
 
-    # 11 ── why EER -------------------------------------------------------
+    # 13 ── hyperparameters, chosen on dev ---------------------------------
+    hp_path = RESULTS / "hyperparam_sweep.json"
+    hp = json.load(open(hp_path)) if hp_path.exists() else None
+    if hp:
+        s = blank(prs)
+        header(s, "Hyperparameters — what was chosen, and what it cost",
+               "Every choice made on the ASVspoof dev split. Tier 1 and "
+               "Tier 2 were each scored once, after the choosing was done.")
+        pic(s, "hyperparams.png", Inches(.55), Inches(1.5), w=Inches(8.1))
+        table(s, Inches(8.95), Inches(1.6), Inches(3.75), Inches(2.6), [
+            ["System", "Chosen", "dev EER"],
+            ["MFCC pooled GMM", "k = 8", "15.39%"],
+            ["CQCC-20 pooled GMM", "k = 8", "3.41%"],
+            ["CQCC-30 pooled GMM", "k = 16", "1.22%"],
+            ["MFCC pooled SVM", "C=1, γ=0.01", "10.94%"],
+            ["CQCC-20 pooled SVM", "C=10, γ=scale", "0.59%"],
+            ["CQCC-30 pooled SVM", "C=10, γ=scale", "0.50%"],
+            ["All frame-level GMMs", "512 (fixed)", "0.04–8.60%"],
+            ["wav2vec2-base", "lr 1e-5, epoch 2", "—"],
+        ], col_w=[Inches(1.85), Inches(1.15), Inches(.75)], size=10.5,
+           head_size=10.5, left_cols=(0, 1))
+        callout(s, Inches(.55), Inches(4.65), Inches(12.1), Inches(1.6),
+                "Both searches are flat near the optimum — which is the "
+                "honest reading, and the reassuring one\n"
+                "The CQCC GMM curves fall steeply to about 4 components and "
+                "then level off; 8 versus 32 is a tenth of a point. Four "
+                "cells of the SVM grid tie exactly.\n"
+                "So no reported result balances on a knife-edge choice. "
+                "512 components for the frame-level GMMs is not tuned at "
+                "all — it is the published baseline's own specification, "
+                "fixed so the validation stays like-for-like.",
+                accent=GREEN, size=12.5)
+
+    # 14 ── why EER -------------------------------------------------------
     s = blank(prs); header(s, "Why EER, and not accuracy")
     ev_b = g("pooled-GMM", "cqcc20")["tiers"]["eval"]["bonafide"]["support"]
     ev_s = g("pooled-GMM", "cqcc20")["tiers"]["eval"]["spoof"]["support"]

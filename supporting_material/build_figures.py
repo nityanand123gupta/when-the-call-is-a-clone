@@ -417,6 +417,77 @@ def fig_confusion(rows):
     plt.close(fig)
 
 
+def fig_hyperparams():
+    """The two searches, with the whole curve rather than the winner.
+
+    Both searches are flat near their optimum. That is worth showing rather
+    than hiding: it means the reported results do not balance on a knife-edge
+    choice, and it is the honest reason not to over-claim the exact value.
+    """
+    sw = RESULTS / "hyperparam_sweep.json"
+    if not sw.exists():
+        return
+    d = json.load(open(sw))
+    fig, axes = plt.subplots(1, 2, figsize=(11.8, 4.3),
+                             gridspec_kw={"width_ratios": [1.15, 1]})
+
+    # --- left: GMM component sweep -------------------------------------
+    ax = axes[0]
+    for kind, col in (("cqcc20", S1), ("cqcc30", S2), ("mfcc", S3)):
+        pts = d["pooled_gmm"][kind]["points"]
+        ks = [p["n_components"] for p in pts]
+        ev = [p["dev_eer"] for p in pts]
+        ax.plot(ks, ev, "-o", color=col, lw=1.9, ms=5, label=kind)
+        b = d["pooled_gmm"][kind]["best"]
+        ax.scatter([b["n_components"]], [b["dev_eer"]], s=150, zorder=5,
+                   facecolor="none", edgecolor=col, lw=2.2)
+    ax.set_xscale("log", base=2)
+    ax.set_xticks(ks); ax.set_xticklabels([str(k) for k in ks])
+    ax.set_xlabel("GMM components (pooled)", fontsize=10, color=INK2)
+    ax.set_ylabel("dev EER (%)", fontsize=10, color=INK2)
+    ax.set_title("Chosen on dev, not on any test tier", fontsize=11, color=INK)
+    ax.grid(color=GRID, lw=.8); ax.set_axisbelow(True)
+    for sp in ("top", "right"):
+        ax.spines[sp].set_visible(False)
+    ax.tick_params(colors=MUTED, labelsize=9)
+    ax.legend(frameon=False, fontsize=9)
+    ax.annotate("ringed = selected", xy=(0.97, 0.95), xycoords="axes fraction",
+                ha="right", fontsize=8.5, color=MUTED)
+
+    # --- right: SVM grid for the proposal's feature ---------------------
+    ax = axes[1]
+    pts = d["pooled_svm"]["cqcc20"]["points"]
+    Cs = sorted({p["C"] for p in pts})
+    Gs = [str(g) for g in ("scale", "0.001", "0.01")]
+    M = np.array([[next(p["dev_eer"] for p in pts
+                        if p["C"] == c and p["gamma"] == g)
+                   for g in Gs] for c in Cs])
+    im = ax.imshow(M, cmap="Blues_r", aspect="auto")
+    best = min(M.flatten())
+    for i in range(len(Cs)):
+        for j in range(len(Gs)):
+            tie = abs(M[i, j] - best) < 1e-9
+            ax.text(j, i, f"{M[i, j]:.2f}", ha="center", va="center",
+                    fontsize=10, fontweight="bold" if tie else "normal",
+                    color=CRIT if tie else INK)
+    ax.set_xticks(range(len(Gs))); ax.set_xticklabels(Gs, fontsize=9)
+    ax.set_yticks(range(len(Cs)))
+    ax.set_yticklabels([f"C={c:g}" for c in Cs], fontsize=9)
+    ax.set_xlabel("gamma", fontsize=10, color=INK2)
+    ax.set_title("RBF SVM grid, CQCC-20 — dev EER (%)", fontsize=11, color=INK)
+    ax.tick_params(colors=MUTED, length=0)
+    for sp in ax.spines.values():
+        sp.set_visible(False)
+    ax.annotate("red = tied best (4 cells)", xy=(0.5, -0.26),
+                xycoords="axes fraction", ha="center", fontsize=8.5,
+                color=MUTED)
+
+    fig.tight_layout()
+    fig.savefig(FIGS / "hyperparams.png", dpi=170, facecolor=SURFACE,
+                bbox_inches="tight")
+    plt.close(fig)
+
+
 def fig_pipeline():
     """Input -> two paradigms -> three tiers -> verdict."""
     fig, ax = plt.subplots(figsize=(12, 4.4))
@@ -470,6 +541,7 @@ if __name__ == "__main__":
     fig_det(rows)
     fig_distributions(rows)
     fig_confusion(rows)
+    fig_hyperparams()
     print("figures ->", FIGS)
     for p in sorted(FIGS.glob("*.png")):
         print(f"   {p.name}")
