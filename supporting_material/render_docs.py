@@ -17,6 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 DOCS = ("THEORY_GUIDE", "PRESENTATION_NOTES")
+PDF_DIR = ROOT / "pdf"      # every generated PDF lands here
 
 CSS = """body{font-family:Georgia,serif;max-width:860px;margin:0 auto;\
 padding:40px 28px;line-height:1.62;color:#1a1a1a}
@@ -66,7 +67,8 @@ def render(stem: str) -> tuple[Path, Path]:
     if not md.exists():
         raise FileNotFoundError(md)
     html = to_html(md, ROOT / f"{stem}.html")
-    pdf = to_pdf(html, ROOT / f"{stem}.pdf")
+    PDF_DIR.mkdir(exist_ok=True)
+    pdf = to_pdf(html, PDF_DIR / f"{stem}.pdf")
     return html, pdf
 
 

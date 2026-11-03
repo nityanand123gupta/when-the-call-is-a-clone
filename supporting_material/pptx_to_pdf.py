@@ -11,6 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 DEFAULT_IN = ROOT / "mid_eval_presentation.pptx"
+PDF_DIR = ROOT / "pdf"      # every generated PDF lands here
 
 PDF_FORMAT = 32          # ppSaveAsPDF
 
@@ -39,6 +40,8 @@ def convert(src: Path, dst: Path) -> Path:
 
 if __name__ == "__main__":
     src = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_IN
-    dst = Path(sys.argv[2]) if len(sys.argv) > 2 else src.with_suffix(".pdf")
+    PDF_DIR.mkdir(exist_ok=True)
+    dst = (Path(sys.argv[2]) if len(sys.argv) > 2
+           else PDF_DIR / (src.stem + ".pdf"))
     out = convert(src, dst)
     print(f"{src.name} -> {out}  ({out.stat().st_size/1024:.0f} KB)")
