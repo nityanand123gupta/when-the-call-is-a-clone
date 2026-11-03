@@ -1,6 +1,6 @@
 {
   "model": "wav2vec2-base",
-  "checkpoint": "C:\\Users\\p\\Desktop\\ENDSEM\\checkpoints\\w2v2_best.pt",
+  "checkpoint": "w2v2_best.pt",
   "epoch": 2,
   "history": [],
   "tiers": {

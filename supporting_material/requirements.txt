@@ -1,0 +1,20 @@
+# Extra packages needed only by the scripts in this folder — the ones that
+# build the slide deck, the HTML report and the rendered documents.
+#
+# None of this is required to reproduce the research. Install the project's
+# own requirements first:
+#   pip install -r ../voice_deepfake_detection/requirements.txt
+#
+# These additionally depend on numpy, matplotlib and pandas, which the project
+# requirements already pin.
+
+python-pptx==1.0.2         # make_deck.py — builds the 15-slide deck
+pywin32==312               # pptx_to_pdf.py — drives PowerPoint's own exporter,
+                           # so the PDF matches what an examiner sees.
+                           # Windows only; the deck is still built without it.
+
+markdown==3.10.3           # render_docs.py — THEORY_GUIDE / PRESENTATION_NOTES
+xhtml2pdf==0.2.17          # render_docs.py — those documents to PDF
+
+nbformat==5.11.1           # build_notebooks.py — writes the .ipynb files
+nbclient==0.11.0           # execute_notebooks.py — runs them in place

@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 
 from pptx import Presentation
-from pptx.util import Inches, Pt, Emu
+from pptx.util import Inches, Pt
 from pptx.dml.color import RGBColor
 from pptx.enum.text import PP_ALIGN, MSO_ANCHOR
 
@@ -29,6 +29,10 @@ INK2 = RGBColor(0x4A, 0x4A, 0x4A)
 BLUE = RGBColor(0x2A, 0x78, 0xD6)
 ORANGE = RGBColor(0xEB, 0x68, 0x34)
 GREEN = RGBColor(0x1B, 0xAF, 0x7A)
+# The figures encode model family by colour: blue = frame-level GMM,
+# orange = pooled GMM, green = pooled SVM, purple = wav2vec2. Anything on a
+# slide that refers to the modern arm must use PURPLE, not BLUE.
+PURPLE = RGBColor(0x4A, 0x3A, 0xA7)
 RED = RGBColor(0xD0, 0x3B, 0x3B)
 LIGHT = RGBColor(0xF2, 0xF4, 0xF7)
 
@@ -115,7 +119,11 @@ def callout(slide, x, y, w, h, text, accent=ORANGE, size=15, bold_first=True):
 
 
 def table(slide, x, y, w, h, rows, col_w=None, size=13, head_size=12,
-          numeric=True):
+          numeric=True, left_cols=()):
+    """`numeric` right-aligns every column after the first. `left_cols` lists
+    column indices that hold free text and must stay left-aligned regardless,
+    otherwise a prose column gets a ragged left edge."""
+    left_cols = set(left_cols)
     nr, nc = len(rows), len(rows[0])
     shp = slide.shapes.add_table(nr, nc, x, y, w, h).table
     if col_w:
@@ -134,7 +142,8 @@ def table(slide, x, y, w, h, rows, col_w=None, size=13, head_size=12,
             # size and wrong alignment on the same line of a table.
             for para in cell.text_frame.paragraphs:
                 para.alignment = (PP_ALIGN.RIGHT
-                                 if numeric and c > 0 else PP_ALIGN.LEFT)
+                                 if numeric and c > 0 and c not in left_cols
+                                 else PP_ALIGN.LEFT)
                 for run in para.runs:
                     run.font.size = Pt(head_size if r == 0 else size)
                     run.font.bold = (r == 0)
@@ -221,7 +230,7 @@ def build():
             "wav2vec2-base, 94.4M parameters\n"
             "Self-supervised pretraining, fine-tuned end to end\n"
             "Learned features, high capacity",
-            accent=BLUE, size=14)
+            accent=PURPLE, size=14)
     tb(s, Inches(.75), Inches(5.6), Inches(11.8), Inches(.9),
        "Both train on identical data and see byte-identical audio, so any "
        "difference is the paradigm —\nnot the preprocessing. This is the "
@@ -243,7 +252,8 @@ def build():
         ["1  in-domain", "ASVspoof 2019 LA — eval", "13 UNSEEN attacks (A07–A19)", "71,237"],
         ["2  real world", "In-the-Wild", "Unknown cloning tools, real recordings", "31,779"],
         ["3  telephony", "In-the-Wild + G.711", "Narrowband phone channel — NEXT", "31,779"],
-    ], col_w=[Inches(2.0), Inches(3.3), Inches(4.9), Inches(1.7)], size=13)
+    ], col_w=[Inches(2.0), Inches(3.3), Inches(4.9), Inches(1.7)], size=13,
+       left_cols=(1, 2))
     callout(s, Inches(.7), Inches(4.45), Inches(11.9), Inches(1.2),
             "The generalisation test is built into the data, not bolted on\n"
             "Training sees only 6 attack algorithms. Tier 1 uses 13 completely "
@@ -261,10 +271,11 @@ def build():
     rows = [
         ["", "Classical — 30%", "Modern — 70%"],
         ["Features",
-         "MFCC and CQCC, 20 cepstra\n+ delta + delta-delta",
+         "MFCC (20) and CQCC (20 and 30 cepstra)\n+ delta + delta-delta",
          "learned end-to-end from\nthe raw waveform"],
         ["Representation",
-         "mean/std pooled per clip (120-d)\nand frame-level (official recipe)",
+         "mean/std pooled per clip (120-d; 180-d\n"
+         "for CQCC-30) and frame-level (official)",
          "mean-pooled transformer\nhidden states (768-d)"],
         ["Model",
          "paired GMMs, likelihood ratio;\nRBF SVM, grid-searched C, gamma",
@@ -330,14 +341,14 @@ def build():
     for i, (hd, bd, col) in enumerate([
         ("Modern wins the lab, decisively",
          f"wav2vec2 {w2v_t1:.2f}%  vs  best classical "
-         f"{best_cls['tiers']['eval']['eer']:.2f}%", BLUE),
+         f"{best_cls['tiers']['eval']['eer']:.2f}%", PURPLE),
         ("It does not win the real world",
          f"wav2vec2 {w2v_t2:.2f}%  [{w2v_ci[0]:.2f}–{w2v_ci[1]:.2f}]  vs\n"
          f"pooled GMM {pg['tiers']['itw']['eer']:.2f}%  "
          f"[{pg_ci[0]:.2f}–{pg_ci[1]:.2f}]   (95% bootstrap)", ORANGE),
         ("The sharpest classical fitters collapse",
-         "The frame GMMs fall to chance (49–55%) and 2 of\n"
-         "the 3 SVMs invert outright, at 85% and 89% EER", RED)]):
+         "The CQCC frame GMMs fall to chance (49–55%) and\n"
+         "2 of the 3 SVMs invert outright, at 85% and 89%", RED)]):
         y = Inches(2.95 + i * 1.15)
         tb(s, Inches(.65), y, Inches(6.1), Inches(.35), hd, size=15,
            bold=True, color=col)
@@ -346,9 +357,10 @@ def build():
     tb(s, Inches(.65), Inches(6.35), Inches(6.1), Inches(1.1),
        "A 94M-parameter transformer does not beat a 120-dimensional "
        f"summary once conditions change. Across all {n_systems} systems the "
-       "tier-to-tier rank correlation is only rho = -0.28 (p = 0.43), so "
-       "this is an observed pattern, not a law — wav2vec2 has the most "
-       "capacity and the 2nd-best wild EER.", size=11, color=INK2,
+       "correlation between in-domain strength and degradation is only "
+       "rho = -0.28 (p = 0.43), so this is an observed pattern, not a law — "
+       "wav2vec2 has the most capacity and the 2nd-best wild EER.",
+       size=11, color=INK2,
        space=3)
 
     # 10 ── why -----------------------------------------------------------
@@ -369,11 +381,12 @@ def build():
     tb(s, Inches(.7), Inches(4.1), Inches(11.9), Inches(.5),
        "Why capacity tracks fragility", size=19, bold=True, color=NAVY)
     tb(s, Inches(.7), Inches(4.65), Inches(11.9), Inches(1.9),
-       "The 512-component frame-level GMMs and the CQCC SVMs all have ample "
-       "capacity to fit the recording-condition\nshortcut in fine detail — "
-       "and all of them land at or past chance. The pooled GMM sees only a "
-       "120-dimensional\nmean/std summary per clip, cannot represent the "
-       "shortcut sharply, and degrades gracefully instead.\n\n"
+       "The 512-component CQCC frame-level GMMs and the CQCC SVMs all have "
+       "ample capacity to fit the recording-condition\nshortcut in fine "
+       "detail — and all four land at or past chance (49.2, 55.0, 85.2, "
+       "88.9% EER). The pooled GMM sees only a\n120-dimensional mean/std "
+       "summary per clip, cannot represent the shortcut sharply, and "
+       "degrades gracefully instead.\n\n"
        "The best real-world system is a mid-ranked lab system, not the lab "
        "leader. That is the tendency the project set out to test.",
        size=14.5, color=INK2)
@@ -449,20 +462,22 @@ def build():
                            "Proposal timeline, from here to the final "
                            "evaluation in the first week of December")
     for i, (when, what, outcome, col) in enumerate([
-        ("18–27 Oct", "Tier 3 — telephony channel",
+        ("3–10 Nov", "Tier 3 — telephony channel",
          "G.711 companding and 300–3400 Hz band-limiting on the Tier 2 clips. "
          "Expected: CQCC suffers most, since the channel removes the "
          "high-frequency band its advantage depends on.", BLUE),
-        ("27 Oct – 10 Nov", "McNemar significance testing on the Tier 2 "
-         "decisions",
-         "Expected: establish whether the gaps between systems in the wild "
-         "are real or sampling noise. The bootstrap intervals already "
-         "separate the leaders; a paired test on the per-clip decisions "
-         "settles it.", ORANGE),
-        ("10–19 Nov", "Attention inspection, final report and presentation",
-         "Expected deliverable: a three-tier benchmark with an "
+        ("10–20 Nov", "McNemar significance testing and the feature ablation",
+         "McNemar on the paired per-clip Tier 2 decisions settles whether the "
+         "gaps between systems in the wild are real or sampling noise; the "
+         "bootstrap intervals already separate the leaders. The ablation "
+         "isolates what MFCC, CQCC and the deltas each contribute.", ORANGE),
+        ("20–30 Nov", "t-SNE of the embeddings, attention inspection, final "
+         "report",
+         "t-SNE of the pooled wav2vec2 embeddings on both tiers, plus "
+         "attention patterns on misclassified clips, to show the domain cue "
+         "directly. Deliverable: a three-tier benchmark with an "
          "evidence-backed explanation of which paradigm degrades less and "
-         "why — the proposal's stated success criterion.", GREEN)]):
+         "why.", GREEN)]):
         y = Inches(1.95 + i * 1.6)
         tb(s, Inches(.7), y, Inches(2.2), Inches(.4), when, size=14,
            bold=True, color=col)

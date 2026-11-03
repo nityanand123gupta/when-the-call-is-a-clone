@@ -15,7 +15,6 @@ import io
 import sys
 import collections
 
-import numpy as np
 import pyarrow.parquet as pq
 import soundfile as sf
 

@@ -251,7 +251,7 @@ Two representations per family, because the project runs two experiments:
 * **frames** `(n_clips, 3·n_ceps, T)` — per-frame. Feeds the additional
   frame-level GMM that reproduces the official baseline recipe.
 
-153,240 clips across four splits, ~35 minutes, 28 GB.
+153,240 clips across four splits, ~35 minutes, 18 GB.
 
 > **Already extracted?** `extract_split` checks the cache per
 > (dataset, split, family) and skips anything present, so re-running this
@@ -336,7 +336,7 @@ print("max error vs truth:",
     md("""## Run both experiments
 
 One process per feature family, and the frame-level GMM in its own process:
-28 GB of cached features sit in the OS page cache, and running everything in
+tens of gigabytes of cached features sit in the OS page cache, and running everything in
 one process repeatedly ran the machine out of RAM.
 
 > **Already run?** Results are merged into `results/classical_results.json`,
@@ -360,10 +360,10 @@ for k in ("cqcc20", "cqcc30", "mfcc"):
         continue
     print(f"\\n{'='*70}\\n{k}\\n{'='*70}")
     if need_pooled:
-        subprocess.run([sys.executable, "-u", "../src/classical.py",
+        subprocess.run(check=True, args=[sys.executable, "-u", "../src/classical.py",
                         "--kinds", k, "--skip-frame"])
     if need_frame:
-        subprocess.run([sys.executable, "-u", "../src/classical.py",
+        subprocess.run(check=True, args=[sys.executable, "-u", "../src/classical.py",
                         "--kinds", k, "--skip-svm", "--skip-pooled-gmm"])"""),
     md("""## Results"""),
     code("""import json, pandas as pd
@@ -458,12 +458,16 @@ else:
            else ["--epochs", "3", "--batch-size", "16", "--accum", "2"])
     print("training from scratch..." if not ckpt.exists()
           else "scoring both tiers from the saved checkpoint...")
-    subprocess.run([sys.executable, "-u", "../src/wav2vec2.py"] + cmd)"""),
+    subprocess.run([sys.executable, "-u", "../src/wav2vec2.py"] + cmd,
+               check=True)"""),
     md("""## Results"""),
     code("""import json, pandas as pd
 from config import RESULTS
 r = json.load(open(RESULTS / "modern_results.json"))
-print(pd.DataFrame(r["history"]).to_string(index=False))
+if r.get("history"):
+    print(pd.DataFrame(r["history"]).to_string(index=False))
+else:
+    print("(per-epoch history not stored with this checkpoint)")
 print()
 for t, nm in (("eval", "Tier 1 — ASVspoof eval (13 unseen attacks)"),
               ("itw", "Tier 2 — In-the-Wild (unknown cloning tools)")):
@@ -501,6 +505,10 @@ except FileNotFoundError:
     print("modern results not present yet")
 
 df = pd.DataFrame(rows)
+# Keep the raw floats for plotting: rounding here and then formatting the
+# chart labels to 1dp rounds twice, which printed 19.9% where the deck,
+# formatting the raw value, printed 19.8% - on the two numbers the whole
+# argument turns on.
 df["tier1"] = df.tier1.round(2)
 df["tier2"] = df.tier2.round(2)
 df["lost (pp)"] = (df.tier2 - df.tier1).round(1)
@@ -707,7 +715,8 @@ print(f"Counter-example: wav2vec2 has by far the most capacity "
       f"(94.4M parameters)\\n   yet ranks {rank} of {len(df)} in the wild.")"""),
     md("""So the defensible claim is **not** "the weakest model generalises best".
 It is that **model family predicts real-world behaviour better than lab rank
-does**: every pooled GMM stays usable, every SVM collapses, and the best
+does**: every pooled GMM stays below chance, two of the three SVMs invert
+outright, and the best
 real-world system is a mid-ranked lab system rather than the lab leader.
 
 ## Where this leaves the project
@@ -717,8 +726,16 @@ features extracted, the classical baseline validated against the published
 figure, wav2vec2 fine-tuned, and both paradigms evaluated unmodified on
 real-world audio.
 
-Scheduled next: Tier 3 (telephony codec), McNemar significance testing on the
-per-clip decisions, the feature ablation, and t-SNE of the embeddings.
+Scheduled for the final evaluation, all five from the approved proposal:
+Tier 3 (telephony codec), McNemar significance testing on the per-clip
+decisions, the feature ablation, t-SNE of the embeddings, and attention
+inspection on misclassified clips. **Nothing above depends on them**, and
+none of them is claimed as done anywhere in this project.
+
+One note on the validation target. The proposal cites the classical baseline
+at roughly 8% EER; slide 7 and the table above validate against **9.57%**,
+which is the official 2019 LA figure for baseline B01 (CQCC-GMM) on the eval
+split — the configuration actually reproduced here.
 
 A formatted HTML version of all of the above is produced by
 `python supporting_material/make_report.py`."""),

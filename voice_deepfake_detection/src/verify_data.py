@@ -11,9 +11,8 @@ import csv
 import collections
 
 import numpy as np
-import soundfile as sf
 
-from config import (PARQUET, PROTOCOL, ITW_ROOT, ITW_META, SAMPLE_RATE,
+from config import (PARQUET, PROTOCOL, ITW_ROOT, ITW_META,
                     CLIP_SAMPLES, BONAFIDE, SPOOF)
 
 # Published reference figures.

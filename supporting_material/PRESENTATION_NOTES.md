@@ -2,6 +2,8 @@
 
 **Deck:** `mid_eval_presentation.pptx` — 15 slides, 15 pages in the PDF.
 **Target:** 10–12 minutes of speaking, leaving room for questions.
+The per-slide timings below sum to **11m30s**, which sits inside that target with
+a margin for pauses.
 
 If you get cut short, **slides 7, 8, 9 and 10 are the ones that must survive** —
 validation, results, the finding, and the explanation. Everything else is
@@ -66,8 +68,8 @@ against the best classical Tier 1 system. Say it plainly.)*
 Solo project, so both arms of the comparison are mine. I build one classical
 detector and one deep-learning detector for the same task, train them both only
 on lab data, then push them out of that comfort zone to see which holds up.
-About ten minutes: problem, question, data, a validation check, then results and
-the explanation. Don't linger — fifteen seconds and move on.
+About eleven minutes: problem, question, data, a validation check, then results
+and the explanation. Don't linger — fifteen seconds and move on.
 
 **If asked:**
 - *Group project?* No, solo.
@@ -76,11 +78,17 @@ the explanation. Don't linger — fifteen seconds and move on.
 - *What was required by today?* A working, baseline-validated classical model
   plus *preliminary* in-domain modern results. I'll show at the end I'm past it.
 
-## Slide 2 — The problem *(~60s)*
+## Slide 2 — The problem *(~45s)*
 
-**Say:** The FBI's 2025 Internet Crime Report puts $893 million of losses to
-AI-enabled fraud in one year, across 22,364 complaints — and they estimate fewer
-than 5% of victims report at all, so that's a floor. What I want you to picture
+*(Source for the slide's figures: the FBI's Internet Crime Complaint Center —
+IC3 — Internet Crime Report, 2025 edition. Cite it by name if asked. IC3 does
+not publish a standalone "AI-enabled fraud" loss category, so don't present
+$893M as one; it's the scale of the fraud categories this kind of call sits
+inside.)*
+
+**Say:** The FBI's IC3 logs $893 million of losses in one year across 22,364
+complaints in the fraud categories this sits inside, and estimates fewer than
+5% of victims report at all — so that's a floor. What I want you to picture
 isn't a dataset, it's a phone call: a cloned voice of a relative in distress,
 over a narrowband line. Then the tension the project exists for — every
 benchmark in this field is built in a lab, on clean studio genuine speech and
@@ -90,12 +98,15 @@ line. My worry isn't that the benchmarks are badly made; it's that they may be
 measuring something that doesn't survive deployment.
 
 **If asked:**
-- *Is all $893M voice cloning?* No — that's AI-enabled fraud broadly; the report
-  doesn't break out a voice-only figure. I use it to size the problem.
+- *Where's that number from?* FBI IC3, Internet Crime Report 2025. Name the
+  source, don't paraphrase it as a statistic you computed.
+- *Is all $893M voice cloning?* No. IC3 doesn't break out a voice-only figure,
+  and it doesn't publish an AI-specific loss category either — I use the number
+  to size the fraud problem these calls sit inside, nothing narrower.
 - *Isn't this just motivation?* It's motivation I then test. "Benchmark score ≠
   deployment readiness" is exactly what Tier 2 measures.
 
-## Slide 3 — The question *(~45s)*
+## Slide 3 — The question *(~35s)*
 
 **Say:** Which paradigm actually survives the jump from lab to real world, and
 why. The "why" matters as much as the "which" — a score table alone isn't a
@@ -116,7 +127,7 @@ models reported side by side.
 - *Why wav2vec2-base, not large?* Everything runs on a laptop with an 8 GB GPU.
   The question is about paradigms, not topping a leaderboard.
 
-## Slide 4 — Approach *(~45s)*
+## Slide 4 — Approach *(~35s)*
 
 **Say:** The whole experiment on one diagram, left to right. Input is ASVspoof
 2019 LA train — 25,380 clips, six attacks, A01–A06. That single input feeds both
@@ -133,7 +144,7 @@ measuring my own tuning, not the model's transfer.
 - *Did anything get fitted on In-the-Wild?* No. No training, no threshold
   tuning, no hyperparameter selection. Fully held out.
 
-## Slide 5 — Data and the evaluation tiers *(~60s)*
+## Slide 5 — Data and the evaluation tiers *(~50s)*
 
 **Say:** This is the slide that makes the generalisation test credible. Training:
 25,380 clips, six known attacks. Tier 1 is the official eval split — 71,237
@@ -155,15 +166,15 @@ audio; it can never silently give me bad ground truth.
   so it isn't an unfair advantage. Short clips are repeat-padded, not
   silence-padded, because a silent tail is itself learnable; long clips are
   randomly cropped in training and centre-cropped at eval so scores reproduce.
-  *(Note: that control's result file was moved out during scoping. If they want
-  to see it: `git checkout full-project-v1 -- results/fulllength_check_cqcc30.json`)*
+  *(The control's result file is in the repo if they want to see it:
+  `voice_deepfake_detection/results/fulllength_check_cqcc30.json`)*
 - *Why 8.95 here and 8.97 on slide 7?* Two different denominators. 8.95% is on
   the 47,360-clip matched subset the control uses; 8.97% is the full eval split.
   Know this — it looks like an inconsistency otherwise.
 - *How is EER computed?* The official ASVspoof algorithm, not scikit-learn's
   ROC, so the numbers are directly comparable to published work.
 
-## Slide 6 — Methods and implementation *(~75s)*
+## Slide 6 — Methods and implementation *(~60s)*
 
 **Say:** The whole experiment in one view. Left, the classical arm: MFCC and
 CQCC, twenty cepstra plus delta and delta-delta, in two representations —
@@ -181,7 +192,9 @@ are 4 seconds. With it, 0.29 seconds. **Second**, the spline resampling from
 geometric to linear frequency and the DCT are both linear, so I fuse them into
 one precomputed matrix — 864 bins straight to 30 coefficients in a single
 matmul, instead of interpolating to ~8,100 points and running an 8,000-point DCT
-per frame. Identical output, about a hundred times cheaper. **Third**, both arms
+per frame. Identical output, and on an operation count I'd expect something on
+the order of a hundredfold saving — that's an estimate from the shapes involved,
+not a benchmark I've run. **Third**, both arms
 read audio through the same 4-second window, so any difference is the method.
 
 **If asked:**
@@ -198,10 +211,10 @@ read audio through the same 4-second window, so any difference is the method.
   high band*, which constant-Q spacing achieves but doesn't have a monopoly on.
 - *Why 512 components?* The ASVspoof baseline spec, feasible at frame level
   because I fit on up to two million frames per class. Not feasible on pooled
-  features — only 2,580 bonafide clips — so there I swept 1–32 on dev and dev
-  chose 8.
+  features — only 2,580 bonafide clips — so there I swept 1–32 on dev and let
+  dev pick per feature: 8 components for CQCC-20 and for MFCC, 16 for CQCC-30.
 
-## Slide 7 — Is the implementation correct? *(~75s)* ⭐
+## Slide 7 — Is the implementation correct? *(~60s)* ⭐
 
 **Say:** Before claiming anything about generalisation I have to show my code
 does what it says, and the way to do that is reproduce a published number.
@@ -231,7 +244,7 @@ only run pooled, my CQCC number would have been 12.27% against a published
   is that the *right* configuration lands close and the *wrong* one lands
   further away, in the direction the write-up predicts.
 
-## Slide 8 — Results: 10 systems, two tiers *(~75s)* ⭐
+## Slide 8 — Results: 10 systems, two tiers *(~60s)* ⭐
 
 Let the chart breathe for a moment before talking.
 
@@ -240,11 +253,11 @@ configurations — plus wav2vec2. Hollow markers are Tier 1, the lab. Filled are
 Tier 2, real-world audio. The dashed line is 50%, chance.
 
 The structure is what to read. In the lab the spread runs 0.64% to 17.13% and
-everything looks like a working detector. In the wild it runs 18.85% to 88.90%,
-and **not one of the ten gets below 18.85%**. Every system moves right. Three of
-the nine classical systems land at or past chance, two of those past 80% — which
-means they aren't failing, they're answering backwards — and a fourth sits at
-47.9%, a hair on the right side of a coin flip.
+everything looks like a working detector. In the wild it runs 18.85% to 88.90%.
+Every system moves right. Three of the nine classical systems land *past* chance
+— 54.99%, 85.23% and 88.90%, two of those past 80% — which means they aren't
+failing, they're answering backwards. And a fourth sits at 49.2%, a hair on the
+right side of a coin flip.
 
 One detail inside the numbers rather than across them: the three pooled GMMs —
 the proposal's own configuration — are mid-table or worse in the lab at 12.27%,
@@ -258,13 +271,14 @@ and fourth. Nothing else in the grid reorders like that.
   A01–A06. Tier 1 and Tier 2 were each scored once per system. In-the-Wild was
   never used for selection. If it had been, I wouldn't be showing you SVMs at 85%.
 - *How confident are the Tier 2 numbers?* 95% bootstrap CIs on every Tier 2
-  result, 500 resamples, all under a point wide — wav2vec2 is 19.85% [19.41,
-  20.26]. 31,779 clips, so sampling noise isn't driving any of this.
+  result, 500 resamples, all 1.3 points wide or narrower — wav2vec2 is 19.85%
+  [19.41, 20.26] and the pooled CQCC-20 GMM is 18.85% [18.41, 19.31]. 31,779
+  clips, so sampling noise isn't driving any of this.
 - *Why is pooled worse than frame in the lab?* Pooling throws away temporal
   structure. Pooled CQCC-20 is 12.27%, frame-level 7.91% — expected direction.
   What *isn't* expected is what happens to those two in the wild. Next slide.
 
-## Slide 9 — The main finding *(~90s)* ⭐
+## Slide 9 — The main finding *(~70s)* ⭐
 
 **Say:** In the lab the modern model wins decisively — 0.64% against 7.91% for
 the strongest classical system, a factor of twelve. In the wild it doesn't win:
@@ -273,9 +287,9 @@ summary per clip fed into eight Gaussians.
 
 And the lab leaders don't slip, they collapse. CQCC-20 frame GMM goes 7.91% →
 49.21%, which is chance; CQCC-30 frame GMM — the system that reproduced the
-published baseline — goes 8.97% → 54.99%, past it. The two CQCC SVMs, which had
-the best dev scores of anything I trained at around half a percent, end up at
-85.2% and 88.9%.
+published baseline — goes 8.97% → 54.99%, past it. The two CQCC SVMs, at about
+half a percent on dev — second only to the frame-level GMMs at 0.04% and 0.21%
+— end up at 85.2% and 88.9%.
 
 Be careful about the claim. **A one-point difference is not me saying classical
 beats modern** — I don't believe that and the data doesn't support it. The
@@ -300,12 +314,15 @@ the audio stops being lab audio.
   version: wav2vec2 generalises essentially perfectly to 71,237 unseen clips
   from thirteen unseen algorithms, and *still* sits at 19.85% in the wild.
   Held-out performance inside a benchmark is not robustness to distribution shift.
-- *Is wav2vec2 undertrained?* Three epochs, best checkpoint at epoch 2, dev EER
-  near zero — saturated, not undertrained. A larger model like XLS-R would
+- *Is wav2vec2 undertrained?* Three epochs, best checkpoint at epoch 2 — the
+  third epoch didn't improve on it, which reads as saturated rather than
+  undertrained. (Don't quote a dev EER for this model: the per-epoch history
+  wasn't retained, and the summary table prints that cell as `nan%`. Say so if
+  asked.) A larger model like XLS-R would
   probably push Tier 1 lower; my argument predicts that wouldn't help Tier 2.
   Limitation stated plainly: one pretrained model, one seed, no variance estimate.
 
-## Slide 10 — Why it happens: a domain cue, not a spoof cue *(~90s)* ⭐
+## Slide 10 — Why it happens: a domain cue, not a spoof cue *(~70s)* ⭐
 
 **Say:** My explanation is shortcut learning. In ASVspoof, genuine speech is
 clean studio recording and spoofed speech is synthesiser output, so "clean and
@@ -351,7 +368,7 @@ distribution.
   codecs, noise, reverberation — so "clean" stops predicting "genuine". I
   haven't shown that works; it's the stated next direction, not a result.
 
-## Slide 11 — Evidence: the scores invert *(~45s)*
+## Slide 11 — Evidence: the scores invert *(~35s)*
 
 **Say:** This is the evidence that the collapse is a real effect and not me
 mis-reading a number. One system — the pooled SVM on CQCC-30, the worst of the
@@ -375,7 +392,7 @@ In-the-Wild split exactly — 19,963 real, 11,816 cloned.
   match the published split exactly. The same code, same scoring, same EER
   implementation produces 0.64% on Tier 1 — a global sign flip would have shown
   up there as 99%. And a label bug *scrambles* distributions, it doesn't cleanly
-  reverse them; a shuffled-label control gives roughly 50%, not 88%.
+  reverse them; a shuffled-label control would give roughly 50%, not 88%.
 - *Could you just invert the SVM and ship it?* No, and that's the honest
   limitation. I only know the sign is wrong because I have the In-the-Wild
   labels. In deployment you don't, and Tier 1 would tell you the model was
@@ -386,7 +403,7 @@ In-the-Wild split exactly — 19,963 real, 11,816 cloned.
   Three of the ten systems invert in total — the two CQCC SVMs and the CQCC-30
   frame GMM at 55.0%.
 
-## Slide 12 — Difficulties, and what they taught us *(~60s)*
+## Slide 12 — Difficulties, and what they taught us *(~45s)*
 
 **Say:** Four on the slide; I'll take the first properly because it's the one I
 learned most from. **CQCC looked impossible.** A plain constant-Q filter at the
@@ -404,8 +421,9 @@ oversubscribed 20 cores — pinning each worker to one thread *before* importing
 numpy took it to 85 clips/s, 2.7 hours down to 35 minutes. The GMM baseline needs
 512 components over millions of frames, hours in scikit-learn, so I reimplemented
 EM in PyTorch on the GPU: ten iterations in 0.9 seconds, same algorithm.
-And runs kept dying silently because 28 GB of features wouldn't coexist with
-16 GB of RAM — fixed by streaming from parquet in blocks.
+And runs kept dying silently because the feature cache — tens of gigabytes,
+18 GB even now that the scope is trimmed — wouldn't coexist with 16 GB of RAM;
+fixed by streaming from parquet in blocks rather than loading whole splits.
 
 **If asked:**
 - *What was the hardest bug?* One I nearly missed. Two different evaluation
@@ -424,7 +442,7 @@ And runs kept dying silently because 28 GB of features wouldn't coexist with
   correctness-of-input. The GPU EM is the same algorithm as scikit-learn's, and
   I validated it against the published baseline on slide 7.
 
-## Slide 13 — Work completed *(~60s)* ⭐
+## Slide 13 — Work completed *(~45s)* ⭐
 
 **Say:** The checkpoint promise against what's actually done. The promise for
 mid-eval was a working, baseline-validated classical model plus *preliminary*
@@ -458,7 +476,7 @@ on how many there are, which is why slide 7 comes before any results.
   what let me say which configuration the published number came from, rather
   than guessing (slide 7).
 
-## Slide 14 — Remaining work and expected outcomes *(~60s)* ⭐
+## Slide 14 — Remaining work and expected outcomes *(~45s)* ⭐
 
 **Name the next step yourself** rather than waiting to be asked.
 
@@ -487,9 +505,11 @@ shows the failure in the model's own representation rather than only in a score.
   the checkpoint to exactly what was agreed rather than bring a half-run tier.
   The code is preserved in git at tag `full-project-v1`.
 - *How confident is the Tier 3 prediction?* Moderately — it's a prediction, not
-  a result. The mechanism is clear: on a real clip the passband survives at
-  −0.3 dB while everything above 4 kHz drops ~25 dB. Which system suffers most
-  is an empirical question.
+  a result. The mechanism is clear from what the filter is designed to do:
+  band-limiting to 300–3400 Hz should leave the passband essentially intact
+  while heavily attenuating everything above it. I haven't measured the actual
+  attenuation on real clips yet — that's part of running Tier 3 — and which
+  system suffers most is an empirical question on top of that.
 - *What would change your conclusion?* Three things. If McNemar says the
   one-point gap is noise, the claim weakens from "classical matches modern" to
   "neither is usable in the wild". If Tier 3 reverses the ranking, the capacity
@@ -571,7 +591,7 @@ ASVspoof" without a second training corpus.
 
 ## Before you walk in
 
-- Open `results/mid_eval_report.html` in a browser tab — every table and chart,
+- Open `supporting_material/mid_eval_report.html` in a browser tab — every table and chart,
   backup for any number you're asked about.
 - Know these cold: **0.64 / 19.85** (modern, lab then wild), **7.91** (best
   classical in the lab, and the 12× denominator), **8.97 vs 9.57** (the

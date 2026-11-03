@@ -92,6 +92,13 @@ def eer_pct(scores, labels):
 def summarise(name, scores, labels, threshold=None, boot=False):
     e, thr = eer_pct(scores, labels)
     thr = threshold if threshold is not None else thr
+    # NOTE: thr is this system's own equal-error point on the tier being
+    # reported, so the accuracy / precision / recall / F1 below are read at an
+    # oracle operating point and are an optimistic upper bound. EER itself is
+    # threshold-free and unaffected, which is why EER is the headline metric
+    # everywhere in this project. Choosing the threshold on dev instead is
+    # left for the final evaluation; it would change these secondary numbers
+    # but not the EER comparison the conclusions rest on.
     rep = classification_report_at(scores, labels, thr)
     out = dict(eer=e, threshold=float(thr), accuracy=rep["accuracy"],
                bonafide=rep["bonafide"], spoof=rep["spoof"])
@@ -210,7 +217,7 @@ def _collect_frames(kind, labels, cls, max_frames=MAX_FIT_FRAMES, seed=SEED):
 
     Assembled straight into a GPU tensor rather than a host array: at 2M
     frames x 90 dims the host copy alone is ~720 MB, which this machine does
-    not reliably have free once 25 GB of feature memmaps are in page cache.
+    not reliably have free once the feature memmaps are in page cache.
     Clip selection is unchanged, so the frames chosen are identical either way.
     """
     mm = load_frames("asv", "train", kind)

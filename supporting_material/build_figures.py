@@ -18,8 +18,8 @@ ROOT = Path(__file__).resolve().parent.parent
 PROJECT = ROOT / "voice_deepfake_detection"      # the research project lives here
 sys.path.insert(0, str(PROJECT / "src"))
 RESULTS = PROJECT / "results"
-VIVA = Path(__file__).resolve().parent
-FIGS = VIVA / "figures"
+HERE = Path(__file__).resolve().parent
+FIGS = HERE / "figures"
 FIGS.mkdir(parents=True, exist_ok=True)
 
 # palette (same validated set the report uses)
@@ -70,8 +70,17 @@ def fig_dumbbell(rows):
         ax.annotate(f"{r['t1']:.1f}", (r["t1"], i), xytext=(-8, 0),
                     textcoords="offset points", ha="right", va="center",
                     fontsize=9, color=INK2)
-        ax.annotate(f"{r['t2']:.1f}%", (r["t2"], i), xytext=(11, 0),
-                    textcoords="offset points", ha="left", va="center",
+        # Keep every Tier-2 label on its own side of the 50% line. A bold
+        # "47.9" or "49.2" drawn to the RIGHT of its marker lands entirely
+        # right of the dashed line, which slide 8's caption reads as "worse
+        # than guessing" — the opposite of what the number says. Flip those
+        # to the left. Values already past 50 stay right-offset: flipping
+        # them would push a label like "55.0" back across the line.
+        flip = 44 <= r["t2"] < 50
+        ax.annotate(f"{r['t2']:.1f}%", (r["t2"], i),
+                    xytext=(-11 if flip else 11, 0),
+                    textcoords="offset points",
+                    ha="right" if flip else "left", va="center",
                     fontsize=10, fontweight="bold", color=INK)
     ax.set_yticks(range(len(d)))
     ax.set_yticklabels([name_of(r) for r in d], fontsize=10)
@@ -190,8 +199,9 @@ def fig_pipeline():
         "wav2vec2-base\n94.4M params\nfine-tuned", "#ece9f7", S4)
     box(3.0, .3, 2.6, 1.6, "CLASSICAL — 30%",
         "MFCC + CQCC\nGMM / SVM", "#fdeee7", S2)
-    box(6.4, 1.3, 2.6, 1.9, "TWO-TIER EVALUATION",
-        "1  in-domain\n2  In-the-Wild\n3  telephony codec", "#e9f6f0", S3)
+    box(6.4, 1.3, 2.6, 1.9, "EVALUATION TIERS",
+        "1  in-domain\n2  In-the-Wild\n3  telephony codec (next)",
+        "#e9f6f0", S3)
     box(9.8, 1.5, 2.0, 1.4, "OUTPUT",
         "real / cloned\n+ generalisation\nverdict", "#eef2f7", BASELINE)
 

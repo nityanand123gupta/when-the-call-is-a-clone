@@ -18,15 +18,20 @@ zone to see which paradigm actually holds up — and why.
 
 ## Headline results
 
+The five strongest systems *on the lab benchmark*, and where each one lands on
+real-world audio:
+
 | System | Tier 1 — ASVspoof eval<br>(13 *unseen* attacks) | Tier 2 — In-the-Wild<br>(unknown cloning tools) |
 |---|---|---|
 | **wav2vec2-base** (modern, 70%) | **0.64%** | 19.85% |
 | CQCC-20 frame-GMM | 7.91% | 49.21% |
 | CQCC-30 frame-GMM *(baseline recipe)* | 8.97% | 54.99% |
+| CQCC-30 pooled SVM | 11.51% | 88.90% |
 | CQCC-20 pooled GMM *(proposal config)* | 12.27% | **18.85%** |
-| CQCC-20 pooled SVM | 12.51% | 85.23% |
 
-*Equal Error Rate; lower is better. 10 systems were evaluated in total.*
+*Equal Error Rate; lower is better. Ranked by Tier 1, so this really is the lab
+top five — including the system that ends up worst in the wild. 10 systems were
+evaluated in total; the full table is in the report.*
 
 Three things fall out of this:
 
@@ -39,12 +44,12 @@ Three things fall out of this:
    **parity**, not a classical win. A paired test on the per-clip decisions
    (McNemar) is scheduled for the final evaluation.
 3. **Model family, not lab ranking, predicts behaviour in the wild.** The
-   sharpest classical fitters collapse hardest: the frame-level GMMs fall to
-   chance at 49–55% and two of the three SVMs *invert* at 85–89% EER, calling
+   sharpest classical fitters collapse hardest: the two CQCC frame-level GMMs
+   fall to chance at 49–55% and two of the three SVMs *invert* at 85–89%, calling
    cloned audio real. Mean Tier 2 EER by family — pooled GMM 24.9%, frame GMM
    46.6%, pooled SVM 74.0%. Treat this as an observed pattern rather than a
-   law: across all 10 systems the rank correlation between in-domain strength
-   and degradation is only ρ = −0.28 (p = 0.43), and wav2vec2 has by far the
+   law: across all 10 systems the rank correlation between Tier 1 EER and
+   degradation is only ρ = −0.28 (p = 0.43), and wav2vec2 has by far the
    most capacity yet the second-best wild EER.
 
 The cause is a domain cue, not a spoofing cue: in ASVspoof, genuine speech is
@@ -78,6 +83,8 @@ makes results *worse*, so the close match to 9.57% is genuine.
 
 ```bash
 pip install -r requirements.txt          # see the note about CUDA PyTorch
+                                         # building the deck/report also needs
+                                         # ../supporting_material/requirements.txt
 python run_all.py --list                 # show stages and what is cached
 python run_all.py                        # reproduce everything, skipping caches
 ```
@@ -147,14 +154,13 @@ about 20 minutes rather than two hours.
 │   ├── verify_data.py            check environment + datasets are ready
 │   ├── classical.py              the classical 30% arm
 │   ├── wav2vec2.py               the modern 70% arm
-│   ├── windowing_control.py      does the 4-second window flatter us?
-│   └── make_report.py            build results/mid_eval_report.html
+│   └── windowing_control.py      does the 4-second window flatter us?
 │
 ├── proposal/proposal.pdf         the approved research proposal
 ├── reference/CQCC/               attribution for the ported CQCC algorithm
 ├── data/                         datasets + feature cache (gitignored, ~18 GB)
 ├── checkpoints/                  trained models (gitignored)
-└── results/                      scores, JSON results, report
+└── results/                      per-clip scores and JSON results
 ```
 
 ### The repository has two top-level folders
@@ -165,7 +171,7 @@ about 20 minutes rather than two hours.
 ENDSEM/
 ├── voice_deepfake_detection/     <- this folder: the project itself
 └── supporting_material/          <- scripts and documents built about it
-    ├── make_report.py            build results/mid_eval_report.html
+    ├── make_report.py            build mid_eval_report.html
     ├── make_deck.py              build the 15-slide deck
     ├── build_figures.py          regenerate the deck's figures from results/
     ├── pptx_to_pdf.py            export the deck to PDF
@@ -188,7 +194,7 @@ report-building stage.
 the library — other code imports them. Files named after *actions*
 (`verify_`, `run_`, `make_`, `build_`) are scripts you run.
 
-**Start with `results/mid_eval_report.html`** — tables, charts and the written
+**Start with `supporting_material/mid_eval_report.html`** — tables, charts and the written
 analysis in one self-contained page.
 
 ---
@@ -255,7 +261,10 @@ checks.
    published figure, so this rebuilds one on **native-length** audio to test
    whether the 4-second window was flattering us. It wasn't — without the window
    the EER gets *worse* (15.50% vs 8.95%).
-7. **`make_report.py`** — assembles `results/mid_eval_report.html`.
+
+The HTML report is built separately by `supporting_material/make_report.py`,
+which is not part of the research pipeline.
+
 
 ### Reading order, if you want to understand it properly
 

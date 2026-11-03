@@ -19,7 +19,6 @@ valid detection score for EER.
     python src/wav2vec2.py --epochs 3
     python src/wav2vec2.py --eval-only --checkpoint checkpoints/w2v2_best.pt
 """
-import os
 import sys
 import time
 import json
@@ -31,10 +30,8 @@ import torch
 import torch.nn as nn
 from torch.utils.data import Dataset, DataLoader
 
-from config import (CHECKPOINTS, RESULTS, SEED, SAMPLE_RATE, CLIP_SAMPLES,
-                    BONAFIDE, SPOOF)
-from data import (ASVspoofSplit, InTheWild,
-                  decode, read_file, fix_length)
+from config import CHECKPOINTS, RESULTS, SEED, BONAFIDE, SPOOF
+from data import ASVspoofSplit, InTheWild, decode, fix_length
 from metrics import compute_eer, classification_report_at, bootstrap_eer_ci
 
 warnings.filterwarnings("ignore")
@@ -166,6 +163,13 @@ def evaluate_lazy(model, split_name, device, batch_size=32, amp=True,
 def summarise(name, scores, labels, boot=False):
     e, thr = compute_eer(scores, labels)
     e *= 100
+    # NOTE: thr is this system's own equal-error point on the tier being
+    # reported, so the accuracy / precision / recall / F1 below are read at an
+    # oracle operating point and are an optimistic upper bound. EER itself is
+    # threshold-free and unaffected, which is why EER is the headline metric
+    # everywhere in this project. Choosing the threshold on dev instead is
+    # left for the final evaluation; it would change these secondary numbers
+    # but not the EER comparison the conclusions rest on.
     rep = classification_report_at(scores, labels, thr)
     res = dict(eer=e, threshold=float(thr), accuracy=rep["accuracy"],
                bonafide=rep["bonafide"], spoof=rep["spoof"])

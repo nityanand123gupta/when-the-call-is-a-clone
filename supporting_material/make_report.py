@@ -160,63 +160,6 @@ def inversion_scatter(rows):
     return _png(fig)
 
 
-def slope_chart(rows, w=720, h=440):
-    """Tier 1 -> Tier 2 EER, one line per system. The collapse, visually."""
-    pad_l, pad_r, pad_t, pad_b = 70, 250, 34, 46
-    pw, ph = w - pad_l - pad_r, h - pad_t - pad_b
-    ymax = 95.0
-
-    def y(v):
-        return pad_t + ph * (v / ymax)
-
-    x1, x2 = pad_l + 30, pad_l + pw - 30
-    out = [f'<svg viewBox="0 0 {w} {h}" width="100%" role="img" '
-           f'aria-label="Equal error rate in-domain versus In-the-Wild" '
-           f'style="font-family:system-ui,-apple-system,Segoe UI,sans-serif">',
-           f'<rect width="{w}" height="{h}" fill="{SURFACE}"/>']
-
-    for v in (0, 20, 40, 60, 80):
-        out.append(f'<line x1="{pad_l}" y1="{y(v):.1f}" x2="{pad_l+pw}" '
-                   f'y2="{y(v):.1f}" stroke="{GRID}" stroke-width="1"/>')
-        out.append(f'<text x="{pad_l-10}" y="{y(v)+4:.1f}" text-anchor="end" '
-                   f'font-size="12" fill="{MUTED}">{v}%</text>')
-
-    # chance line — above this the detector is worse than guessing
-    out.append(f'<line x1="{pad_l}" y1="{y(50):.1f}" x2="{pad_l+pw}" '
-               f'y2="{y(50):.1f}" stroke="{CRITICAL}" stroke-width="2" '
-               f'stroke-dasharray="6 4"/>')
-    out.append(f'<text x="{pad_l+pw-4}" y="{y(50)-8:.1f}" text-anchor="end" '
-               f'font-size="12" font-weight="600" fill="{CRITICAL}">'
-               f'50% = random guessing</text>')
-
-    for lbl, xx in (("ASVspoof eval (Tier 1)", x1), ("In-the-Wild (Tier 2)", x2)):
-        out.append(f'<text x="{xx}" y="{h-18}" text-anchor="middle" '
-                   f'font-size="13" font-weight="600" fill="{INK2}">{lbl}</text>')
-
-    placed = []
-    for r in sorted(rows, key=lambda r: -r["itw"]):
-        c = MODEL_COLOR[r["model"]]
-        ya, yb = y(r["eval"]), y(r["itw"])
-        out.append(f'<line x1="{x1}" y1="{ya:.1f}" x2="{x2}" y2="{yb:.1f}" '
-                   f'stroke="{c}" stroke-width="2" opacity="0.85"/>')
-        for xx, yy in ((x1, ya), (x2, yb)):
-            out.append(f'<circle cx="{xx}" cy="{yy:.1f}" r="5" fill="{c}" '
-                       f'stroke="{SURFACE}" stroke-width="2"/>')
-        ty = yb
-        while any(abs(ty - p) < 13 for p in placed):
-            ty += 13
-        placed.append(ty)
-        out.append(f'<text x="{x2+12}" y="{ty+4:.1f}" font-size="12" '
-                   f'fill="{INK}">{r["feature"]} '
-                   f'<tspan fill="{MUTED}">{r["model"].replace("-GMM"," GMM").replace("-SVM"," SVM")}</tspan> '
-                   f'<tspan font-weight="600">{r["itw"]:.0f}%</tspan></text>')
-        out.append(f'<text x="{x1-12}" y="{ya+4:.1f}" text-anchor="end" '
-                   f'font-size="12" fill="{INK2}">{r["eval"]:.1f}%</text>')
-
-    out.append("</svg>")
-    return "".join(out)
-
-
 def hist_chart(scores, labels, title=""):
     """Score distributions by true class — shows the inversion directly."""
     lo, hi = np.percentile(scores, [0.5, 99.5])
@@ -255,56 +198,6 @@ def hist_chart(scores, labels, title=""):
     ax.tick_params(colors=MUTED)
     ax.legend(fontsize=9, frameon=False, loc="upper left")
     return _png(fig)
-
-
-def _legacy_hist_chart(scores, labels, w=720, h=300, title=""):
-    pad_l, pad_r, pad_t, pad_b = 56, 20, 30, 52
-    pw, ph = w - pad_l - pad_r, h - pad_t - pad_b
-    lo, hi = np.percentile(scores, [0.5, 99.5])
-    bins = np.linspace(lo, hi, 51)
-    hb, _ = np.histogram(scores[labels == BONAFIDE], bins=bins)
-    hs, _ = np.histogram(scores[labels == SPOOF], bins=bins)
-    hb = hb / max(hb.max(), 1)
-    hs = hs / max(hs.max(), 1)
-    bw = pw / (len(bins) - 1)
-
-    out = [f'<svg viewBox="0 0 {w} {h}" width="100%" role="img" '
-           f'aria-label="{html.escape(title)}" '
-           f'style="font-family:system-ui,-apple-system,Segoe UI,sans-serif">',
-           f'<rect width="{w}" height="{h}" fill="{SURFACE}"/>']
-    out.append(f'<line x1="{pad_l}" y1="{pad_t+ph}" x2="{pad_l+pw}" '
-               f'y2="{pad_t+ph}" stroke="{BASELINE}" stroke-width="1"/>')
-
-    for vals, col, off in ((hb, S1, 0.0), (hs, S2, 0.5)):
-        for i, v in enumerate(vals):
-            if v <= 0:
-                continue
-            bh = v * ph
-            x = pad_l + i * bw + off * bw
-            out.append(f'<rect x="{x:.2f}" y="{pad_t+ph-bh:.2f}" '
-                       f'width="{max(bw*0.46,0.8):.2f}" height="{bh:.2f}" '
-                       f'fill="{col}" opacity="0.85"/>')
-
-    mb = scores[labels == BONAFIDE].mean()
-    ms = scores[labels == SPOOF].mean()
-    for m, col, lab in ((mb, S1, "real"), (ms, S2, "cloned")):
-        x = pad_l + (m - lo) / (hi - lo) * pw
-        out.append(f'<line x1="{x:.1f}" y1="{pad_t}" x2="{x:.1f}" '
-                   f'y2="{pad_t+ph}" stroke="{col}" stroke-width="2" '
-                   f'stroke-dasharray="4 3"/>')
-        out.append(f'<text x="{x:.1f}" y="{pad_t-8}" text-anchor="middle" '
-                   f'font-size="11" font-weight="600" fill="{col}">'
-                   f'mean {lab}</text>')
-
-    out.append(f'<text x="{pad_l+pw/2}" y="{h-20}" text-anchor="middle" '
-               f'font-size="12" fill="{INK2}">'
-               f'model score  (higher = model believes REAL)  &#8594;</text>')
-    out.append(f'<text x="{pad_l}" y="{h-20}" font-size="12" fill="{S1}">'
-               f'&#9632; truly real</text>')
-    out.append(f'<text x="{pad_l+110}" y="{h-20}" font-size="12" fill="{S2}">'
-               f'&#9632; truly cloned</text>')
-    out.append("</svg>")
-    return "".join(out)
 
 
 # --------------------------------------------------------------------------
@@ -466,9 +359,9 @@ that the official B01 system used 30.</p>
 {full_block}
 
 <h2>2. All systems, both tiers</h2>
-<p>Three classical systems &times; four feature families. Every system trains
-only on ASVspoof&nbsp;2019 LA (attacks A01&ndash;A06) and is then evaluated
-unmodified on both tiers.</p>
+<p>Three classical configurations &times; three feature families, plus
+wav2vec2. Every system trains only on ASVspoof&nbsp;2019 LA (attacks
+A01&ndash;A06) and is then evaluated unmodified on both tiers.</p>
 <table><thead><tr><th>System</th><th>Feature</th><th>Dev</th>
 <th>Tier 1<br><span style="font-weight:400;color:#898781">lab</span></th>
 <th>Tier 2<br><span style="font-weight:400;color:#898781">real world</span></th>
@@ -478,7 +371,7 @@ poor there, it is <strong>systematically inverted</strong>, calling cloned
 audio real more confidently than it calls real audio real.</p>
 {modern_block}
 
-<h2>3. The main finding: the best in-domain model fails worst</h2>
+<h2>3. The main finding: lab ranking does not predict real-world ranking</h2>
 <figure>{chart1}
 <figcaption>Every system, sorted by real-world performance. The hollow marker
 is the lab benchmark, the filled marker is real-world audio, and the bar
@@ -486,15 +379,21 @@ between them is how much is lost. Anything right of the dashed line is worse
 than guessing.</figcaption></figure>
 <figure>{chart1b}
 <figcaption>The same data as a scatter. If lab accuracy predicted real-world
-accuracy the points would trend upward to the right; instead the systems
-furthest left — the strongest in the lab — sit highest.</figcaption></figure>
+accuracy the points would trend upward to the right. They do not &mdash; but
+nor is the relationship cleanly reversed: the strongest <em>classical</em>
+systems sit highest, while wav2vec2, the strongest overall, sits near the
+bottom.</figcaption></figure>
 
-<div class=key><strong>The ranking inverts completely.</strong>
+<div class=key><strong>The lab ranking barely transfers.</strong>
 On the lab benchmark the frame-level GMM is the best classical system (7.91%
-for CQCC-20) and the pooled GMM the weakest (12.27%). On real-world audio that
-order flips: the pooled GMM is the <em>only</em> classical system that stays
-usable (18.85%), while the frame-level GMM falls to chance and the SVMs end up
-catastrophically inverted at 85&ndash;89%.</div>
+for CQCC-20) and the pooled GMM is mid-table (12.27%). On real-world audio the
+pooled CQCC-20 GMM is the best system of all ten at 18.85%, the CQCC frame-level
+GMMs fall to chance, and the two CQCC SVMs end up catastrophically inverted at
+85&ndash;89%. Across all ten systems the rank correlation between Tier&nbsp;1
+EER and degradation is only &rho;&nbsp;=&nbsp;&minus;0.28
+(p&nbsp;=&nbsp;0.43), so read this as a weak tendency rather than a rule
+&mdash; wav2vec2 leads the lab and still finishes second-best in the
+wild.</div>
 
 <h2>4. Why it happens</h2>
 <p>An EER above 50% is not merely poor &mdash; it means the detector is
@@ -534,15 +433,24 @@ wild-domain behaviour: mean Tier&nbsp;2 EER is 24.9% for the pooled GMMs,
 
 
 
-<h2>9. Status and next steps</h2>
+<h2>5. Status and next steps</h2>
+<p>The project is scoped to rows&nbsp;1&ndash;5 of the approved proposal
+timeline. Everything below the rule is scheduled for the final evaluation and
+nothing in this report depends on it.</p>
 <table><thead><tr><th>Item</th><th>State</th></tr></thead><tbody>
 <tr><td>Datasets downloaded &amp; verified against official protocols</td><td>Done &mdash; 0 label mismatches across 121,461 clips</td></tr>
-<tr><td>Feature extraction (4 families, pooled + frame-level)</td><td>Done &mdash; 153,240 clips, 25&nbsp;GB</td></tr>
-<tr><td>Classical arm (proposal config + baseline recipe)</td><td>Done &mdash; 12 experiments</td></tr>
+<tr><td>Feature extraction (3 families, pooled + frame-level)</td><td>Done &mdash; 153,240 clips, 18&nbsp;GB</td></tr>
+<tr><td>Classical arm (proposal config + baseline recipe)</td><td>Done &mdash; {len(classical)} systems</td></tr>
 <tr><td>Baseline validation vs published EER</td><td>Done &mdash; within 0.6 pp</td></tr>
-<tr><td>Tier 2 (In-the-Wild), classical</td><td>Done &mdash; ahead of plan</td></tr>
 <tr><td>wav2vec2-base fine-tuning (70% modern arm)</td><td>{'Done' if modern else 'In progress'}</td></tr>
-<tr><td>Tier 3 (telephony codec)</td><td>Not started &mdash; after mid-eval</td></tr>
+<tr><td>Tier 1 (ASVspoof eval, 13 unseen attacks)</td><td>Done &mdash; all {len(classical) + (1 if modern else 0)} systems</td></tr>
+<tr><td>Tier 2 (In-the-Wild), both paradigms</td><td>Done &mdash; with bootstrap confidence intervals</td></tr>
+<tr><td colspan=2 style="padding-top:14px;border-top:2px solid #0b0b0b;
+    font-weight:600">Scheduled for the final evaluation</td></tr>
+<tr><td>Tier 3 (telephony codec)</td><td>Not started</td></tr>
+<tr><td>McNemar significance testing on Tier 2 decisions</td><td>Not started</td></tr>
+<tr><td>Feature ablation</td><td>Not started</td></tr>
+<tr><td>t-SNE of the wav2vec2 embeddings</td><td>Not started</td></tr>
 <tr><td>Attention inspection on misclassified clips</td><td>Not started</td></tr>
 </tbody></table>
 <p class=note>Everything above is reproducible from cached features, saved

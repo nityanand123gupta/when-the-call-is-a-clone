@@ -237,7 +237,8 @@ write-up describes 29 coefficients plus the zeroth; the code releases people
 actually use ship 19 plus the zeroth. Running both is what lets us say <em>which</em>
 configuration the published number came from rather than guessing: the
 30-coefficient system lands 0.6 points from the published 9.57%, the
-20-coefficient one 1.66 points away, so 30 is the configuration it came from.</p>
+20-coefficient one 1.66 points away, which is evidence that the official B01
+system used 30.</p>
 <h3>3.5 Deltas, and why they're interesting here</h3>
 <p>Static coefficients describe one frame. <strong>Deltas</strong> (first derivative) describe
 how fast each coefficient is changing; <strong>delta-deltas</strong> (second derivative)
@@ -257,11 +258,13 @@ precise.</p>
   clip gives hundreds. The model sees fine temporal detail.</li>
 <li><strong>Clip-level (pooled)</strong> — collapse all frames into one vector per clip by
   taking the mean and standard deviation of each coefficient. A whole clip
-  becomes 120 numbers.</li>
+  becomes 120 numbers for a 20-coefficient feature (180 for CQCC-30).</li>
 </ul>
 <p>Pooling discards all temporal structure and keeps only "typical value" and
-"how much it varies". That's a drastic reduction — and in our results, it is
-precisely why the pooled model generalises better (Part 6).</p>
+"how much it varies". That's a drastic reduction — and in our results it is
+<em>associated</em> with better generalisation to real-world audio. We have not
+isolated it as the cause; the comparison is confounded with model family and
+component count (Part 6).</p>
 <hr />
 <h2>Part 4 — Classical models</h2>
 <h3>4.1 Gaussian Mixture Models</h3>
@@ -333,8 +336,9 @@ similarity measure that decays with distance.</p>
   local decision regions that can wrap around individual points; small γ gives
   smooth, broad boundaries.</li>
 </ul>
-<p>We tune both by grid search on the dev set. Note that our SVMs achieved the
-<em>best</em> dev scores of any classical system — and failed worst in the wild. That
+<p>We tune both by grid search on the dev set. Note that the two CQCC SVMs were
+among the sharpest dev fitters (0.50% and 0.59%, behind only the frame-level
+GMMs at 0.04% and 0.21%) and are the two worst systems in the wild. That
 is a very clean illustration of what "overfitting to the domain" means, as
 distinct from overfitting to individual training points.</p>
 <hr />
@@ -370,7 +374,9 @@ clip, so:</p>
 <ol>
 <li><strong>Mean-pool</strong> the hidden states over time → one 768-dimensional vector.</li>
 <li>A <strong>linear classification head</strong> maps that to two logits.</li>
-<li>Train <strong>end to end</strong> — the whole encoder updates, not just the head.</li>
+<li><strong>Fine-tune the encoder along with the head</strong> — the transformer layers
+   update, not just the head; the convolutional front end stays frozen (see
+   below).</li>
 </ol>
 <p><strong>Mean pooling</strong> assumes the evidence is distributed across the clip rather
 than concentrated at one instant, which fits vocoder artifacts well.</p>
@@ -452,9 +458,9 @@ class frequency so the minority class isn't ignored.</p>
 </table>
 <p>Two things to notice. The modern model wins the lab by a wide margin — twelve
 times lower error than the best classical system. And the lab ordering carries
-almost no information about the wild one: the systems that led the lab table are
-at or past chance in the wild, while the three <strong>pooled GMMs</strong> — mid-table or
-worse in the lab — are the three most robust classical systems.</p>
+almost no information about the wild one: the best <em>classical</em> systems in the
+lab are at or past chance in the wild, while the three <strong>pooled GMMs</strong> —
+mid-table or worse in the lab — are the three most robust classical systems.</p>
 <p>The cleanest way to summarise it is by model family. Mean Tier 2 EER: pooled
 GMM <strong>24.90%</strong>, frame-level GMM <strong>46.58%</strong>, pooled SVM <strong>74.02%</strong>. Family
 predicts out-of-domain behaviour; in-domain rank does not (Spearman ρ between
@@ -475,14 +481,15 @@ mechanism you intended.</p>
 <p>A model that learned the shortcut doesn't degrade to chance — it confidently
 produces the <em>opposite</em> answer. That is exactly what an EER of 85% means, and
 why we verified the labels before believing it.</p>
-<h3>6.3 Why capacity predicts fragility — and where that argument stops</h3>
+<h3>6.3 Does capacity predict fragility?</h3>
 <p>This is the part worth being able to argue:</p>
 <ul>
 <li>A <strong>512-component GMM</strong> and an <strong>RBF SVM</strong> both have enough flexibility to
   carve out the recording-condition structure in fine detail. They model the
   shortcut well, so they fail hard when it inverts.</li>
-<li>The <strong>pooled GMM</strong> sees 120 numbers per clip — means and standard deviations,
-  no temporal structure, 8 components. It is too coarse to represent the
+<li>The <strong>pooled GMM</strong> sees 120 numbers per clip with CQCC-20 or MFCC (180 with
+  CQCC-30) — means and standard deviations, no temporal structure — and has
+  only 8 components (16 for CQCC-30). It is too coarse to represent the
   shortcut sharply, so it leans on cruder, more transferable cues.</li>
 </ul>
 <p><strong>State this as an observed pattern, not a law.</strong> "Capacity" here means the
@@ -493,40 +500,39 @@ all ten systems the rank correlation between in-domain strength and degradation
 is not significant, and within the pooled-GMM family it reverses outright. What
 holds is the family-level ordering in 6.1.</p>
 <p>The usual framing of overfitting is memorising training <em>examples</em>; here the
-model generalises perfectly to 71,237 unseen clips and 13 unseen attacks while
-still having overfit to the <em>domain</em>. <strong>Held-out test performance does not
-measure robustness to distribution shift</strong> — you need genuinely different data,
-which is what Tier 2 is for.</p>
+model generalises almost perfectly to 71,237 unseen clips and 13 unseen
+attacks while still having overfit to the <em>domain</em>. <strong>Held-out test
+performance does not measure robustness to distribution shift</strong> — you need
+genuinely different data, which is what Tier 2 is for.</p>
 <h3>6.4 The honest comparison</h3>
 <p>Modern ML wins the lab decisively and <strong>ties</strong> the simplest classical baseline
 on real-world audio (19.85% vs 18.85%). The fair conclusion is not "deep
 learning wins" or "classical wins" — it is:</p>
 <blockquote>
-<p><strong>Benchmark performance is not evidence of deployment readiness, and the gap
-between them is larger for higher-capacity models.</strong></p>
+<p><strong>Benchmark performance is not evidence of deployment readiness.</strong></p>
 </blockquote>
 <hr />
-<h2>Part 8 — Experimental design decisions</h2>
+<h2>Part 7 — Experimental design decisions</h2>
 <p>These are the "why did you do it that way" questions.</p>
-<h3>8.1 Identical input for both paradigms</h3>
+<h3>7.1 Identical input for both paradigms</h3>
 <p>Both models consume audio through the same path: 16 kHz mono, exactly 4
 seconds, repeat-padded if short and cropped if long (randomly during training
 for augmentation, centred at evaluation for determinism). If the classical arm
 saw whole utterances and the neural arm saw 4-second crops, any difference
 would be confounded by preprocessing. <strong>Byte-identical input is what makes it a
 controlled experiment.</strong></p>
-<h3>8.2 Why repeat-pad rather than zero-pad</h3>
+<h3>7.2 Why repeat-pad rather than zero-pad</h3>
 <p>Silence is not neutral. A model can learn "this clip has a silent tail" as a
 cue, which is an artifact of our preprocessing, not of the audio. Repeating the
 content avoids introducing a signal that wasn't there.</p>
-<h3>8.3 Verifying the data</h3>
+<h3>7.3 Verifying the data</h3>
 <p>We needed the ASVspoof audio from a mirror (the origin server was serving at
 0.08 MB/s — a 25-hour download). A mirror is only trustworthy if checked, so we
 compared <strong>every clip</strong> against the official protocol files on file ID, label
 and attack ID: 0 mismatches across 121,461 clips. And labels are always read
 from the official protocols, never the mirror — so even a corrupted mirror
 could only ever supply bad <em>audio</em>, never bad <em>ground truth</em>.</p>
-<h3>8.4 Running two classical configurations</h3>
+<h3>7.4 Running two classical configurations</h3>
 <p>The proposal specified pooled features <em>and</em> "the exact ASVspoof baseline
 recipe". Those conflict: the real baseline is frame-level, and 512 components
 cannot be fitted to 2,580 pooled vectors. Rather than silently pick one, we ran
@@ -535,8 +541,8 @@ numbers; the pooled system is the proposal's own configuration and the headline
 classical result. The comparison between them then became genuine evidence for
 the capacity argument (6.3).</p>
 <hr />
-<h2>Part 9 — Difficulties, and the alternatives we chose between</h2>
-<h3>9.1 CQCC on short audio</h3>
+<h2>Part 8 — Difficulties, and the alternatives we chose between</h2>
+<h3>8.1 CQCC on short audio</h3>
 <p><strong>Problem.</strong> A plain constant-Q filter at the standard lowest frequency needs
 8.8 seconds; clips are 4.</p>
 <p><strong>Alternatives considered.</strong> (a) Raise the lowest frequency, abandoning the
@@ -547,7 +553,7 @@ official implementation actually does.</p>
 <p><strong>Chosen: (c).</strong> It uses a variable-Q transform with a γ bandwidth offset,
 which caps filter length at 0.29 s. The right answer was to read the reference
 rather than reconstruct from the paper.</p>
-<h3>9.2 Feature extraction too slow</h3>
+<h3>8.2 Feature extraction too slow</h3>
 <p><strong>Problem.</strong> 16 parallel workers gave only 16 clips/s — far below single-process
 expectations.</p>
 <p><strong>Diagnosis.</strong> NumPy spawns its own BLAS thread pool inside <em>each</em> worker.
@@ -556,7 +562,7 @@ utilisation while actually thrashing on context switches.</p>
 <p><strong>Chosen.</strong> Pin each worker to one thread, so parallelism happens at exactly
 one level. 16 → 85 clips/s; 2.7 hours → 35 minutes.</p>
 <p><strong>Transferable lesson:</strong> high CPU utilisation is not evidence of efficiency.</p>
-<h3>9.3 The 512-component GMM</h3>
+<h3>8.3 The 512-component GMM</h3>
 <p><strong>Problem.</strong> The official recipe fits over millions of frames and scores ~18
 million on the eval split — hours per feature family in scikit-learn.</p>
 <p><strong>Alternatives.</strong> (a) Fewer components, abandoning the baseline spec and the
@@ -566,16 +572,16 @@ Reimplement EM on the GPU.</p>
 over 300k frames: 10 iterations in 0.9 seconds. Same algorithm, same component
 count, same scoring — only the hardware changed, so the methodology is
 untouched.</p>
-<h3>9.4 Processes dying silently</h3>
+<h3>8.4 Processes dying silently</h3>
 <p><strong>Problem.</strong> Long runs terminated with no traceback.</p>
-<p><strong>Diagnosis.</strong> 16 GB RAM with 28 GB of cached features in the OS page cache;
-loading an entire split's audio (up to 4.4 GB) pushed it over.</p>
+<p><strong>Diagnosis.</strong> 16 GB RAM with tens of gigabytes of cached features in the OS
+page cache; loading an entire split's audio (up to 4.4 GB) pushed it over.</p>
 <p><strong>Chosen.</strong> Stream audio from parquet in blocks rather than loading whole
 splits, and isolate each experiment in its own process so memory is released
 between stages.</p>
 <hr />
-<h2>Part 10 — What remains, and the limitations to state honestly</h2>
-<h3>10.1 Tier 3 — the telephony channel (next)</h3>
+<h2>Part 9 — What remains, and the limitations to state honestly</h2>
+<h3>9.1 Tier 3 — the telephony channel (next)</h3>
 <p>The project's distinguishing contribution, and the next thing to build. Real
 voice-cloning fraud arrives over a phone line, which applies <strong>G.711
 companding</strong> and <strong>narrowband filtering</strong> (roughly 300–3400 Hz) at an 8 kHz
@@ -584,18 +590,19 @@ sample rate.</p>
 high-frequency region where vocoder artifacts live</strong>. CQCC's advantage is
 resolving those artifacts, so the prediction is that CQCC suffers most and
 MFCC least — a testable claim rather than a guess.</p>
-<h3>10.2 Known limitations</h3>
+<h3>9.2 Known limitations</h3>
 <ul>
 <li><strong>In-the-Wild confounds two variables</strong> — unseen cloning tools <em>and</em> unseen
   recording conditions. Our evidence points at recording conditions, but the
   dataset cannot fully separate them. Tier 3 helps, because it changes the
   channel while holding the cloning tools fixed.</li>
 <li><strong>One pretrained model, one seed.</strong> No variance estimate over training runs.</li>
-<li><strong>Tier 3, attention inspection, significance testing and the feature
-  ablation</strong> are all still to come; this covers the work through Tier 2.</li>
+<li><strong>Tier 3 telephony, McNemar significance testing, the feature ablation,
+  t-SNE of the embeddings, and attention inspection on misclassified clips</strong>
+  are all still to come; this covers the work through Tier 2.</li>
 </ul>
 <hr />
-<h2>Part 11 — Likely viva questions</h2>
+<h2>Part 10 — Likely viva questions</h2>
 <p><strong>"Why is an EER above 50% worse than useless?"</strong>
 It means the score is anti-correlated with truth. Inverting the decision would
 beat chance. The model learned real structure and attached the wrong sign —

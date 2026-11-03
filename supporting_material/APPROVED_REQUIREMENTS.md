@@ -9,9 +9,9 @@ first week of December 2026.
 
 | File | What it is |
 |---|---|
-| `proposal.pdf` | **The approved 3-page proposal.** The binding document. |
-| `video_slides.pdf` | 8-slide deck for the submitted video |
-| `video_script.html` | Narration script for the video |
+| `voice_deepfake_detection/proposal/proposal.pdf` | **The approved 3-page proposal.** The binding document. |
+| `supporting_material/proposal_video/video_slides.pdf` | 8-slide deck for the submitted video |
+| `supporting_material/proposal_video/video_script.html` | Narration script for the video |
 
 All three verified byte-identical to the originals in `Desktop/proposal/`
 (`proposal.pdf` is also identical to `Downloads/proposal (6).pdf`). Other
