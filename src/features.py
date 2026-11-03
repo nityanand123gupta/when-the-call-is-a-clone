@@ -6,8 +6,6 @@ Feature families
   cqcc20  20 CQCC  + delta + delta-delta   (proposal-mandated, primary)
   cqcc30  30 CQCC  + delta + delta-delta   (variant: the B01 write-up describes
                                             29+0th; extracted for comparison)
-  lfcc    20 LFCC  + delta + delta-delta   (OPTIONAL extra ablation only —
-                                            substitutes for nothing)
 
 Two representations are produced for every family, because the project runs
 two classical experiments:
@@ -32,15 +30,14 @@ from concurrent.futures import ProcessPoolExecutor
 
 import numpy as np
 import librosa
-from scipy.fftpack import dct
 
 from config import SAMPLE_RATE, CACHE
 from cqcc import cqcc_frames_multi, htk_deltas, CF, CF_LONG, HOP as CQCC_HOP
 
 N_FFT = 512          # 32 ms window at 16 kHz
-HOP = 160            # 10 ms hop (MFCC / LFCC)
+HOP = 160            # 10 ms hop (MFCC)
 WIN = 400            # 25 ms window
-N_FILTERS = 70       # filterbank channels (ASVspoof LFCC baseline uses 70)
+N_FILTERS = 70       # mel filterbank channels
 
 # n_ceps -> static coefficients; frames are 3x that (static+delta+deltadelta),
 # pooled is 6x that (mean and std of the above).
@@ -48,10 +45,9 @@ SPECS = {
     "mfcc":   dict(n_ceps=20, n_frames=401),
     "cqcc20": dict(n_ceps=20, n_frames=251),
     "cqcc30": dict(n_ceps=30, n_frames=251),
-    "lfcc":   dict(n_ceps=20, n_frames=401),
 }
 PROPOSAL_KINDS = ("mfcc", "cqcc20")           # what the proposal specifies
-ALL_KINDS = ("mfcc", "cqcc20", "cqcc30", "lfcc")
+ALL_KINDS = ("mfcc", "cqcc20", "cqcc30")
 
 
 def frames_dim(kind):
@@ -84,44 +80,6 @@ def mfcc_frames(wav, sr=SAMPLE_RATE):
     return _with_deltas(m)
 
 
-def _linear_filterbank(sr, n_fft, n_filters, fmin=20.0, fmax=None):
-    """Triangular filters spaced LINEARLY in Hz (that is what makes it LFCC).
-
-    Mel spacing compresses high frequencies; vocoder artifacts sit up there,
-    which is why the ASVspoof baseline prefers linear spacing.
-    """
-    fmax = fmax or sr / 2
-    edges = np.linspace(fmin, fmax, n_filters + 2)
-    bins = np.floor((n_fft + 1) * edges / sr).astype(int)
-    fb = np.zeros((n_filters, n_fft // 2 + 1), dtype=np.float32)
-    for i in range(n_filters):
-        left, centre, right = bins[i], bins[i + 1], bins[i + 2]
-        if centre == left:
-            centre = left + 1
-        if right <= centre:
-            right = centre + 1
-        right = min(right, fb.shape[1] - 1)
-        if centre >= fb.shape[1]:
-            break
-        fb[i, left:centre] = np.linspace(0, 1, centre - left, endpoint=False)
-        fb[i, centre:right] = np.linspace(1, 0, right - centre, endpoint=False)
-    return fb
-
-
-_FB_CACHE = {}
-
-
-def lfcc_frames(wav, sr=SAMPLE_RATE):
-    key = (sr, N_FFT, N_FILTERS)
-    if key not in _FB_CACHE:
-        _FB_CACHE[key] = _linear_filterbank(sr, N_FFT, N_FILTERS)
-    spec = np.abs(librosa.stft(wav, n_fft=N_FFT, hop_length=HOP,
-                               win_length=WIN, window="hamming")) ** 2
-    log_e = np.log(_FB_CACHE[key] @ spec + 1e-10)
-    ceps = dct(log_e, type=2, axis=0, norm="ortho")[:SPECS["lfcc"]["n_ceps"]]
-    return _with_deltas(ceps)
-
-
 def extract_all_frames(wav, sr=SAMPLE_RATE, kinds=ALL_KINDS):
     """Every requested family for one clip, computing the VQT only once."""
     out = {}
@@ -133,18 +91,12 @@ def extract_all_frames(wav, sr=SAMPLE_RATE, kinds=ALL_KINDS):
             out[k] = got[SPECS[k]["n_ceps"] - 1]
     if "mfcc" in kinds:
         out["mfcc"] = mfcc_frames(wav, sr)
-    if "lfcc" in kinds:
-        out["lfcc"] = lfcc_frames(wav, sr)
     return out
 
 
 # single-vector convenience wrappers (used by tests)
 def mfcc_vector(wav, sr=SAMPLE_RATE):
     return _pool(mfcc_frames(wav, sr))
-
-
-def lfcc_vector(wav, sr=SAMPLE_RATE):
-    return _pool(lfcc_frames(wav, sr))
 
 
 # --------------------------------------------------------------------------

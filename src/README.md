@@ -52,9 +52,12 @@ one detail that matters: it is **not** a plain constant-Q transform. It uses a
 lowest filter would be 8.8 seconds long — impossible to apply to a 4-second
 clip. That single parameter is what makes CQCC computable here at all.
 
-### `features.py` — MFCC, CQCC and LFCC
+### `features.py` — MFCC and CQCC
 Turns waveforms into feature vectors, and runs the extraction in parallel
-across CPU cores. Produces two shapes for every clip:
+across CPU cores. Three feature sets: `mfcc`, `cqcc20` and `cqcc30` — the two
+CQCC coefficient counts exist because the published baseline write-up and the
+released code disagree about which one it used. Produces two shapes for every
+clip:
 
 - **pooled** — one vector per clip (mean and standard deviation of each
   coefficient). This is the proposal's configuration.
@@ -73,9 +76,11 @@ it recover a known synthetic mixture.
   evaluation package does, so our numbers are directly comparable to published
   ones. That comparability is the whole point — a slightly different EER
   implementation would make validation meaningless.
-- **McNemar's test** — are two models really different, or is the gap noise?
 - **Bootstrap confidence intervals** — how much would this number move on a
-  different test set of the same size?
+  different test set of the same size? Every Tier 2 result carries one.
+- **McNemar's test** — are two models really different, or is the gap noise?
+  *Not implemented here.* Paired significance testing is scheduled for the
+  final evaluation; the docstring in `metrics.py` says so explicitly.
 
 Run it directly to see the EER sanity checks (perfectly separable data → 0%,
 random data → 50%).
@@ -95,8 +100,8 @@ One command that checks the environment (GPU, libraries), both datasets, the
 shared preprocessing path, and the EER metric. Prints 20 checks. If any fails,
 stop — nothing downstream will be trustworthy.
 
-### 3. `extract_features.py` — compute features for every clip
-Runs `features.py` over all four splits (153,240 clips, about 35 minutes,
+### 3. `features.py --extract` — compute features for every clip
+Runs the extractors over all four splits (153,240 clips, about 35 minutes,
 writes ~28 GB). Safe to re-run: anything already cached is skipped.
 
 ### 4. `classical.py` — the classical (30%) arm
@@ -116,35 +121,10 @@ Fine-tunes `wav2vec2-base` end to end, then scores Tier 1 and Tier 2. Audio is
 streamed in blocks rather than loaded all at once, because a whole split can be
 4.4 GB and will not fit alongside the model on a 16 GB machine.
 
-### 6. `analysis.py` — is any of this statistically real?
-McNemar's test between systems, plus the feature ablation (does the delta part
-of the feature vector actually help, and does the answer change out of domain?).
-
-### 7. `make_report.py` — build the results page
+### 6. `make_report.py` — build the results page
 Assembles `results/mid_eval_report.html` — every table, chart and the written
 analysis in one self-contained file. **This is the best single thing to open
 if you want the results rather than the code.**
-
----
-
-## Extra experiments
-
-### `windowing_control.py` — a control experiment
-All three of our frame-level GMMs scored *better* than their published
-baselines. Three out of three in the same direction is systematic, not luck, so
-it needed testing rather than explaining away.
-
-The suspicion was that forcing every clip to 4 seconds flattered the numbers.
-This rebuilds the same model on **native-length audio**, changes nothing else,
-and scores identical clips. Result: without the window the EER gets *worse*
-(15.50% vs 8.95%). The suspicion was wrong, which is the useful outcome — it
-means the match to the published figure is genuine.
-
-### `tsne_embeddings.py` — what the neural network learned
-Projects wav2vec2's internal representation down to 2-D. On the lab benchmark
-the real and cloned clips sit in nearly separate regions; on real-world audio
-the same model's representation is thoroughly mixed. It shows the failure in
-the model's own feature space rather than only in a score.
 
 ---
 
@@ -156,7 +136,6 @@ the model's own feature space rather than only in a score.
 4. `cqcc.py` — the most interesting algorithm in the project
 5. `classical.py` — why there are two experiments, not one
 6. `wav2vec2.py` — the modern side
-7. `windowing_control.py` — how we checked our own good result
 
 For the theory behind all of it — what a cepstrum actually is, why EER instead
 of accuracy, how EM works, what shortcut learning means — see

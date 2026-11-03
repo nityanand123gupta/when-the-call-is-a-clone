@@ -115,7 +115,7 @@ Why it's the right metric here:
 uninformative, identical to a coin flip. **Above 50% is the interesting case**:
 it means the score is *anti-correlated* with truth — the system has learned the
 right structure and attached the wrong sign. You could invert its output and do
-better than chance. Several of our classical systems land at 80–89%.
+better than chance. Two of our classical systems land at 85% and 89%.
 
 > **Viva question: "why not AUC/ROC?"** EER is a single point on the ROC
 > curve (where FAR = FRR). AUC summarises the whole curve. Both are
@@ -127,21 +127,21 @@ better than chance. Several of our classical systems land at 80–89%.
 - **Precision / recall / F1 per class** — the proposal flags class imbalance as
   a risk; per-class numbers expose a model that is quietly ignoring the
   minority class.
-- **Per-attack accuracy** — a single EER can hide "excellent on 12 attacks,
-  useless on the 13th". That breakdown is what makes failure *diagnosable*.
 - **Bootstrap confidence intervals** — resample the test set with replacement
   many times, recompute the EER each time, and report the middle 95% of the
   resulting distribution. Answers: "if I'd drawn a different test set of this
   size, how much would this number move?"
-- **McNemar's test** between two systems on the same clips — planned,
-  to check an EER gap is more than sampling noise.
+- **McNemar's test** between two systems on the same clips — planned for the
+  final evaluation, to check an EER gap is more than sampling noise. Two
+  intervals that barely fail to overlap are not a substitute for a paired test,
+  because both are computed on the same clips and are therefore correlated.
 
 ---
 
 ## Part 3 — Classical features: turning audio into vectors
 
-All three feature families follow the same recipe and differ in **one step**:
-how the frequency axis is divided up. That makes them a controlled comparison.
+Both feature families follow the same recipe and differ in **one step**: how
+the frequency axis is divided up. That makes them a controlled comparison.
 
 ### 3.1 The shared pipeline
 
@@ -243,28 +243,30 @@ filter becomes **0.29 seconds**.
 > feature computable on short audio at all. We found it by reading the
 > reference implementation instead of reconstructing from the paper.
 
-### 3.5 LFCC — linear-frequency cepstral coefficients
+#### Twenty coefficients or thirty?
 
-Filterbank spaced **uniformly** in Hz. No perceptual weighting at all — every
-frequency band gets equal width, so high frequencies keep full resolution. It's
-the ASVspoof baseline's other standard feature, and we carry it as an extra
-because it provides a *second* published number to validate against.
+The published baseline is ambiguous about this, so we extract both. The B01
+write-up describes 29 coefficients plus the zeroth; the code releases people
+actually use ship 19 plus the zeroth. Running both is what lets us say *which*
+configuration the published number came from rather than guessing: the
+30-coefficient system lands 0.6 points from the published 9.57%, the
+20-coefficient one 1.66 points away, so 30 is the configuration it came from.
 
-### 3.6 Deltas, and why they're interesting here
+### 3.5 Deltas, and why they're interesting here
 
 Static coefficients describe one frame. **Deltas** (first derivative) describe
 how fast each coefficient is changing; **delta-deltas** (second derivative)
 describe acceleration. They capture dynamics — co-articulation, transitions —
 that a single frame cannot.
 
-Our ablation found something worth being able to explain: adding deltas
-**improved** in-domain accuracy and **hurt** out-of-domain accuracy. The
-interpretation is that velocity information partly encodes recording
-conditions (reverberation, compression, channel) rather than synthesis
-artifacts, so it is exactly the kind of feature that helps on a benchmark and
-betrays you off it.
+Every feature vector here includes them, and whether that is the right choice
+*out of domain* is an open question we have not yet tested — the delta ablation
+is scheduled for the final evaluation. The hypothesis worth stating is that
+velocity information partly encodes recording conditions (reverberation,
+compression, channel) rather than synthesis artifacts, which would make it
+exactly the kind of feature that helps on a benchmark and betrays you off it.
 
-### 3.7 Pooling: clip-level vs frame-level
+### 3.6 Pooling: clip-level vs frame-level
 
 This distinction drives a whole experimental decision, so it's worth being
 precise.
@@ -437,18 +439,31 @@ class frequency so the minority class isn't ignored.
 
 ### 6.1 What happened
 
+All ten systems, sorted by their lab result:
+
 | System | Tier 1 (lab) | Tier 2 (real world) |
 |---|---|---|
 | wav2vec2 | **0.64%** | 19.85% |
-| LFCC frame-GMM | 5.23% | **64.91%** |
 | CQCC-20 frame-GMM | 7.91% | 49.21% |
+| CQCC-30 frame-GMM | 8.97% | 54.99% |
+| CQCC-30 pooled SVM | 11.51% | **88.90%** |
 | CQCC-20 pooled GMM | 12.27% | **18.85%** |
 | CQCC-20 pooled SVM | 12.51% | 85.23% |
+| CQCC-30 pooled GMM | 12.63% | 21.62% |
 | MFCC frame-GMM | 13.57% | 35.54% |
+| MFCC pooled SVM | 14.97% | 47.94% |
+| MFCC pooled GMM | 17.13% | 34.23% |
 
-Two things to notice. The modern model wins the lab by a wide margin. And the
-ranking **inverts**: systems that were best in the lab are worst in the wild,
-and the weakest classical system is the most robust.
+Two things to notice. The modern model wins the lab by a wide margin — twelve
+times lower error than the best classical system. And the lab ordering carries
+almost no information about the wild one: the systems that led the lab table are
+at or past chance in the wild, while the three **pooled GMMs** — mid-table or
+worse in the lab — are the three most robust classical systems.
+
+The cleanest way to summarise it is by model family. Mean Tier 2 EER: pooled
+GMM **24.90%**, frame-level GMM **46.58%**, pooled SVM **74.02%**. Family
+predicts out-of-domain behaviour; in-domain rank does not (Spearman ρ between
+Tier 1 EER and degradation is −0.28, p = 0.43 across all ten — not significant).
 
 
 ### 6.2 Shortcut learning
@@ -470,7 +485,7 @@ A model that learned the shortcut doesn't degrade to chance — it confidently
 produces the *opposite* answer. That is exactly what an EER of 85% means, and
 why we verified the labels before believing it.
 
-### 6.3 Why capacity predicts fragility
+### 6.3 Why capacity predicts fragility — and where that argument stops
 
 This is the part worth being able to argue:
 
@@ -480,6 +495,14 @@ This is the part worth being able to argue:
 - The **pooled GMM** sees 120 numbers per clip — means and standard deviations,
   no temporal structure, 8 components. It is too coarse to represent the
   shortcut sharply, so it leans on cruder, more transferable cues.
+
+**State this as an observed pattern, not a law.** "Capacity" here means the
+flexibility of the decision function at a fixed feature set, not parameter
+count — and the counterexample is our own headline model: wav2vec2 has by far
+the most parameters (94.4 M) and the second-best wild result of the ten. Across
+all ten systems the rank correlation between in-domain strength and degradation
+is not significant, and within the pooled-GMM family it reverses outright. What
+holds is the family-level ordering in 6.1.
 
 The usual framing of overfitting is memorising training *examples*; here the
 model generalises perfectly to 71,237 unseen clips and 13 unseen attacks while
@@ -549,9 +572,10 @@ the capacity argument (6.3).
 8.8 seconds; clips are 4.
 
 **Alternatives considered.** (a) Raise the lowest frequency, abandoning the
-low-frequency resolution that motivates CQCC. (b) Substitute LFCC, which is
-easier — but it's a different feature and the proposal specified CQCC. (c) Find
-out what the official implementation actually does.
+low-frequency resolution that motivates CQCC. (b) Substitute a plain
+linear-frequency cepstral feature, which is far easier to compute — but it's a
+different feature and the proposal specified CQCC. (c) Find out what the
+official implementation actually does.
 
 **Chosen: (c).** It uses a variable-Q transform with a γ bandwidth offset,
 which caps filter length at 0.29 s. The right answer was to read the reference

@@ -34,7 +34,7 @@ CACHE = ROOT / "data" / "cache"
 CKPT = ROOT / "checkpoints"
 PY = sys.executable
 
-FEATURES = ("mfcc", "cqcc20", "cqcc30", "lfcc")
+FEATURES = ("mfcc", "cqcc20", "cqcc30")
 
 
 def features_cached():
@@ -62,7 +62,7 @@ STAGES = [
      [[PY, "-u", str(SRC / "verify_data.py")]],
      lambda: False),
 
-    ("extract", "Extract MFCC / CQCC-20 / CQCC-30 / LFCC, pooled + frame-level",
+    ("extract", "Extract MFCC / CQCC-20 / CQCC-30, pooled + frame-level",
      [[PY, "-u", str(SRC / "features.py"), "--extract"]],
      features_cached),
 

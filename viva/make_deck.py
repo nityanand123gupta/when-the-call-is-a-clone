@@ -158,8 +158,11 @@ def build():
 
     w2v_t1 = mod["tiers"]["eval"]["eer"]
     w2v_t2 = mod["tiers"]["itw"]["eer"]
+    w2v_ci = mod["tiers"]["itw"]["eer_ci95"]
     best_cls = min(cls, key=lambda r: r["tiers"]["eval"]["eer"])
     pg = g("pooled-GMM", "cqcc20")
+    pg_ci = pg["tiers"]["itw"]["eer_ci95"]
+    n_systems = len(cls) + 1
 
     prs = deck()
 
@@ -290,16 +293,14 @@ def build():
     tb(s, Inches(.7), Inches(1.35), Inches(12), Inches(.5),
        "Before claiming anything, reproduce the published baseline.",
        size=17, color=INK2)
-    table(s, Inches(1.6), Inches(2.0), Inches(10.1), Inches(2.0), [
+    table(s, Inches(1.6), Inches(2.0), Inches(10.1), Inches(1.5), [
         ["Frame-level GMM", "This work", "Published", "Gap"],
         ["CQCC-30", f"{g('frame-GMM','cqcc30')['tiers']['eval']['eer']:.2f}%",
          "9.57%", f"{g('frame-GMM','cqcc30')['tiers']['eval']['eer']-9.57:+.2f} pp"],
         ["CQCC-20", f"{g('frame-GMM','cqcc20')['tiers']['eval']['eer']:.2f}%",
          "9.57%", f"{g('frame-GMM','cqcc20')['tiers']['eval']['eer']-9.57:+.2f} pp"],
-        ["LFCC", f"{g('frame-GMM','lfcc')['tiers']['eval']['eer']:.2f}%",
-         "8.09%", f"{g('frame-GMM','lfcc')['tiers']['eval']['eer']-8.09:+.2f} pp"],
     ], col_w=[Inches(3.2), Inches(2.3), Inches(2.3), Inches(2.3)], size=14)
-    callout(s, Inches(.7), Inches(4.4), Inches(11.9), Inches(1.9),
+    callout(s, Inches(.7), Inches(4.0), Inches(11.9), Inches(1.9),
             "CQCC-30 lands within 0.6 points of the published figure.\n"
             "That validates the pipeline — and answers an open question: the "
             "official baseline used 30 coefficients, not 20.\n"
@@ -310,7 +311,7 @@ def build():
             accent=GREEN, size=14)
 
     # 7 ── results --------------------------------------------------------
-    s = blank(prs); header(s, "Results — 13 systems, two tiers")
+    s = blank(prs); header(s, "Results — 10 systems, two tiers")
     pic(s, "dumbbell.png", Inches(1.25), Inches(1.25), h=Inches(5.3))
     tb(s, Inches(.7), Inches(6.65), Inches(11.9), Inches(.6),
        "Hollow marker = lab benchmark. Filled = real-world audio. "
@@ -322,27 +323,32 @@ def build():
     # constrain by WIDTH: this figure is wider than tall once the legend is
     # placed outside the axes, so sizing by height pushed it off the slide
     pic(s, "scatter.png", Inches(7.05), Inches(1.45), w=Inches(5.85))
-    tb(s, Inches(.65), Inches(1.5), Inches(6.1), Inches(1.4),
-       "In-domain strength predicts\nout-of-domain fragility",
-       size=25, bold=True, color=NAVY)
+    tb(s, Inches(.65), Inches(1.45), Inches(6.1), Inches(1.4),
+       "Model family, not lab ranking,\npredicts behaviour in the wild",
+       size=24, bold=True, color=NAVY)
     for i, (hd, bd, col) in enumerate([
         ("Modern wins the lab, decisively",
          f"wav2vec2 {w2v_t1:.2f}%  vs  best classical "
          f"{best_cls['tiers']['eval']['eer']:.2f}%", BLUE),
         ("It does not win the real world",
-         f"wav2vec2 {w2v_t2:.2f}%  vs  pooled GMM "
-         f"{pg['tiers']['itw']['eer']:.2f}%", ORANGE),
-        ("The lab leaders collapse",
-         "Frame GMMs fall to chance; the SVMs invert\n"
-         "completely at 80–89% EER", RED)]):
-        y = Inches(3.1 + i * 1.15)
+         f"wav2vec2 {w2v_t2:.2f}%  [{w2v_ci[0]:.2f}–{w2v_ci[1]:.2f}]  vs\n"
+         f"pooled GMM {pg['tiers']['itw']['eer']:.2f}%  "
+         f"[{pg_ci[0]:.2f}–{pg_ci[1]:.2f}]   (95% bootstrap)", ORANGE),
+        ("The sharpest classical fitters collapse",
+         "The frame GMMs fall to chance (49–55%) and 2 of\n"
+         "the 3 SVMs invert outright, at 85% and 89% EER", RED)]):
+        y = Inches(2.95 + i * 1.15)
         tb(s, Inches(.65), y, Inches(6.1), Inches(.35), hd, size=15,
            bold=True, color=col)
         tb(s, Inches(.65), y + Inches(.36), Inches(6.1), Inches(.7), bd,
            size=13.5, color=INK2)
-    tb(s, Inches(.65), Inches(6.5), Inches(6.1), Inches(.6),
-       "A 94M-parameter transformer does not beat a\n120-dimensional summary "
-       "once conditions change.", size=13, color=INK2)
+    tb(s, Inches(.65), Inches(6.35), Inches(6.1), Inches(1.1),
+       "A 94M-parameter transformer does not beat a 120-dimensional "
+       f"summary once conditions change. Across all {n_systems} systems the "
+       "tier-to-tier rank correlation is only rho = -0.28 (p = 0.43), so "
+       "this is an observed pattern, not a law — wav2vec2 has the most "
+       "capacity and the 2nd-best wild EER.", size=11, color=INK2,
+       space=3)
 
     # 10 ── why -----------------------------------------------------------
     s = blank(prs); header(s, "Why it happens — a domain cue, not a spoof cue")
@@ -360,20 +366,22 @@ def build():
             "rule and lands on the wrong answer.",
             accent=ORANGE, size=14)
     tb(s, Inches(.7), Inches(4.1), Inches(11.9), Inches(.5),
-       "Why capacity predicts fragility", size=19, bold=True, color=NAVY)
+       "Why capacity tracks fragility", size=19, bold=True, color=NAVY)
     tb(s, Inches(.7), Inches(4.65), Inches(11.9), Inches(1.9),
-       "A 512-component GMM and an RBF SVM both have ample capacity to fit "
-       "the recording-condition shortcut in fine detail —\n"
-       "and both collapse. The pooled GMM sees only a 120-dimensional "
-       "mean/std summary per clip, cannot represent the\n"
+       "The 512-component frame-level GMMs and the CQCC SVMs all have ample "
+       "capacity to fit the recording-condition\nshortcut in fine detail — "
+       "and all of them land at or past chance. The pooled GMM sees only a "
+       "120-dimensional\nmean/std summary per clip, cannot represent the "
        "shortcut sharply, and degrades gracefully instead.\n\n"
-       "The weakest in-domain model generalises best. That is the claim the "
-       "project set out to test.", size=15, color=INK2)
+       "The best real-world system is a mid-ranked lab system, not the lab "
+       "leader. That is the tendency the project set out to test.",
+       size=14.5, color=INK2)
 
     # 11 ── inversion -----------------------------------------------------
     s = blank(prs); header(s, "Evidence 1 — the scores invert",
                            "An EER above 50% is not merely poor. It means the "
-                           "detector is systematically wrong.")
+                           "detector is systematically wrong — and 3 of the "
+                           "10 systems land there.")
     pic(s, "inversion.png", Inches(1.1), Inches(1.95), w=Inches(11.1))
     tb(s, Inches(.7), Inches(6.35), Inches(11.9), Inches(.8),
        "Labels were checked against the published In-the-Wild split "
@@ -416,7 +424,7 @@ def build():
         ["Datasets downloaded and verified against official protocols",
          "Done — 0 mismatches / 121,461 clips"],
         ["Classical arm: MFCC + CQCC into GMM and SVM",
-         "Done — 12 systems"],
+         f"Done — {len(cls)} systems"],
         ["Baseline validation against published EER",
          "Done — 8.97% vs 9.57%, within 0.6 pp"],
         ["Modern arm: wav2vec2-base fine-tuned end to end",
@@ -431,7 +439,8 @@ def build():
             "preliminary.\n"
             "Tier 2 was not due until 10–18 October and is also done, so the "
             "in-domain versus real-world gap is already\nmeasured for every "
-            "one of the thirteen systems.",
+            f"one of the {n_systems} systems, with bootstrap confidence "
+            "intervals on each.",
             accent=GREEN, size=13.5)
 
     # 13 ── remaining work --------------------------------------------------
@@ -443,11 +452,12 @@ def build():
          "G.711 companding and 300–3400 Hz band-limiting on the Tier 2 clips. "
          "Expected: CQCC suffers most, since the channel removes the "
          "high-frequency band its advantage depends on.", BLUE),
-        ("27 Oct – 10 Nov", "Feature ablation, per-attack analysis, "
-         "McNemar significance testing",
-         "Expected: confirm which part of the feature vector carries the "
-         "discrimination, and whether the Tier 2 gaps are real or sampling "
-         "noise.", ORANGE),
+        ("27 Oct – 10 Nov", "McNemar significance testing on the Tier 2 "
+         "decisions",
+         "Expected: establish whether the gaps between systems in the wild "
+         "are real or sampling noise. The bootstrap intervals already "
+         "separate the leaders; a paired test on the per-clip decisions "
+         "settles it.", ORANGE),
         ("10–19 Nov", "Attention inspection, final report and presentation",
          "Expected deliverable: a three-tier benchmark with an "
          "evidence-backed explanation of which paradigm degrades less and "

@@ -147,18 +147,19 @@ n02 = nb([
     md("""# 02 · Classical Features — MFCC and CQCC
 
 The proposal specifies **MFCC and CQCC** for the classical (30%) arm. Both are
-extracted here, plus two additions that cost almost nothing and strengthen the
-analysis:
+extracted here, plus one addition that costs almost nothing and settles an
+ambiguity in the published baseline:
 
 | Family | Status | Why |
 |---|---|---|
 | `mfcc` | proposal-mandated | 20 coefficients + delta + delta-delta |
 | `cqcc20` | **proposal-mandated** | official CQCC default (0th + 19) |
 | `cqcc30` | addition | the 2019 B01 write-up describes 29+0th |
-| `lfcc` | optional ablation | gives a *second* published number to check |
 
-`lfcc` substitutes for nothing — CQCC is the proposal's feature and is
-implemented in full."""),
+Both CQCC variants are extracted because the published write-up and the
+released baseline code disagree about the coefficient count — running both
+is what lets `03_classical` settle which one the published number came
+from."""),
     code(HEADER),
     md("""## CQCC is not a plain constant-Q transform
 
@@ -351,7 +352,7 @@ if (RESULTS / "classical_results.json").exists():
     have = {(r["model"], r["feature"])
             for r in json.load(open(RESULTS / "classical_results.json"))}
 
-for k in ("cqcc20", "cqcc30", "mfcc", "lfcc"):
+for k in ("cqcc20", "cqcc30", "mfcc"):
     need_pooled = RERUN or ("pooled-GMM", k) not in have
     need_frame = RERUN or ("frame-GMM", k) not in have
     if not (need_pooled or need_frame):
@@ -471,20 +472,6 @@ for t, nm in (("eval", "Tier 1 — ASVspoof eval (13 unseen attacks)"),
     print(f"{nm}\\n   EER {x['eer']:.2f}%"
           + (f"  CI95 [{ci[0]:.2f}, {ci[1]:.2f}]" if ci else "")
           + f"   F1(spoof) {x['spoof']['f1']:.3f}")"""),
-    md("""### Per-attack behaviour on Tier 1
-
-All thirteen attack algorithms were unseen during training."""),
-    code("""pa = r["tiers"]["eval"].get("per_attack", {})
-if pa:
-    import matplotlib.pyplot as plt
-    ks = [k for k in sorted(pa) if k != "bonafide"]
-    vals = [100 * pa[k]["accuracy"] for k in ks]
-    plt.figure(figsize=(10, 3.2))
-    plt.bar(ks, vals, color=["#d03b3b" if v < 50 else "#2a78d6" for v in vals])
-    plt.axhline(50, color="#d03b3b", ls="--", lw=1)
-    plt.ylabel("detection accuracy %"); plt.ylim(0, 100)
-    plt.title("wav2vec2 — accuracy per unseen attack (Tier 1)")
-    plt.tight_layout(); plt.show()"""),
     md("""---
 **Next:** `05_results.ipynb` — the comparison the project is about."""),
 ])
@@ -524,9 +511,9 @@ df.rename(columns={"tier1": "Tier 1 %", "tier2": "Tier 2 %"})"""),
 
 Each line runs from the lab benchmark to real-world audio. **Above the dashed
 line the detector is worse than guessing.**"""),
-    md("""A slope chart with 13 lines puts several endpoints within a point or
-two of each other, and the labels then drift away from the lines they
-describe. One row per system is unambiguous: hollow marker = lab, filled
+    md("""A slope chart with one line per system puts several endpoints within
+a point or two of each other, and the labels then drift away from the lines
+they describe. One row per system is unambiguous: hollow marker = lab, filled
 marker = real world, and the bar between them is what was lost."""),
     code("""COL = {"frame-GMM": "#2a78d6", "pooled-GMM": "#eb6834",
        "pooled-SVM": "#1baf7a", "wav2vec2": "#4a3aa7"}

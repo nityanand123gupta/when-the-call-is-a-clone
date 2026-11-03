@@ -33,33 +33,30 @@ Everything else is support for that.
 
 ---
 
-## ⚠ Read this before you rehearse — two numbers in the deck need care
+## ⚠ Read this before you rehearse — one claim in the deck needs care
 
-**1. "12× better" is not defensible against every classical system.**
-0.64% vs 7.91% (CQCC-20 frame GMM, the feature the proposal commits to) is 12×.
-But slide 9 pairs 0.64% with **5.23%**, which is LFCC — and that ratio is 8×.
-Say **"roughly eight to twelve times, depending on which classical system you
-compare against"**. An examiner with a calculator will check this.
-
-**2. "In-domain strength predicts out-of-domain fragility" is weaker than it
-sounds — do not state it as a law.** I tested it on your own 13 systems:
+**"In-domain strength predicts out-of-domain fragility" is weaker than it
+sounds — do not state it as a law.** I tested it on your own 10 systems:
 
 | Test | Result |
 |---|---|
-| Spearman ρ(Tier 1 EER, degradation), all 13 | **−0.25, p = 0.41** — not significant |
-| Classical only (12) | −0.37, p = 0.24 — not significant |
+| Spearman ρ(Tier 1 EER, degradation), all 10 | **−0.28, p = 0.43** — not significant |
+| Classical only (9) | −0.45, p = 0.22 — not significant |
 | Within pooled-GMM family | ρ = **+1.00** — the trend *reverses* |
-| Within frame-GMM family | ρ = −0.80 — holds |
+| Within frame-GMM family | ρ = −0.50 — weakly holds |
 | Within pooled-SVM family | ρ = −1.00 — holds |
 
 And the sharpest counterexample is your own headline model: **wav2vec2 has by
-far the most capacity (94.4 M parameters) and ranks 2nd of 13 in the wild.**
+far the most capacity (94.4 M parameters) and ranks 2nd of 10 in the wild.**
 
 What you *can* defend: **model family predicts wild-domain behaviour far better
-than in-domain rank does.** Mean Tier 2 EER — pooled-GMM 26.7%, frame-GMM 51.2%,
-pooled-SVM 75.6%. The sharp in-domain fitters among the *classical* systems
-collapse hardest; the blunt 120-number summary is the most robust thing you
-built. State it as an observed pattern with a named exception, not a law.
+than in-domain rank does.** Mean Tier 2 EER — pooled-GMM 24.90%, frame-GMM
+46.58%, pooled-SVM 74.02%. The sharp in-domain fitters among the *classical*
+systems collapse hardest; the blunt 120-number summary is the most robust thing
+you built. State it as an observed pattern with a named exception, not a law.
+
+*(The "12× better in the lab" figure is fine as stated: 7.91 ÷ 0.64 = 12.4,
+against the best classical Tier 1 system. Say it plainly.)*
 
 ---
 
@@ -113,8 +110,9 @@ models reported side by side.
 
 **If asked:**
 - *Why MFCC and CQCC?* CQCC is the ASVspoof baseline feature and what my
-  approved proposal commits to; MFCC is the standard reference. LFCC is carried
-  only as a third family for the ablation — **not** a substitute for CQCC.
+  approved proposal commits to; MFCC is the standard reference. CQCC is run at
+  both 20 and 30 coefficients because the published baseline write-up and the
+  released code disagree about which it used — slide 7.
 - *Why wav2vec2-base, not large?* Everything runs on a laptop with an 8 GB GPU.
   The question is about paradigms, not topping a leaderboard.
 
@@ -196,9 +194,8 @@ read audio through the same 4-second window, so any difference is the method.
 - *Why is CQCC better than MFCC here?* Mel spacing is designed for phoneme
   perception, so it deliberately compresses the high band — and vocoder
   artifacts concentrate exactly there. CQCC-20 frame GMM is 7.91% in-domain,
-  MFCC 13.57%. Honestly though, LFCC — just uniform Hz spacing — beats both at
-  5.23%, so the common factor is *not discarding the high band*, more than
-  constant-Q specifically.
+  MFCC 13.57%. The honest reading is that what helps is *not discarding the
+  high band*, which constant-Q spacing achieves but doesn't have a monopoly on.
 - *Why 512 components?* The ASVspoof baseline spec, feasible at frame level
   because I fit on up to two million frames per class. Not feasible on pooled
   features — only 2,580 bonafide clips — so there I swept 1–32 on dev and dev
@@ -224,38 +221,35 @@ only run pooled, my CQCC number would have been 12.27% against a published
 9.57%, and I'd have concluded my implementation was broken when it wasn't.
 
 **If asked:**
-- *All your numbers beat published. Did you leak something?* I treated that as a
-  problem, not a result. My suspicion was the fixed window acting as free length
-  normalisation, so I ran the native-length control — it got *worse*. Labels come
-  from protocol files; train, dev and eval never mix. 0.6 points is within what
-  I'd expect from librosa's VQT versus the MATLAB toolbox.
-- *LFCC is 2.86 points off. A failed reproduction?* LFCC is the extra, not the
-  validation target. My LFCC filterbank is my own 70-channel bank, not the
-  baseline's implementation, so a wider gap is expected. I'd rather say that
-  than quietly report it as a second reproduction.
+- *Both your numbers beat published. Did you leak something?* Two out of two in
+  the same direction, so I treated it as a problem, not a result. My suspicion
+  was the fixed window acting as free length normalisation, so I ran the
+  native-length control — it got *worse*. Labels come from protocol files;
+  train, dev and eval never mix. 0.6 points is within what I'd expect from
+  librosa's VQT versus the MATLAB toolbox.
 - *Isn't one number just luck?* It's consistency, not proof. What convinces me
   is that the *right* configuration lands close and the *wrong* one lands
   further away, in the direction the write-up predicts.
 
-## Slide 8 — Results: 13 systems, two tiers *(~75s)* ⭐
+## Slide 8 — Results: 10 systems, two tiers *(~75s)* ⭐
 
 Let the chart breathe for a moment before talking.
 
-**Say:** Thirteen systems: twelve classical — four features across three model
+**Say:** Ten systems: nine classical — three features across three model
 configurations — plus wav2vec2. Hollow markers are Tier 1, the lab. Filled are
 Tier 2, real-world audio. The dashed line is 50%, chance.
 
 The structure is what to read. In the lab the spread runs 0.64% to 17.13% and
 everything looks like a working detector. In the wild it runs 18.85% to 88.90%,
-and **not one of the thirteen gets below 18.85%**. Every system moves right. Six
-of the twelve classical systems land at or past chance, and three are past 80% —
-which means they aren't failing, they're answering backwards.
+and **not one of the ten gets below 18.85%**. Every system moves right. Three of
+the nine classical systems land at or past chance, two of those past 80% — which
+means they aren't failing, they're answering backwards — and a fourth sits at
+47.9%, a hair on the right side of a coin flip.
 
-Two details inside the lab numbers. Pooled CQCC-20 GMM is 12.27% overall, but
-that hides a lot: essentially perfect on A07–A09, and it catches only 36.9% of
-A17 and 38.5% of A18 — the voice-conversion attacks with waveform filtering,
-where there's much less vocoder signature. wav2vec2's worst Tier 1 attack is A18
-at 96.1% accuracy, and it's at or near 100% on nine of thirteen.
+One detail inside the numbers rather than across them: the three pooled GMMs —
+the proposal's own configuration — are mid-table or worse in the lab at 12.27%,
+12.63% and 17.13%, 5th, 7th and 10th of ten. In the wild they take first, third
+and fourth. Nothing else in the grid reorders like that.
 
 **If asked:**
 - *Did you tune anything on the test sets?* No, and I was most careful about
@@ -272,14 +266,16 @@ at 96.1% accuracy, and it's at or near 100% on nine of thirteen.
 
 ## Slide 9 — The main finding *(~90s)* ⭐
 
-**Say:** In the lab the modern model wins decisively — 0.64% against 5.23% for
-the strongest classical system. In the wild it doesn't win: **19.85% against
-18.85%** for the pooled CQCC-20 GMM. That's a 120-number summary per clip fed
-into eight Gaussians.
+**Say:** In the lab the modern model wins decisively — 0.64% against 7.91% for
+the strongest classical system, a factor of twelve. In the wild it doesn't win:
+**19.85% against 18.85%** for the pooled CQCC-20 GMM. That's a 120-number
+summary per clip fed into eight Gaussians.
 
 And the lab leaders don't slip, they collapse. CQCC-20 frame GMM goes 7.91% →
-49.21%, which is chance. LFCC goes 5.23% → 64.91%. The SVMs, which had the best
-dev scores of anything I trained at 0.5–1%, end up at 80–89%.
+49.21%, which is chance; CQCC-30 frame GMM — the system that reproduced the
+published baseline — goes 8.97% → 54.99%, past it. The two CQCC SVMs, which had
+the best dev scores of anything I trained at around half a percent, end up at
+85.2% and 88.9%.
 
 Be careful about the claim. **A one-point difference is not me saying classical
 beats modern** — I don't believe that and the data doesn't support it. The
@@ -288,10 +284,10 @@ magnitude better in the lab is at parity with the simplest thing I built once
 the audio stops being lab audio.
 
 **If asked:**
-- *You say 12×, but 5.23/0.64 is 8.* Fair catch. 12× is against CQCC-20 at
-  7.91%, the feature my proposal specified. Against LFCC at 5.23%, my strongest
-  classical system but an optional extra, it's about 8×. Say "roughly eight to
-  twelve times depending on which classical system you pick."
+- *Twelve times against what, exactly?* Against the best classical system in the
+  lab — the CQCC-20 frame GMM at 7.91%, and 7.91 ÷ 0.64 = 12.4. That's the
+  conservative end: against the weakest classical system, 17.13%, it's 27×. I
+  quote the smallest honest ratio.
 - *Is a one-point gap significant?* The bootstrap intervals are 19.41–20.26 and
   18.41–19.31, so they just barely fail to overlap — by about a tenth of a
   point. But both are computed on the same 31,779 clips, so the estimates are
@@ -333,11 +329,11 @@ distribution.
   feature set, 512 Gaussians over frames and an RBF SVM at C=10 carve finer
   regions than 8 Gaussians over a clip summary. I'd defend the ordering *within
   the frame-GMM and SVM families, where I measured it* — not as a general law.
-  In fact across all thirteen systems the rank correlation between in-domain
-  strength and degradation is −0.25 with p = 0.41, so it is **not** statistically
+  In fact across all ten systems the rank correlation between in-domain
+  strength and degradation is −0.28 with p = 0.43, so it is **not** statistically
   supported as a universal claim, and within the pooled-GMM family it reverses.
   What survives is that model family predicts wild behaviour: pooled-GMM averages
-  26.7%, frame-GMM 51.2%, SVM 75.6%.
+  24.9%, frame-GMM 46.6%, SVM 74.0%.
 - *Then why doesn't wav2vec2 invert?* My reading is that pretraining on 960
   hours of varied unlabelled speech gives representations that aren't purely
   ASVspoof's channel, so it degrades to 19.85% instead of reversing. Partial
@@ -359,7 +355,7 @@ distribution.
 
 **Say:** This is the evidence that the collapse is a real effect and not me
 mis-reading a number. One system — the pooled SVM on CQCC-30, the worst of the
-thirteen at 88.9% — scored on In-the-Wild audio. X-axis is the model's own
+ten at 88.9% — scored on In-the-Wild audio. X-axis is the model's own
 score, higher meaning "I believe this is real". Blue is genuinely real, orange
 genuinely cloned. The two distributions are **cleanly separated, and the wrong
 way round**: cloned clips sit systematically on the "sounds real" side.
@@ -384,10 +380,11 @@ In-the-Wild split exactly — 19,963 real, 11,816 cloned.
   limitation. I only know the sign is wrong because I have the In-the-Wild
   labels. In deployment you don't, and Tier 1 would tell you the model was
   excellent. **The failure is invisible from inside the benchmark.**
-- *Why show the worst system?* It shows the mechanism most clearly. **Three of
-  the four SVMs invert — 80.3%, 85.2%, 88.9%** — so it isn't one outlier. Be
-  precise here: the MFCC SVM is at 47.9%, just *under* chance, so it does not
-  invert. Five of the thirteen systems invert in total.
+- *Why show the worst system?* It shows the mechanism most clearly. **Two of the
+  three SVMs invert — 85.2% and 88.9%** — so it isn't one outlier. Be precise
+  here: the MFCC SVM is at 47.9%, just *under* chance, so it does not invert.
+  Three of the ten systems invert in total — the two CQCC SVMs and the CQCC-30
+  frame GMM at 55.0%.
 
 ## Slide 12 — Difficulties, and what they taught us *(~60s)*
 
@@ -435,19 +432,19 @@ in-domain modern results, with no cross-domain claims promised yet.
 
 Both datasets downloaded and verified — zero mismatches across 121,461 clips.
 The classical arm is complete: MFCC and CQCC, pooled and frame-level, into GMMs
-and RBF SVMs, twelve systems. Baseline validation done, within 0.6 points. The
-modern arm is fine-tuned and scored. Tier 1 done for all thirteen systems. And
+and RBF SVMs, nine systems. Baseline validation done, within 0.6 points. The
+modern arm is fine-tuned and scored. Tier 1 done for all ten systems. And
 Tier 2 done as well.
 
 Two things to be precise about. The modern results are **final rather than
 preliminary** — I promised preliminary and delivered complete scored numbers.
 And Tier 2 wasn't due until 10–18 October in my own timeline and is finished,
-so the in-domain versus real-world gap is already measured for all thirteen
+so the in-domain versus real-world gap is already measured for all ten
 systems. I'd rather be judged on whether the measurements are trustworthy than
 on how many there are, which is why slide 7 comes before any results.
 
 **If asked:**
-- *Is twelve classical systems padding?* No — it's a grid: four feature families
+- *Is nine classical systems padding?* No — it's a grid: three feature sets
   across GMM and SVM backends, pooled and frame-level. The grid is what lets me
   check whether a pattern holds across every family rather than in one lucky
   configuration. It's also what exposed that it *doesn't* hold universally.
@@ -456,8 +453,10 @@ on how many there are, which is why slide 7 comes before any results.
   frame-level recipe with 512 components, which can't be fitted to 2,580 pooled
   vectors. Only running pooled would have made a correct implementation look
   like a failed validation.
-- *Is LFCC a substitute for CQCC?* No, and the proposal is explicit. CQCC and
-  MFCC are committed; LFCC is an extra third family for the ablation.
+- *Why two CQCC coefficient counts?* Because the published baseline is ambiguous
+  — the write-up says 29+0th, the released code ships 19+0th. Running both is
+  what let me say which configuration the published number came from, rather
+  than guessing (slide 7).
 
 ## Slide 14 — Remaining work and expected outcomes *(~60s)* ⭐
 
@@ -472,11 +471,13 @@ detecting artifacts in the high band and the channel deletes that band. If CQCC
 survives the codec intact, my slide 10 explanation is wrong — and I'd rather say
 that now than after the fact. Inference-only, no retraining.
 
-Then **significance testing and the feature ablation**, which matter for how
-strongly I'm allowed to state the finding. The headline real-world comparison is
-19.85% against 18.85%. That's one point, and I'm deliberately not claiming the
-classical model wins until McNemar and bootstrap CIs say the gap is outside
-noise. Today I'll only say it's a tie. Finally **t-SNE of the embeddings**, which
+Then **paired significance testing and the feature ablation**, which matter for
+how strongly I'm allowed to state the finding. The headline real-world
+comparison is 19.85% against 18.85%. That's one point. The bootstrap intervals
+are already in and only just fail to overlap, but both are computed on the same
+clips, so the right instrument is a paired test — McNemar — and until it runs
+I'm deliberately not claiming the classical model wins. Today I'll only say it's
+a tie. Finally **t-SNE of the embeddings**, which
 shows the failure in the model's own representation rather than only in a score.
 
 **If asked:**
@@ -543,10 +544,10 @@ not the ordering of the last point.
 
 **"Your capacity argument has a counterexample in your own table."**
 Correct, and concede it immediately — wav2vec2 has the most capacity and ranks
-2nd of 13 in the wild. Across all thirteen systems the correlation between
-in-domain strength and degradation is ρ = −0.25, p = 0.41: not significant. What
-holds is that *model family* predicts wild behaviour — pooled-GMM 26.7% mean,
-frame-GMM 51.2%, SVM 75.6% — and that the sharpest in-domain fitters among the
+2nd of 10 in the wild. Across all ten systems the correlation between
+in-domain strength and degradation is ρ = −0.28, p = 0.43: not significant. What
+holds is that *model family* predicts wild behaviour — pooled-GMM 24.9% mean,
+frame-GMM 46.6%, SVM 74.0% — and that the sharpest in-domain fitters among the
 classical systems collapse hardest. State it as an observed pattern with a named
 exception, never as a law.
 
@@ -572,12 +573,13 @@ ASVspoof" without a second training corpus.
 
 - Open `results/mid_eval_report.html` in a browser tab — every table and chart,
   backup for any number you're asked about.
-- Know these cold: **0.64 / 19.85** (modern, lab then wild), **8.97 vs 9.57**
-  (the validation), **18.85** (best classical in the wild), **88.9** (worst
-  inversion), **5 of 13** systems invert, **3 of 4** SVMs invert.
+- Know these cold: **0.64 / 19.85** (modern, lab then wild), **7.91** (best
+  classical in the lab, and the 12× denominator), **8.97 vs 9.57** (the
+  validation), **18.85** (best classical in the wild), **88.9** (worst
+  inversion), **3 of 10** systems invert, **2 of 3** SVMs invert.
 - Have the one sentence ready. If you only get thirty seconds, say that.
-- Rehearse the two concessions — "eight to twelve times" and the capacity
-  counterexample. Conceding a limit you found yourself reads far better than
-  being caught by it.
+- Rehearse the concession — the capacity counterexample is your own headline
+  model. Conceding a limit you found yourself reads far better than being
+  caught by it.
 - If asked something you genuinely don't know, say so and say what you'd run to
   find out.

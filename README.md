@@ -21,24 +21,31 @@ zone to see which paradigm actually holds up — and why.
 | System | Tier 1 — ASVspoof eval<br>(13 *unseen* attacks) | Tier 2 — In-the-Wild<br>(unknown cloning tools) |
 |---|---|---|
 | **wav2vec2-base** (modern, 70%) | **0.64%** | 19.85% |
-| LFCC frame-GMM | 5.23% | 64.91% |
 | CQCC-20 frame-GMM | 7.91% | 49.21% |
+| CQCC-30 frame-GMM *(baseline recipe)* | 8.97% | 54.99% |
 | CQCC-20 pooled GMM *(proposal config)* | 12.27% | **18.85%** |
 | CQCC-20 pooled SVM | 12.51% | 85.23% |
 
-*Equal Error Rate; lower is better. 13 systems were evaluated in total.*
+*Equal Error Rate; lower is better. 10 systems were evaluated in total.*
 
 Three things fall out of this:
 
 1. **Modern ML wins decisively in the lab** — 0.64% against the best classical
-   system's 5.23%.
-2. **It does not win in the wild.** wav2vec2 reaches 19.85% where the
-   proposal's own pooled GMM reaches 18.85%. McNemar's test puts that
-   difference at p ≈ 0.002 *in the classical model's favour*.
-3. **In-domain strength predicts out-of-domain fragility.** The systems that
-   were best on the benchmark collapse hardest — the SVMs end up
-   systematically *inverted* at 85–89% EER, calling cloned audio real. This
-   holds across every feature family and backend tested.
+   system's 7.91%, about twelve times better.
+2. **It does not win in the wild.** wav2vec2 reaches 19.85% [19.41–20.26] where
+   the proposal's own pooled GMM reaches 18.85% [18.41–19.31], 95% bootstrap.
+   Those intervals only just fail to overlap, and they are marginal intervals
+   on the same clips rather than a paired test — so the honest reading is
+   **parity**, not a classical win. A paired test on the per-clip decisions
+   (McNemar) is scheduled for the final evaluation.
+3. **Model family, not lab ranking, predicts behaviour in the wild.** The
+   sharpest classical fitters collapse hardest: the frame-level GMMs fall to
+   chance at 49–55% and two of the three SVMs *invert* at 85–89% EER, calling
+   cloned audio real. Mean Tier 2 EER by family — pooled GMM 24.9%, frame GMM
+   46.6%, pooled SVM 74.0%. Treat this as an observed pattern rather than a
+   law: across all 10 systems the rank correlation between in-domain strength
+   and degradation is only ρ = −0.28 (p = 0.43), and wav2vec2 has by far the
+   most capacity yet the second-best wild EER.
 
 The cause is a domain cue, not a spoofing cue: in ASVspoof, genuine speech is
 clean studio recording and the fakes are synthesiser output, so "clean" is a
@@ -55,7 +62,6 @@ like-for-like:
 |---|---|---|---|
 | **CQCC-30** | **8.97%** | 9.57% | **−0.60 pp** |
 | CQCC-20 | 7.91% | 9.57% | −1.66 pp |
-| LFCC | 5.23% | 8.09% | −2.86 pp |
 
 CQCC-30 lands within 0.6 points of the published number. This also settles the
 coefficient count: 30 (29 + the 0th) tracks the published baseline far more
@@ -96,8 +102,8 @@ order, or just read them — each explains what it calls and why.
 |---|---|
 | `01_setup_and_data` | environment, dataset verification, waveforms and spectrograms |
 | `02_features` | why CQCC needs a *variable*-Q transform; the fused-matrix optimisation; MFCC vs CQCC |
-| `03_classical` | both classical experiments, baseline validation, the windowing control |
-| `04_modern_wav2vec2` | fine-tuning, Tier 1 and Tier 2, per-attack behaviour |
+| `03_classical` | both classical experiments and the baseline validation |
+| `04_modern_wav2vec2` | fine-tuning, then Tier 1 and Tier 2 scoring |
 | `05_results` | the comparison, the collapse, the explanation |
 
 Notebooks 03 and 04 reuse cached models by default (`RERUN` / `RETRAIN` flags
@@ -129,22 +135,16 @@ about 20 minutes rather than two hours.
 │   ├── config.py                  all paths and constants
 │   ├── data.py                    audio loading + the shared 4-second window
 │   ├── cqcc.py                    Constant-Q Cepstral Coefficients
-│   ├── features.py                MFCC / CQCC / LFCC extraction
+│   ├── features.py                MFCC / CQCC extraction
 │   ├── gmm.py                     Gaussian Mixture Model, EM on the GPU
-│   ├── metrics.py                 EER, McNemar, bootstrap intervals
+│   ├── metrics.py                 EER + bootstrap confidence intervals
 │   │
 │   │   ── the pipeline (verbs) — run in this order ──
 │   ├── verify_mirror.py           check downloaded audio against the protocol
 │   ├── verify_data.py             check environment + datasets are ready
-│   ├── extract_features.py        compute features for all 153,240 clips
-│   ├── classical.py         the classical 30% arm
-│   ├── wav2vec2.py          the modern 70% arm
-│   ├── analysis.py            significance testing + feature ablation
-│   ├── make_report.py             build results/mid_eval_report.html
-│   │
-│   │   ── extra experiments ──
-│   ├── windowing_control.py    does the 4-second window flatter us?
-│   └── tsne_embeddings.py         what did the neural network learn?
+│   ├── classical.py               the classical 30% arm
+│   ├── wav2vec2.py                the modern 70% arm
+│   └── make_report.py             build results/mid_eval_report.html
 │
 ├── viva/                     presentation deck + theory guide
 ├── reference/CQCC/           attribution for the ported CQCC algorithm
@@ -188,7 +188,7 @@ warmup, class-weighted loss for the 9:1 imbalance.
 
 **Metrics** — Equal Error Rate computed with the *official* ASVspoof
 algorithm (not scikit-learn's ROC) so the numbers are comparable to published
-work; plus per-class precision/recall/F1, per-attack accuracy, bootstrap
+work; plus per-class precision/recall/F1 and bootstrap
 confidence intervals, and McNemar's test between systems on shared clips.
 
 ## Still to come

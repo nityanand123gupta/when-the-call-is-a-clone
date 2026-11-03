@@ -31,7 +31,7 @@ MODEL_COLOR = {"frame-GMM": S1, "pooled-GMM": S2, "pooled-SVM": S3}
 MODEL_LABEL = {"frame-GMM": "Frame-level GMM (baseline recipe)",
                "pooled-GMM": "Pooled GMM (proposal config)",
                "pooled-SVM": "Pooled SVM (proposal config)"}
-PUBLISHED = {"cqcc20": 9.57, "cqcc30": 9.57, "lfcc": 8.09}
+PUBLISHED = {"cqcc20": 9.57, "cqcc30": 9.57}
 
 
 def load(name, default=None):
@@ -249,33 +249,6 @@ def hist_chart(scores, labels, title=""):
     return _png(fig)
 
 
-def attack_chart(per_attack):
-    """Detection accuracy per attack algorithm on the eval split."""
-    items = sorted([(k, v) for k, v in per_attack.items() if k != "bonafide"])
-    ks = [k for k, _ in items]
-    vals = [100 * v["accuracy"] for _, v in items]
-    fig, ax = plt.subplots(figsize=(9.5, 3.2))
-    ax.bar(ks, vals, color=[CRITICAL if v < 50 else S1 for v in vals],
-           width=.68, zorder=3)
-    ax.axhline(50, color=CRITICAL, ls="--", lw=1.4, zorder=4)
-    for k, v in zip(ks, vals):
-        ax.annotate(f"{v:.0f}", (k, v), xytext=(0, 3),
-                    textcoords="offset points", ha="center", fontsize=8,
-                    color=INK2)
-    ax.set_ylim(0, 108)
-    ax.set_ylabel("detection accuracy (%)", fontsize=9.5, color=INK2)
-    ax.set_xlabel("attack algorithm  (all unseen during training)",
-                  fontsize=9.5, color=INK2)
-    ax.grid(axis="y", color=GRID, lw=0.8)
-    ax.set_axisbelow(True)
-    for s_ in ("top", "right"):
-        ax.spines[s_].set_visible(False)
-    for s_ in ("bottom", "left"):
-        ax.spines[s_].set_color(BASELINE)
-    ax.tick_params(colors=MUTED)
-    return _png(fig)
-
-
 def _legacy_hist_chart(scores, labels, w=720, h=300, title=""):
     pad_l, pad_r, pad_t, pad_b = 56, 20, 30, 52
     pw, ph = w - pad_l - pad_r, h - pad_t - pad_b
@@ -322,43 +295,6 @@ def _legacy_hist_chart(scores, labels, w=720, h=300, title=""):
                f'&#9632; truly real</text>')
     out.append(f'<text x="{pad_l+110}" y="{h-20}" font-size="12" fill="{S2}">'
                f'&#9632; truly cloned</text>')
-    out.append("</svg>")
-    return "".join(out)
-
-
-def _legacy_attack_chart(per_attack, w=720, h=300):
-    """Detection accuracy per attack algorithm on the eval split."""
-    items = [(k, v) for k, v in per_attack.items() if k != "bonafide"]
-    items.sort(key=lambda kv: kv[0])
-    pad_l, pad_r, pad_t, pad_b = 52, 16, 26, 52
-    pw, ph = w - pad_l - pad_r, h - pad_t - pad_b
-    bw = pw / max(len(items), 1)
-
-    out = [f'<svg viewBox="0 0 {w} {h}" width="100%" role="img" '
-           f'aria-label="Detection accuracy per attack type" '
-           f'style="font-family:system-ui,-apple-system,Segoe UI,sans-serif">',
-           f'<rect width="{w}" height="{h}" fill="{SURFACE}"/>']
-    for v in (0, 25, 50, 75, 100):
-        yy = pad_t + ph * (1 - v / 100)
-        out.append(f'<line x1="{pad_l}" y1="{yy:.1f}" x2="{pad_l+pw}" '
-                   f'y2="{yy:.1f}" stroke="{GRID}" stroke-width="1"/>')
-        out.append(f'<text x="{pad_l-9}" y="{yy+4:.1f}" text-anchor="end" '
-                   f'font-size="11" fill="{MUTED}">{v}%</text>')
-    for i, (k, v) in enumerate(items):
-        acc = 100 * v["accuracy"]
-        bh = ph * acc / 100
-        x = pad_l + i * bw + bw * 0.16
-        col = CRITICAL if acc < 50 else S1
-        out.append(f'<rect x="{x:.1f}" y="{pad_t+ph-bh:.1f}" '
-                   f'width="{bw*0.68:.1f}" height="{bh:.1f}" fill="{col}" rx="3"/>')
-        out.append(f'<text x="{x+bw*0.34:.1f}" y="{h-30}" text-anchor="middle" '
-                   f'font-size="11" fill="{INK2}">{k}</text>')
-        out.append(f'<text x="{x+bw*0.34:.1f}" y="{pad_t+ph-bh-6:.1f}" '
-                   f'text-anchor="middle" font-size="10" fill="{MUTED}">'
-                   f'{acc:.0f}</text>')
-    out.append(f'<text x="{pad_l+pw/2}" y="{h-10}" text-anchor="middle" '
-               f'font-size="12" fill="{INK2}">attack algorithm '
-               f'(all unseen during training)</text>')
     out.append("</svg>")
     return "".join(out)
 
@@ -423,7 +359,7 @@ def main():
     # ---- charts
     chart1 = dumbbell_chart(rows)
     chart1b = inversion_scatter(rows)
-    chart2 = chart3 = ""
+    chart2 = ""
     hist_name = ""
     # Illustrate the inversion with the system that actually inverts hardest,
     # rather than an arbitrary one.
@@ -442,11 +378,6 @@ def main():
                 np.load(sp), itw.labels,
                 title=f"{hist_name} on In-the-Wild "
                       f"({worst['tiers']['itw']['eer']:.1f}% EER)")
-    cq = next((r for r in classical
-               if r["model"] == "frame-GMM" and r["feature"] == "cqcc20"), None)
-    if cq and "per_attack" in cq["tiers"]["eval"]:
-        chart3 = attack_chart(cq["tiers"]["eval"]["per_attack"])
-
     full_block = ""
     if full:
         verdict = ("The window explains it."
@@ -455,10 +386,10 @@ def main():
                    else "The window does <em>not</em> explain it.")
         full_block = f"""
 <h2>Control: does the 4-second window explain beating the baseline?</h2>
-<p>Every frame-level GMM came in better than its published figure. Three out of
-three in the same direction is systematic, so it was tested rather than
-explained away. The CQCC-30 GMM was rebuilt on <strong>native-length
-audio</strong>, changing nothing else.</p>
+<p>Both frame-level GMMs with a published figure to compare against came in
+better than it. Two out of two in the same direction is systematic, so it was
+tested rather than explained away. The CQCC-30 GMM was rebuilt on
+<strong>native-length audio</strong>, changing nothing else.</p>
 <table><thead><tr><th>Configuration</th><th>Mean frames/clip</th>
 <th>Tier 1 EER</th><th>Gap to published</th></tr></thead><tbody>
 <tr><td>4-second window</td><td class=n>251</td>
@@ -477,14 +408,8 @@ audio</strong>, changing nothing else.</p>
                     "rows will appear here once Tier 1 and Tier 2 finish.</p>"
                     if not modern else "")
 
-    # ---- t-SNE of the modern embeddings (proposal-promised)
-    tsne_block = ""
 
-    # ---- McNemar (proposal-promised)
-    mcnemar_block = ""
 
-    # ---- feature ablation (proposal-promised)
-    ablation_block = ""
 
     doc = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <title>SMAI Mid-Evaluation — When the Call Is a Clone</title>
@@ -588,16 +513,10 @@ degrades gracefully. <strong>The weakest in-domain model generalises
 best</strong> &mdash; which is the central claim the project set out to
 test.</p>
 
-{tsne_block}
 
-{mcnemar_block}
 
-{ablation_block}
 
-{f'<h2>8. Per-attack breakdown (Tier 1)</h2><figure>{chart3}'
- f'<figcaption>CQCC-20 frame GMM, accuracy per attack algorithm. All thirteen '
- f'were unseen in training; bars in red are below 50%.</figcaption></figure>'
- if chart3 else ''}
+
 
 <h2>9. Status and next steps</h2>
 <table><thead><tr><th>Item</th><th>State</th></tr></thead><tbody>

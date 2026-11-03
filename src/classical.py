@@ -11,7 +11,7 @@ EXPERIMENT 2 — the official ASVspoof baseline recipe (validation)
     by the mean per-frame log-likelihood ratio. This is the system the
     published numbers come from, so it is the only configuration that can
     honestly validate the implementation against them:
-        LFCC-GMM  8.09% EER   |   CQCC-GMM  9.57% EER   (2019 LA eval)
+        CQCC-GMM  9.57% EER   (ASVspoof 2019 LA eval, baseline B01)
 
 Both experiments are fit on train, tuned on dev, and reported on the eval
 split (Tier 1) and In-the-Wild (Tier 2).
@@ -43,7 +43,7 @@ from metrics import (compute_eer, classification_report_at,    # noqa: E402
 warnings.filterwarnings("ignore")
 
 # published ASVspoof 2019 LA eval baselines, for the frame-level experiment
-PUBLISHED = {"cqcc20": 9.57, "cqcc30": 9.57, "lfcc": 8.09, "mfcc": None}
+PUBLISHED = {"cqcc20": 9.57, "cqcc30": 9.57, "mfcc": None}
 
 # pooled-GMM component counts to sweep (2,580 bonafide clips caps this)
 POOLED_K = (1, 2, 4, 8, 16, 32)
@@ -89,28 +89,12 @@ def eer_pct(scores, labels):
     return 100.0 * e, thr
 
 
-def per_attack_accuracy(scores, labels, attacks, threshold):
-    """Accuracy broken down by attack type (the proposal asks for this)."""
-    pred = np.where(scores >= threshold, BONAFIDE, SPOOF)
-    out = {}
-    bona = labels == BONAFIDE
-    if bona.any():
-        out["bonafide"] = dict(n=int(bona.sum()),
-                               accuracy=float((pred[bona] == BONAFIDE).mean()))
-    for a in sorted({a for a, l in zip(attacks, labels) if l == SPOOF}):
-        m = (attacks == a) & (labels == SPOOF)
-        out[str(a)] = dict(n=int(m.sum()),
-                           accuracy=float((pred[m] == SPOOF).mean()))
-    return out
-
-
-def summarise(name, scores, labels, attacks, threshold=None, boot=False):
+def summarise(name, scores, labels, threshold=None, boot=False):
     e, thr = eer_pct(scores, labels)
     thr = threshold if threshold is not None else thr
     rep = classification_report_at(scores, labels, thr)
     out = dict(eer=e, threshold=float(thr), accuracy=rep["accuracy"],
-               bonafide=rep["bonafide"], spoof=rep["spoof"],
-               per_attack=per_attack_accuracy(scores, labels, attacks, thr))
+               bonafide=rep["bonafide"], spoof=rep["spoof"])
     if boot:
         lo, hi = bootstrap_eer_ci(scores, labels, n_boot=500, seed=SEED)
         out["eer_ci95"] = [100 * lo, 100 * hi]
@@ -157,7 +141,7 @@ def pooled_gmm(kind, T, results):
                                          T[tier]["split"], kind))
         sc = gb.score_samples(X) - gs.score_samples(X)
         out["tiers"][tier] = summarise(f"{tier}", sc, T[tier]["labels"],
-                                       T[tier]["attacks"], boot=(tier == "itw"))
+                                       boot=(tier == "itw"))
         np.save(RESULTS / f"scores_pooledgmm_{kind}_{tier}.npy", sc)
     free_gpu(gb, gs)
     results.append(out)
@@ -212,7 +196,7 @@ def pooled_svm(kind, T, results, grid_n=6000):
                                          T[tier]["split"], kind))
         sc = -model.decision_function(X)
         out["tiers"][tier] = summarise(f"{tier}", sc, T[tier]["labels"],
-                                       T[tier]["attacks"], boot=(tier == "itw"))
+                                       boot=(tier == "itw"))
         np.save(RESULTS / f"scores_pooledsvm_{kind}_{tier}.npy", sc)
     results.append(out)
     return out
@@ -298,7 +282,7 @@ def frame_gmm(kind, T, results, n_components=FRAME_K):
     for tier in ("eval", "itw"):
         sc = _score_frames(gb, gs, T[tier]["dataset"], T[tier]["split"], kind)
         out["tiers"][tier] = summarise(f"{tier}", sc, T[tier]["labels"],
-                                       T[tier]["attacks"], boot=(tier == "itw"))
+                                       boot=(tier == "itw"))
         np.save(RESULTS / f"scores_framegmm_{kind}_{tier}.npy", sc)
 
     pub = PUBLISHED.get(kind)
@@ -338,7 +322,7 @@ def save_results(results):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--kinds", default="mfcc,cqcc20,cqcc30,lfcc")
+    ap.add_argument("--kinds", default="mfcc,cqcc20,cqcc30")
     ap.add_argument("--skip-frame", action="store_true")
     ap.add_argument("--skip-svm", action="store_true")
     ap.add_argument("--skip-pooled-gmm", action="store_true")
