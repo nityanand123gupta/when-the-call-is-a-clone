@@ -34,7 +34,17 @@ GREEN = RGBColor(0x1B, 0xAF, 0x7A)
 # slide that refers to the modern arm must use PURPLE, not BLUE.
 PURPLE = RGBColor(0x4A, 0x3A, 0xA7)
 RED = RGBColor(0xD0, 0x3B, 0x3B)
+PALERED = RGBColor(0xFB, 0xE7, 0xE7)      # row tint for the inverted systems
 LIGHT = RGBColor(0xF2, 0xF4, 0xF7)
+
+FEAT = {"mfcc": "MFCC", "cqcc20": "CQCC-20", "cqcc30": "CQCC-30"}
+
+
+def disp(r):
+    """Slide-facing system name, e.g. 'CQCC-20 pooled GMM'."""
+    if r["model"] == "wav2vec2":
+        return "wav2vec2-base"
+    return f"{FEAT[r['feature']]} {r['model'].replace('pooled-', 'pooled ')}"
 
 W, H = Inches(13.333), Inches(7.5)
 
@@ -174,6 +184,15 @@ def build():
     pg_ci = pg["tiers"]["itw"]["eer_ci95"]
     n_systems = len(cls) + 1
 
+    # one flat record per system, classical + modern, ordered by lab EER
+    allsys = sorted(
+        [dict(model=r["model"], feature=r["feature"], dev=r.get("dev_eer"),
+              t1=r["tiers"]["eval"]["eer"], t2=r["tiers"]["itw"]["eer"],
+              ci=r["tiers"]["itw"]["eer_ci95"]) for r in cls]
+        + [dict(model="wav2vec2", feature="wav2vec2",
+                dev=mod.get("dev_eer"), t1=w2v_t1, t2=w2v_t2, ci=w2v_ci)],
+        key=lambda r: r["t1"])
+
     prs = deck()
 
     # 1 ── title ----------------------------------------------------------
@@ -302,17 +321,28 @@ def build():
 
     # 7 ── validation -----------------------------------------------------
     s = blank(prs); header(s, "First question: is the implementation correct?")
-    tb(s, Inches(.7), Inches(1.35), Inches(12), Inches(.5),
+    tb(s, Inches(.7), Inches(1.2), Inches(12), Inches(.5),
        "Before claiming anything, reproduce the published baseline.",
-       size=17, color=INK2)
-    table(s, Inches(1.6), Inches(2.0), Inches(10.1), Inches(1.5), [
+       size=16, color=INK2)
+    # The published figure is carried in the results JSON too, so read it
+    # from there rather than repeating the literal in four places.
+    pub = g("frame-GMM", "cqcc30")["published_eer"]
+
+    def vrow(feat, label):
+        eer = g("frame-GMM", feat)["tiers"]["eval"]["eer"]
+        # U+2212, so the gap column matches the minus sign in validation.png
+        # sitting right beside it
+        return [label, f"{eer:.2f}%", f"{pub:.2f}%",
+                f"{eer - pub:+.2f} pp".replace("-", "−")]
+    table(s, Inches(.7), Inches(1.85), Inches(6.0), Inches(2.0), [
         ["Frame-level GMM", "This work", "Published", "Gap"],
-        ["CQCC-30", f"{g('frame-GMM','cqcc30')['tiers']['eval']['eer']:.2f}%",
-         "9.57%", f"{g('frame-GMM','cqcc30')['tiers']['eval']['eer']-9.57:+.2f} pp"],
-        ["CQCC-20", f"{g('frame-GMM','cqcc20')['tiers']['eval']['eer']:.2f}%",
-         "9.57%", f"{g('frame-GMM','cqcc20')['tiers']['eval']['eer']-9.57:+.2f} pp"],
-    ], col_w=[Inches(3.2), Inches(2.3), Inches(2.3), Inches(2.3)], size=14)
-    callout(s, Inches(.7), Inches(4.0), Inches(11.9), Inches(1.9),
+        vrow("cqcc30", "CQCC-30"),
+        vrow("cqcc20", "CQCC-20"),
+    ], col_w=[Inches(2.0), Inches(1.35), Inches(1.35), Inches(1.3)], size=13,
+       head_size=11.5)
+    # validation.png is 5.8x2.9 in, so 5.85 in wide is 2.93 in tall
+    pic(s, "validation.png", Inches(7.1), Inches(1.62), w=Inches(5.85))
+    callout(s, Inches(.7), Inches(4.8), Inches(11.9), Inches(1.95),
             "CQCC-30 lands within 0.6 points of the published figure.\n"
             "That validates the pipeline — and answers an open question: the "
             "official baseline used 30 coefficients, not 20.\n"
@@ -330,7 +360,45 @@ def build():
        "Right of the dashed line is worse than guessing.",
        size=13, color=INK2, align=PP_ALIGN.CENTER)
 
-    # 9 ── headline -------------------------------------------------------
+    # 9 ── the same results, numerically ----------------------------------
+    s = blank(prs)
+    header(s, f"The same {n_systems} systems, numerically",
+           "EER in %. Change = Tier 2 − Tier 1, in percentage points. "
+           "Intervals are 95% bootstrap on the Tier 2 EER.")
+    trows = [["System", "Dev", "Tier 1", "Tier 2", "Change",
+              "95% CI (Tier 2)"]]
+    for r in allsys:
+        trows.append([
+            disp(r),
+            "n/a" if r["dev"] is None else f"{r['dev']:.2f}",
+            f"{r['t1']:.2f}", f"{r['t2']:.2f}", f"{r['t2'] - r['t1']:+.1f}",
+            f"[{r['ci'][0]:.2f}, {r['ci'][1]:.2f}]"])
+    shp = table(s, Inches(.75), Inches(1.72), Inches(11.85), Inches(4.7),
+                trows,
+                col_w=[Inches(3.9), Inches(1.25), Inches(1.4), Inches(1.4),
+                       Inches(1.5), Inches(2.4)], size=12.5, head_size=12.5)
+    # Mark the systems that inverted. The alternating fill from table() has
+    # to be overwritten here, not before, or the stripe wins.
+    for i, r in enumerate(allsys, start=1):
+        if r["t2"] <= 50:
+            continue
+        for c in range(len(trows[0])):
+            cell = shp.cell(i, c)
+            cell.fill.solid(); cell.fill.fore_color.rgb = PALERED
+            for para in cell.text_frame.paragraphs:
+                for run in para.runs:
+                    run.font.color.rgb = RED
+                    run.font.bold = c in (3, 4)
+    tb(s, Inches(.75), Inches(6.55), Inches(11.85), Inches(.8),
+       "Dev = ASVspoof dev split · Tier 1 = in-domain eval, 13 unseen "
+       "attacks · Tier 2 = In-the-Wild. Sorted by Tier 1 — the Tier 2 column "
+       "does not follow that order.\n"
+       "The three shaded rows end above 50%: those detectors are "
+       "systematically wrong, not merely weak. wav2vec2 reports no "
+       "dev-split EER.",
+       size=11.5, color=INK2, space=2)
+
+    # 10 ── headline ------------------------------------------------------
     s = blank(prs); header(s, "The main finding")
     # constrain by WIDTH: this figure is wider than tall once the legend is
     # placed outside the axes, so sizing by height pushed it off the slide
@@ -363,33 +431,36 @@ def build():
        size=11, color=INK2,
        space=3)
 
-    # 10 ── why -----------------------------------------------------------
+    # 11 ── why -----------------------------------------------------------
     s = blank(prs); header(s, "Why it happens — a domain cue, not a spoof cue")
-    callout(s, Inches(.7), Inches(1.45), Inches(5.75), Inches(2.3),
+    callout(s, Inches(.7), Inches(1.3), Inches(5.75), Inches(2.1),
             "In ASVspoof (training)\n"
             "Genuine speech = clean studio recording\n"
             "Fake speech = synthesiser output\n\n"
             "So “clean and well-recorded” is a near-perfect\n"
-            "proxy for “real”.", accent=BLUE, size=14)
-    callout(s, Inches(6.85), Inches(1.45), Inches(5.75), Inches(2.3),
+            "proxy for “real”.", accent=BLUE, size=13.5)
+    callout(s, Inches(6.85), Inches(1.3), Inches(5.75), Inches(2.1),
             "In the wild (deployment)\n"
             "Genuine speech = noisy podcasts, interviews\n"
             "Fake speech = polished text-to-speech\n\n"
             "The cue reverses. The model applies the same\n"
             "rule and lands on the wrong answer.",
-            accent=ORANGE, size=14)
-    tb(s, Inches(.7), Inches(4.1), Inches(11.9), Inches(.5),
-       "Why capacity tracks fragility", size=19, bold=True, color=NAVY)
-    tb(s, Inches(.7), Inches(4.65), Inches(11.9), Inches(1.9),
+            accent=ORANGE, size=13.5)
+    # Figure right, argument left. family.png is 6.6x3.6 in, so 5.5 in wide
+    # is 3.0 in tall and clears the bottom of the slide.
+    pic(s, "family.png", Inches(7.35), Inches(3.6), w=Inches(5.5))
+    tb(s, Inches(.7), Inches(3.55), Inches(6.4), Inches(.45),
+       "Why capacity tracks fragility", size=18, bold=True, color=NAVY)
+    tb(s, Inches(.7), Inches(4.05), Inches(6.4), Inches(2.2),
        "The 512-component CQCC frame-level GMMs and the CQCC SVMs all have "
-       "ample capacity to fit the recording-condition\nshortcut in fine "
-       "detail — and all four land at or past chance (49.2, 55.0, 85.2, "
-       "88.9% EER). The pooled GMM sees only a\n120-dimensional mean/std "
-       "summary per clip, cannot represent the shortcut sharply, and "
+       "ample\ncapacity to fit the recording-condition shortcut in fine "
+       "detail — and all\nfour land at or past chance (49.2, 55.0, 85.2, "
+       "88.9% EER). The pooled GMM\nsees only a 120-dimensional mean/std "
+       "summary per clip, cannot represent\nthe shortcut sharply, and "
        "degrades gracefully instead.\n\n"
        "The best real-world system is a mid-ranked lab system, not the lab "
-       "leader. That is the tendency the project set out to test.",
-       size=14.5, color=INK2)
+       "leader.\nThat is the tendency the project set out to test.",
+       size=12.5, color=INK2, space=3)
 
     # 11 ── inversion -----------------------------------------------------
     s = blank(prs); header(s, "Evidence 1 — the scores invert",
@@ -412,28 +483,31 @@ def build():
          "bandwidth offset, which shortens it to 0.29 s. Reading the "
          "reference beat guessing from the paper."),
         ("Extraction ran 5× too slow",
+         # explicit break: left to wrap, this line strands "min." on its own
          "NumPy spawned BLAS threads inside all 16 worker processes, "
-         "oversubscribing 20 cores. Pinning each worker to one thread: "
+         "oversubscribing 20 cores.\nPinning each worker to one thread: "
          "16 → 85 clips/s, 2.7 h → 35 min."),
         ("The GMM baseline was computationally infeasible",
          "512 components over millions of frames is hours in scikit-learn. "
          "Reimplementing EM on the GPU: 10 iterations in 0.9 s — same "
          "algorithm, same components, different arithmetic."),
         ("Runs kept dying silently",
-         "16 GB RAM with 28 GB of features in page cache. Fixed by streaming "
-         "audio from parquet in blocks instead of loading whole splits, and "
-         "isolating each stage in its own process."),
+         "16 GB RAM with tens of gigabytes of features in page cache. Fixed "
+         "by streaming audio from parquet in blocks instead of loading whole "
+         "splits, and isolating each stage in its own process."),
     ]
     for i, (t, b) in enumerate(items):
-        y = Inches(1.35 + i * 1.42)
-        tb(s, Inches(.7), y, Inches(11.9), Inches(.38), f"▸  {t}",
-           size=15.5, bold=True, color=NAVY)
-        tb(s, Inches(1.0), y + Inches(.4), Inches(11.5), Inches(.95), b,
-           size=12.5, color=INK2)
+        y = Inches(1.4 + i * 1.5)
+        tb(s, Inches(.7), y, Inches(11.9), Inches(.4), f"▸  {t}",
+           size=16, bold=True, color=NAVY)
+        tb(s, Inches(1.0), y + Inches(.42), Inches(11.5), Inches(1.0), b,
+           size=13, color=INK2, space=2)
 
     # 12 ── status ---------------------------------------------------------
+    # No summary callout under this table: the table IS the summary, and the
+    # rows are given room to breathe instead.
     s = blank(prs); header(s, "Work completed")
-    table(s, Inches(.7), Inches(1.4), Inches(11.9), Inches(3.2), [
+    table(s, Inches(.7), Inches(1.6), Inches(11.9), Inches(4.55), [
         ["Proposal commitment", "State"],
         ["Datasets downloaded and verified against official protocols",
          "Done — 0 mismatches / 121,461 clips"],
@@ -445,17 +519,7 @@ def build():
          "Done — Tier 1 EER 0.64%"],
         ["Tier 1 (in-domain, 13 unseen attacks)", "Done"],
         ["Tier 2 (In-the-Wild) — the bonus for this checkpoint", "Done"],
-    ], col_w=[Inches(7.4), Inches(4.5)], size=12.5)
-    callout(s, Inches(.7), Inches(4.95), Inches(11.9), Inches(1.95),
-            "The promise for this checkpoint was a baseline-validated "
-            "classical model plus preliminary in-domain modern results.\n"
-            "Delivered that — and the modern results are final rather than "
-            "preliminary.\n"
-            "Tier 2 was not due until 10–18 October and is also done, so the "
-            "in-domain versus real-world gap is already\nmeasured for every "
-            f"one of the {n_systems} systems, with bootstrap confidence "
-            "intervals on each.",
-            accent=GREEN, size=13.5)
+    ], col_w=[Inches(7.4), Inches(4.5)], size=13.5, head_size=13.5)
 
     # 13 ── remaining work --------------------------------------------------
     s = blank(prs); header(s, "Remaining work and expected outcomes",
@@ -478,17 +542,13 @@ def build():
          "directly. Deliverable: a three-tier benchmark with an "
          "evidence-backed explanation of which paradigm degrades less and "
          "why.", GREEN)]):
-        y = Inches(1.95 + i * 1.6)
+        y = Inches(2.05 + i * 1.72)
         tb(s, Inches(.7), y, Inches(2.2), Inches(.4), when, size=14,
            bold=True, color=col)
         tb(s, Inches(2.9), y, Inches(9.7), Inches(.4), what, size=14,
            bold=True, color=INK)
-        tb(s, Inches(2.9), y + Inches(.42), Inches(9.7), Inches(1.0),
-           outcome, size=12.5, color=INK2)
-    callout(s, Inches(.7), Inches(6.75), Inches(11.9), Inches(.65),
-            "Tier 3 is inference-only on models that are already trained — "
-            "no retraining, roughly one session of compute.",
-            accent=GREEN, size=13, bold_first=False)
+        tb(s, Inches(2.9), y + Inches(.44), Inches(9.7), Inches(1.1),
+           outcome, size=13, color=INK2)
 
     # 17 ── close ---------------------------------------------------------
     s = blank(prs); bg(s, NAVY)

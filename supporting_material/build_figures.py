@@ -35,6 +35,9 @@ LABEL = {"frame-GMM": "Frame-level GMM (official baseline recipe)",
          "pooled-GMM": "Pooled GMM (proposal configuration)",
          "pooled-SVM": "Pooled SVM (proposal configuration)",
          "wav2vec2": "wav2vec2-base (modern, 70%)"}
+# short forms for axis ticks, where the parenthetical in LABEL does not fit
+SHORT = {"frame-GMM": "Frame-level GMM", "pooled-GMM": "Pooled GMM",
+         "pooled-SVM": "Pooled SVM", "wav2vec2": "wav2vec2-base"}
 
 
 def load():
@@ -173,6 +176,98 @@ def fig_inversion(cls):
     plt.close(fig)
 
 
+def fig_family(rows):
+    """Mean Tier-2 EER per model family, with every member system drawn on
+    its own row so the within-family spread stays visible."""
+    fam = {}
+    for r in rows:
+        fam.setdefault(r["model"], []).append(r["t2"])
+    order = sorted(fam, key=lambda m: float(np.mean(fam[m])))
+
+    fig, ax = plt.subplots(figsize=(6.6, 3.6))
+    ax.axvline(50, color=CRIT, ls="--", lw=1.4, zorder=1)
+    ax.text(51.5, -0.62, "50% = chance", color=CRIT, fontsize=8.5,
+            fontweight="bold", va="center")
+    for i, m in enumerate(order):
+        v = np.array(fam[m], dtype=float)
+        c, mu = COLOR[m], float(v.mean())
+        ax.barh(i, mu, height=.5, color=c, alpha=.20, lw=0, zorder=2)
+        if v.size > 1:
+            ax.plot([v.min(), v.max()], [i, i], color=c, lw=1.5, alpha=.8,
+                    zorder=3)
+        ax.scatter(v, np.full(v.size, i), s=40, facecolor=SURFACE,
+                   edgecolor=c, lw=1.7, zorder=4)
+        ax.scatter([mu], [i], marker="D", s=44, color=c, zorder=5)
+        ax.annotate(f"{mu:.2f}%", (mu, i), xytext=(0, 12),
+                    textcoords="offset points", ha="center", va="bottom",
+                    fontsize=9, fontweight="bold", color=INK)
+    ax.set_yticks(range(len(order)))
+    ax.set_yticklabels([f"{SHORT[m]}\nn = {len(fam[m])}" for m in order],
+                       fontsize=9)
+    ax.set_xlim(0, 100); ax.set_ylim(-0.85, len(order) - 0.3)
+    ax.set_xlabel("Tier 2 (In-the-Wild) EER (%)\n"
+                  "bar + ◆ = family mean      ○ = individual system",
+                  fontsize=9, color=INK2)
+    ax.set_title("Model family, not lab rank, sets wild-domain behaviour",
+                 fontsize=10.5, color=INK)
+    ax.grid(axis="x", color=GRID, lw=.9); ax.set_axisbelow(True)
+    for s in ("top", "right", "left"):
+        ax.spines[s].set_visible(False)
+    ax.spines["bottom"].set_color(BASELINE)
+    ax.tick_params(colors=MUTED, length=0)
+    for t in ax.get_yticklabels():
+        t.set_color(INK)
+    fig.tight_layout()
+    fig.savefig(FIGS / "family.png", dpi=170, facecolor=SURFACE)
+    plt.close(fig)
+
+
+def fig_validation(cls):
+    """The baseline reproduction: both frame-level CQCC GMMs against the
+    published ASVspoof 2019 LA baseline EER."""
+    base = [r for r in cls if r.get("published_eer")]
+    base.sort(key=lambda r: -r["tiers"]["eval"]["eer"])     # CQCC-30 first
+    pub = base[0]["published_eer"]
+
+    # Horizontal bars: the two gaps are 0.6 and 1.7 points on a ~10-point
+    # axis, so the annotations need the long dimension to sit in.
+    fig, ax = plt.subplots(figsize=(5.8, 2.9))
+    ys = np.arange(len(base), dtype=float)[::-1]     # CQCC-30 on top
+    ax.axvline(pub, color=NAVY, ls="--", lw=1.6, zorder=4)
+    ax.text(pub - .25, len(base) - .38, f"published baseline  {pub:.2f}%",
+            ha="right", va="center", fontsize=9, fontweight="bold",
+            color=NAVY, zorder=5)
+    for y, r in zip(ys, base):
+        v = r["tiers"]["eval"]["eer"]
+        ax.barh(y, v, height=.42, color=S1, alpha=.9, lw=0, zorder=3)
+        ax.text(v - .3, y, f"{v:.2f}%", ha="right", va="center", fontsize=10,
+                fontweight="bold", color=SURFACE, zorder=5)
+        ax.annotate("", xy=(v, y + .35), xytext=(pub, y + .35),
+                    arrowprops=dict(arrowstyle="<->", color=S3, lw=1.5),
+                    zorder=5)
+        # U+2212 so the gap reads as a minus sign, not a hyphen
+        gap = f"{v - pub:+.2f} pp".replace("-", "−")
+        ax.text(pub + .3, y + .35, gap, ha="left", va="center", fontsize=9.5,
+                fontweight="bold", color=S3, zorder=5)
+    ax.set_yticks(ys)
+    ax.set_yticklabels([f"{r['feature'][:4].upper()}-{r['feature'][4:]}\n"
+                        "frame-level GMM" for r in base], fontsize=9)
+    ax.set_ylim(-.55, len(base) - .2)
+    ax.set_xlim(0, pub * 1.42)
+    ax.set_xlabel("Tier 1 EER (%)   — lower is better", fontsize=9.5,
+                  color=INK2)
+    ax.set_title("Reproducing the published CQCC-GMM baseline",
+                 fontsize=10.5, color=INK)
+    ax.grid(axis="x", color=GRID, lw=.9); ax.set_axisbelow(True)
+    for s in ("top", "right", "left"):
+        ax.spines[s].set_visible(False)
+    ax.spines["bottom"].set_color(BASELINE)
+    ax.tick_params(colors=MUTED, labelsize=9, length=0)
+    for t in ax.get_yticklabels():
+        t.set_color(INK)
+    fig.tight_layout()
+    fig.savefig(FIGS / "validation.png", dpi=170, facecolor=SURFACE)
+    plt.close(fig)
 
 
 def fig_pipeline():
@@ -223,6 +318,8 @@ if __name__ == "__main__":
     fig_dumbbell(rows)
     fig_scatter(rows)
     fig_inversion(cls)
+    fig_family(rows)
+    fig_validation(cls)
     print("figures ->", FIGS)
     for p in sorted(FIGS.glob("*.png")):
         print(f"   {p.name}")

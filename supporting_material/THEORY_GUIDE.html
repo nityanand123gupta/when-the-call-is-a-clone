@@ -1,14 +1,61 @@
-<!DOCTYPE html><html><head><meta charset='utf-8'><title>THEORY_GUIDE</title><style>body{font-family:Georgia,serif;max-width:860px;margin:0 auto;padding:40px 28px;line-height:1.62;color:#1a1a1a}
-h1{font-size:27px;color:#10233d;border-bottom:2px solid #10233d;padding-bottom:8px}
-h2{font-size:21px;color:#10233d;margin-top:34px;border-bottom:1px solid #d8d8d8;padding-bottom:5px}
-h3{font-size:16.5px;color:#2a4a6d;margin-top:22px}
-table{border-collapse:collapse;width:100%;margin:14px 0;font-size:14px}
-th,td{border:1px solid #d8d8d8;padding:7px 10px;text-align:left}
-th{background:#10233d;color:#fff}
-tr:nth-child(even){background:#f7f7f5}
-code{background:#eef0f2;padding:1px 5px;border-radius:3px;font-size:13px}
-blockquote{border-left:4px solid #2a78d6;margin:14px 0;padding:8px 16px;background:#f3f6fa;font-style:normal}
-strong{color:#10233d}</style></head><body><h1>Theory Guide — everything behind this project</h1>
+<!DOCTYPE html><html><head><meta charset='utf-8'><title>THEORY_GUIDE</title><style>
+@page { size: A4; margin: 18mm 20mm; }
+
+body {
+  font-family: "Segoe UI", -apple-system, system-ui, sans-serif;
+  font-size: 10.5pt;
+  line-height: 1.45;
+  color: #1a1a1a;
+  margin: 0;
+}
+
+h1 {
+  font-size: 20pt; color: #10233d; margin: 0 0 4pt;
+  border-bottom: 2px solid #10233d; padding-bottom: 5pt;
+}
+h2 {
+  font-size: 14pt; color: #10233d; margin: 18pt 0 6pt;
+  border-bottom: 1px solid #d8d8d8; padding-bottom: 3pt;
+  page-break-after: avoid;
+}
+h3 { font-size: 11.5pt; color: #2a4a6d; margin: 12pt 0 4pt;
+     page-break-after: avoid; }
+h1 + p, h2 + p, h3 + p { margin-top: 0; }
+
+p { margin: 0 0 6pt; orphans: 3; widows: 3; }
+
+/* The notes are mostly bullet lists. Tight, hanging-indent, no gap before
+   the first item -- the heading above it is its label. */
+ul, ol { margin: 0 0 7pt; padding-left: 17pt; }
+li { margin: 0 0 2.5pt; }
+li > ul, li > ol { margin-top: 2.5pt; }
+
+table {
+  border-collapse: collapse; width: 100%; margin: 7pt 0 10pt;
+  font-size: 9pt; page-break-inside: avoid;
+}
+th, td { border: 1px solid #d8d8d8; padding: 3.5pt 6pt; text-align: left;
+         vertical-align: top; }
+th { background: #10233d; color: #fff; font-weight: 600; }
+tr:nth-child(even) { background: #f7f7f5; }
+
+code { background: #eef0f2; padding: 0.5pt 3pt; border-radius: 2px;
+       font-family: Consolas, "Courier New", monospace; font-size: 9pt; }
+pre { background: #f4f5f7; padding: 7pt 9pt; border-radius: 3px;
+      border-left: 3px solid #c3c2b7; font-size: 8.5pt; line-height: 1.35;
+      overflow-wrap: break-word; white-space: pre-wrap;
+      page-break-inside: avoid; }
+pre code { background: none; padding: 0; font-size: inherit; }
+
+blockquote {
+  border-left: 3px solid #2a78d6; margin: 7pt 0; padding: 5pt 11pt;
+  background: #f3f6fa; page-break-inside: avoid;
+}
+blockquote p { margin: 0; }
+
+hr { border: none; border-top: 1px solid #d8d8d8; margin: 14pt 0; }
+strong { color: #10233d; }
+</style></head><body><h1>Theory Guide — everything behind this project</h1>
 <p><em>Companion to the mid-evaluation deck. No code — concepts, reasoning, and the
 decisions we actually faced. Written so that reading this is enough to defend
 the project in a viva.</em></p>
@@ -44,13 +91,19 @@ detecting those traces.</p>
 <h3>1.2 Why this is not ordinary classification</h3>
 <p>Three things make it unusual, and all three shape the project:</p>
 <ol>
-<li><strong>The attacker moves.</strong> A detector is deployed against synthesis methods
+<li>
+<p><strong>The attacker moves.</strong> A detector is deployed against synthesis methods
    that did not exist at training time. Testing on attacks you trained on
-   measures memorisation, not detection.</li>
-<li><strong>The classes are wildly imbalanced.</strong> ASVspoof is about 9 spoof clips per
-   genuine one, because there are many attack algorithms and one reality.</li>
-<li><strong>The decision is a threshold on a score,</strong> not a hard label. In deployment
-   you choose where to sit on the security/convenience trade-off.</li>
+   measures memorisation, not detection.</p>
+</li>
+<li>
+<p><strong>The classes are wildly imbalanced.</strong> ASVspoof is about 9 spoof clips per
+   genuine one, because there are many attack algorithms and one reality.</p>
+</li>
+<li>
+<p><strong>The decision is a threshold on a score,</strong> not a hard label. In deployment
+   you choose where to sit on the security/convenience trade-off.</p>
+</li>
 </ol>
 <h3>1.3 ASVspoof</h3>
 <p>The standard benchmark series. We use <strong>ASVspoof 2019 Logical Access (LA)</strong> —
@@ -109,12 +162,18 @@ FAR falls and FRR rises; they cross exactly once. <strong>The EER is the rate at
 that crossing point.</strong></p>
 <p>Why it's the right metric here:</p>
 <ul>
-<li><strong>Threshold-free.</strong> It characterises the score's ranking quality, not one
-  operating point, so two systems are compared on discriminative power.</li>
-<li><strong>Insensitive to class priors.</strong> FAR and FRR are each normalised within
-  their own class, so the 9:1 imbalance does not bias it.</li>
-<li><strong>It is the field's convention</strong>, so our numbers are directly comparable to
-  published ones — which is what makes validation possible at all.</li>
+<li>
+<p><strong>Threshold-free.</strong> It characterises the score's ranking quality, not one
+  operating point, so two systems are compared on discriminative power.</p>
+</li>
+<li>
+<p><strong>Insensitive to class priors.</strong> FAR and FRR are each normalised within
+  their own class, so the 9:1 imbalance does not bias it.</p>
+</li>
+<li>
+<p><strong>It is the field's convention</strong>, so our numbers are directly comparable to
+  published ones — which is what makes validation possible at all.</p>
+</li>
 </ul>
 <p><strong>Intuition for the values.</strong> 0% = perfect separation. 50% = the score is
 uninformative, identical to a coin flip. <strong>Above 50% is the interesting case</strong>:
@@ -129,17 +188,23 @@ convention is what lets us check our implementation against published work.</p>
 </blockquote>
 <h3>2.3 Secondary metrics, and why each exists</h3>
 <ul>
-<li><strong>Precision / recall / F1 per class</strong> — the proposal flags class imbalance as
+<li>
+<p><strong>Precision / recall / F1 per class</strong> — the proposal flags class imbalance as
   a risk; per-class numbers expose a model that is quietly ignoring the
-  minority class.</li>
-<li><strong>Bootstrap confidence intervals</strong> — resample the test set with replacement
+  minority class.</p>
+</li>
+<li>
+<p><strong>Bootstrap confidence intervals</strong> — resample the test set with replacement
   many times, recompute the EER each time, and report the middle 95% of the
   resulting distribution. Answers: "if I'd drawn a different test set of this
-  size, how much would this number move?"</li>
-<li><strong>McNemar's test</strong> between two systems on the same clips — planned for the
+  size, how much would this number move?"</p>
+</li>
+<li>
+<p><strong>McNemar's test</strong> between two systems on the same clips — planned for the
   final evaluation, to check an EER gap is more than sampling noise. Two
   intervals that barely fail to overlap are not a substitute for a paired test,
-  because both are computed on the same clips and are therefore correlated.</li>
+  because both are computed on the same clips and are therefore correlated.</p>
+</li>
 </ul>
 <hr />
 <h2>Part 3 — Classical features: turning audio into vectors</h2>
@@ -147,18 +212,30 @@ convention is what lets us check our implementation against published work.</p>
 the frequency axis is divided up. That makes them a controlled comparison.</p>
 <h3>3.1 The shared pipeline</h3>
 <ol>
-<li><strong>Frame the signal.</strong> Speech is non-stationary over seconds but roughly
-   stationary over ~25 ms. Cut into overlapping short windows.</li>
-<li><strong>Spectrum.</strong> Fourier transform each frame; take the power spectrum.
-   Phase is discarded.</li>
-<li><strong>Filterbank.</strong> Collapse hundreds of frequency bins into a few dozen bands
-   by weighted averaging. <strong>This is the step that differs between families.</strong></li>
-<li><strong>Log.</strong> Take the logarithm of each band's energy. Two reasons: human
+<li>
+<p><strong>Frame the signal.</strong> Speech is non-stationary over seconds but roughly
+   stationary over ~25 ms. Cut into overlapping short windows.</p>
+</li>
+<li>
+<p><strong>Spectrum.</strong> Fourier transform each frame; take the power spectrum.
+   Phase is discarded.</p>
+</li>
+<li>
+<p><strong>Filterbank.</strong> Collapse hundreds of frequency bins into a few dozen bands
+   by weighted averaging. <strong>This is the step that differs between families.</strong></p>
+</li>
+<li>
+<p><strong>Log.</strong> Take the logarithm of each band's energy. Two reasons: human
    loudness perception is roughly logarithmic, and — more importantly — it
-   turns multiplication into addition, which sets up the next step.</li>
-<li><strong>DCT → cepstrum.</strong> Apply a discrete cosine transform across the frequency
-   axis. This is the clever part, explained below.</li>
-<li><strong>Deltas.</strong> Append first and second time-derivatives.</li>
+   turns multiplication into addition, which sets up the next step.</p>
+</li>
+<li>
+<p><strong>DCT → cepstrum.</strong> Apply a discrete cosine transform across the frequency
+   axis. This is the clever part, explained below.</p>
+</li>
+<li>
+<p><strong>Deltas.</strong> Append first and second time-derivatives.</p>
+</li>
 <li><strong>Pooling.</strong> Summarise the whole clip as the mean and standard deviation of
    each coefficient over time.</li>
 </ol>
@@ -174,10 +251,14 @@ quefrency — the pitch harmonics). Keeping the first ~20 coefficients keeps the
 envelope and discards pitch.</p>
 <p>Two side benefits that matter practically:</p>
 <ul>
-<li><strong>Decorrelation.</strong> Adjacent filterbank energies are highly correlated; DCT
+<li>
+<p><strong>Decorrelation.</strong> Adjacent filterbank energies are highly correlated; DCT
   coefficients much less so. This is precisely what makes a <strong>diagonal</strong>
-  covariance GMM a reasonable model later — see Part 4.</li>
-<li><strong>Compression.</strong> ~70 filter energies → 20 numbers.</li>
+  covariance GMM a reasonable model later — see Part 4.</p>
+</li>
+<li>
+<p><strong>Compression.</strong> ~70 filter energies → 20 numbers.</p>
+</li>
 </ul>
 <h3>3.3 MFCC — mel-frequency cepstral coefficients</h3>
 <p>Filterbank spaced on the <strong>mel scale</strong>: roughly linear below 1 kHz,
@@ -254,11 +335,15 @@ exactly the kind of feature that helps on a benchmark and betrays you off it.</p
 <p>This distinction drives a whole experimental decision, so it's worth being
 precise.</p>
 <ul>
-<li><strong>Frame-level</strong> — every ~10 ms frame is a separate observation. A 4-second
-  clip gives hundreds. The model sees fine temporal detail.</li>
-<li><strong>Clip-level (pooled)</strong> — collapse all frames into one vector per clip by
+<li>
+<p><strong>Frame-level</strong> — every ~10 ms frame is a separate observation. A 4-second
+  clip gives hundreds. The model sees fine temporal detail.</p>
+</li>
+<li>
+<p><strong>Clip-level (pooled)</strong> — collapse all frames into one vector per clip by
   taking the mean and standard deviation of each coefficient. A whole clip
-  becomes 120 numbers for a 20-coefficient feature (180 for CQCC-30).</li>
+  becomes 120 numbers for a 20-coefficient feature (180 for CQCC-30).</p>
+</li>
 </ul>
 <p>Pooling discards all temporal structure and keeps only "typical value" and
 "how much it varies". That's a drastic reduction — and in our results it is
@@ -279,10 +364,14 @@ speech look like in feature space".</p>
 which component generated each point would make fitting trivial, and knowing
 the components would make assignment trivial. EM alternates:</p>
 <ul>
-<li><strong>E-step</strong> — given current parameters, compute each point's <em>responsibility</em>
-  (soft, probabilistic assignment) to each component.</li>
-<li><strong>M-step</strong> — given responsibilities, update each component's weight, mean and
-  covariance as responsibility-weighted statistics.</li>
+<li>
+<p><strong>E-step</strong> — given current parameters, compute each point's <em>responsibility</em>
+  (soft, probabilistic assignment) to each component.</p>
+</li>
+<li>
+<p><strong>M-step</strong> — given responsibilities, update each component's weight, mean and
+  covariance as responsibility-weighted statistics.</p>
+</li>
 </ul>
 <p>Each iteration provably does not decrease the likelihood. It converges to a
 local optimum, so initialisation matters.</p>
@@ -329,12 +418,16 @@ products <em>in</em> that space directly. The <strong>RBF kernel</strong></p>
 similarity measure that decays with distance.</p>
 <p><strong>Two hyperparameters, both about complexity:</strong></p>
 <ul>
-<li><strong>C</strong> — penalty for misclassifying training points. Large C means fit the
+<li>
+<p><strong>C</strong> — penalty for misclassifying training points. Large C means fit the
   training data hard (risking overfitting); small C allows errors for a wider
-  margin.</li>
-<li><strong>γ</strong> — how far a single point's influence reaches. Large γ means tight,
+  margin.</p>
+</li>
+<li>
+<p><strong>γ</strong> — how far a single point's influence reaches. Large γ means tight,
   local decision regions that can wrap around individual points; small γ gives
-  smooth, broad boundaries.</li>
+  smooth, broad boundaries.</p>
+</li>
 </ul>
 <p>We tune both by grid search on the dev set. Note that the two CQCC SVMs were
 among the sharpest dev fitters (0.50% and 0.59%, behind only the frame-level
@@ -348,14 +441,22 @@ distinct from overfitting to individual training points.</p>
 learning</strong> builds a task out of unlabelled data itself.</p>
 <p><strong>wav2vec 2.0</strong> works like this:</p>
 <ol>
-<li>A convolutional encoder turns the raw waveform into ~20 ms frame
-   representations. (No hand-designed features — it learns its own front end.)</li>
-<li>Some frames are <strong>masked</strong>.</li>
-<li>A <strong>transformer</strong> reads the whole (partly masked) sequence and must identify
+<li>
+<p>A convolutional encoder turns the raw waveform into ~20 ms frame
+   representations. (No hand-designed features — it learns its own front end.)</p>
+</li>
+<li>
+<p>Some frames are <strong>masked</strong>.</p>
+</li>
+<li>
+<p>A <strong>transformer</strong> reads the whole (partly masked) sequence and must identify
    the correct representation for each masked position, distinguishing it from
-   distractors sampled elsewhere in the clip — a <strong>contrastive</strong> objective.</li>
-<li>Targets come from a learned, <strong>quantised</strong> codebook of discrete speech units,
-   which stops the model from cheating with continuous shortcuts.</li>
+   distractors sampled elsewhere in the clip — a <strong>contrastive</strong> objective.</p>
+</li>
+<li>
+<p>Targets come from a learned, <strong>quantised</strong> codebook of discrete speech units,
+   which stops the model from cheating with continuous shortcuts.</p>
+</li>
 </ol>
 <p>To solve this the model must learn phonetic structure, speaker characteristics,
 and channel properties — all without a single label. Pretrained on ~960 hours
@@ -472,11 +573,15 @@ perfectly predictive <em>on the training distribution</em> but is not the causal
 mechanism you intended.</p>
 <p>Here the shortcut is <strong>recording condition</strong>:</p>
 <ul>
-<li>In ASVspoof, genuine speech is clean studio recording; spoofed speech is
+<li>
+<p>In ASVspoof, genuine speech is clean studio recording; spoofed speech is
   synthesiser output. "Clean and well-recorded" therefore predicts "genuine"
-  almost perfectly.</li>
-<li>In the wild, genuine audio is noisy podcast and interview recordings, while
-  the fakes are polished TTS. <strong>The cue reverses.</strong></li>
+  almost perfectly.</p>
+</li>
+<li>
+<p>In the wild, genuine audio is noisy podcast and interview recordings, while
+  the fakes are polished TTS. <strong>The cue reverses.</strong></p>
+</li>
 </ul>
 <p>A model that learned the shortcut doesn't degrade to chance — it confidently
 produces the <em>opposite</em> answer. That is exactly what an EER of 85% means, and
@@ -484,13 +589,17 @@ why we verified the labels before believing it.</p>
 <h3>6.3 Does capacity predict fragility?</h3>
 <p>This is the part worth being able to argue:</p>
 <ul>
-<li>A <strong>512-component GMM</strong> and an <strong>RBF SVM</strong> both have enough flexibility to
+<li>
+<p>A <strong>512-component GMM</strong> and an <strong>RBF SVM</strong> both have enough flexibility to
   carve out the recording-condition structure in fine detail. They model the
-  shortcut well, so they fail hard when it inverts.</li>
-<li>The <strong>pooled GMM</strong> sees 120 numbers per clip with CQCC-20 or MFCC (180 with
+  shortcut well, so they fail hard when it inverts.</p>
+</li>
+<li>
+<p>The <strong>pooled GMM</strong> sees 120 numbers per clip with CQCC-20 or MFCC (180 with
   CQCC-30) — means and standard deviations, no temporal structure — and has
   only 8 components (16 for CQCC-30). It is too coarse to represent the
-  shortcut sharply, so it leans on cruder, more transferable cues.</li>
+  shortcut sharply, so it leans on cruder, more transferable cues.</p>
+</li>
 </ul>
 <p><strong>State this as an observed pattern, not a law.</strong> "Capacity" here means the
 flexibility of the decision function at a fixed feature set, not parameter
@@ -592,11 +701,15 @@ resolving those artifacts, so the prediction is that CQCC suffers most and
 MFCC least — a testable claim rather than a guess.</p>
 <h3>9.2 Known limitations</h3>
 <ul>
-<li><strong>In-the-Wild confounds two variables</strong> — unseen cloning tools <em>and</em> unseen
+<li>
+<p><strong>In-the-Wild confounds two variables</strong> — unseen cloning tools <em>and</em> unseen
   recording conditions. Our evidence points at recording conditions, but the
   dataset cannot fully separate them. Tier 3 helps, because it changes the
-  channel while holding the cloning tools fixed.</li>
-<li><strong>One pretrained model, one seed.</strong> No variance estimate over training runs.</li>
+  channel while holding the cloning tools fixed.</p>
+</li>
+<li>
+<p><strong>One pretrained model, one seed.</strong> No variance estimate over training runs.</p>
+</li>
 <li><strong>Tier 3 telephony, McNemar significance testing, the feature ablation,
   t-SNE of the embeddings, and attention inspection on misclassified clips</strong>
   are all still to come; this covers the work through Tier 2.</li>

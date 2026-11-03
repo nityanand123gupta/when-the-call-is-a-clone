@@ -1,11 +1,11 @@
 # Presentation Notes — what to say, slide by slide
 
-**Deck:** `mid_eval_presentation.pptx` — 15 slides, 15 pages in the PDF.
+**Deck:** `mid_eval_presentation.pptx` — 16 slides, 16 pages in the PDF.
 **Target:** 10–12 minutes of speaking, leaving room for questions.
-The per-slide timings below sum to **11m30s**, which sits inside that target with
+The per-slide timings below sum to **11m40s**, which sits inside that target with
 a margin for pauses.
 
-If you get cut short, **slides 7, 8, 9 and 10 are the ones that must survive** —
+If you get cut short, **slides 7, 8, 10 and 11 are the ones that must survive** —
 validation, results, the finding, and the explanation. Everything else is
 framing you can compress or skip.
 
@@ -15,10 +15,10 @@ framing you can compress or skip.
 
 | What was asked | Where it lands |
 |---|---|
-| Work completed so far | Slides 4–9, 13 |
+| Work completed so far | Slides 4–9, 14 |
 | Algorithms, models, techniques, implementation | Slides 5–7 |
-| Challenges faced and how they were addressed | Slide 12 |
-| Remaining work, future plans, expected outcomes | Slides 13–14 |
+| Challenges faced and how they were addressed | Slide 13 |
+| Remaining work, future plans, expected outcomes | Slides 14–15 |
 
 If the examiner works down that list, you can point at a slide for each.
 
@@ -78,7 +78,7 @@ and the explanation. Don't linger — fifteen seconds and move on.
 - *What was required by today?* A working, baseline-validated classical model
   plus *preliminary* in-domain modern results. I'll show at the end I'm past it.
 
-## Slide 2 — The problem *(~45s)*
+## Slide 2 — The problem *(~40s)*
 
 *(Source for the slide's figures: the FBI's Internet Crime Complaint Center —
 IC3 — Internet Crime Report, 2025 edition. Cite it by name if asked. IC3 does
@@ -144,7 +144,7 @@ measuring my own tuning, not the model's transfer.
 - *Did anything get fitted on In-the-Wild?* No. No training, no threshold
   tuning, no hyperparameter selection. Fully held out.
 
-## Slide 5 — Data and the evaluation tiers *(~50s)*
+## Slide 5 — Data and the evaluation tiers *(~45s)*
 
 **Say:** This is the slide that makes the generalisation test credible. Training:
 25,380 clips, six known attacks. Tier 1 is the official eval split — 71,237
@@ -174,7 +174,7 @@ audio; it can never silently give me bad ground truth.
 - *How is EER computed?* The official ASVspoof algorithm, not scikit-learn's
   ROC, so the numbers are directly comparable to published work.
 
-## Slide 6 — Methods and implementation *(~60s)*
+## Slide 6 — Methods and implementation *(~55s)*
 
 **Say:** The whole experiment in one view. Left, the classical arm: MFCC and
 CQCC, twenty cepstra plus delta and delta-delta, in two representations —
@@ -278,7 +278,36 @@ and fourth. Nothing else in the grid reorders like that.
   structure. Pooled CQCC-20 is 12.27%, frame-level 7.91% — expected direction.
   What *isn't* expected is what happens to those two in the wild. Next slide.
 
-## Slide 9 — The main finding *(~70s)* ⭐
+## Slide 9 — The same 10 systems, numerically *(~35s)*
+
+**Say:** The same data as numbers, because the chart shows the shape and this
+shows the values. Sorted by Tier 1 — so the lab ranking runs top to bottom,
+and the Tier 2 column deliberately does **not** follow it. That mismatch is
+the whole finding in one column.
+
+The three shaded rows are the systems that end above 50%. Those are not weak
+detectors, they are backwards ones. And read the Dev column against Tier 2:
+the two sharpest dev fitters, the frame-level GMMs at 0.04% and 0.21%, are
+two of the worst in the wild. Every Tier 2 figure carries a 95% bootstrap
+interval, all 1.3 points wide or narrower, so none of these gaps is sampling
+noise.
+
+Don't read the table aloud. Put it up, name the three shaded rows, point at
+the Dev-versus-Tier-2 contrast, and move on.
+
+**If asked:**
+- *Why is wav2vec2's Dev cell "n/a"?* The per-epoch history wasn't retained
+  with the checkpoint, so I won't quote a number I can't show. Tier 1 at 0.64%
+  is the honest in-domain figure and it's measured on 71,237 clips.
+- *Why sort by Tier 1 rather than Tier 2?* Because the question is whether lab
+  rank predicts real-world rank. Sorting by Tier 1 lets the examiner see for
+  themselves that it doesn't — sorting by Tier 2 would hide exactly that.
+- *Is 18.85 vs 19.85 a real difference?* The intervals are [18.41, 19.31] and
+  [19.41, 20.26]; they fail to overlap by about a tenth of a point. But both
+  are marginal intervals on the same clips, so the right instrument is a
+  paired test, and that is scheduled rather than done. I'm calling it parity.
+
+## Slide 10 — The main finding *(~70s)* ⭐
 
 **Say:** In the lab the modern model wins decisively — 0.64% against 7.91% for
 the strongest classical system, a factor of twelve. In the wild it doesn't win:
@@ -322,7 +351,7 @@ the audio stops being lab audio.
   probably push Tier 1 lower; my argument predicts that wouldn't help Tier 2.
   Limitation stated plainly: one pretrained model, one seed, no variance estimate.
 
-## Slide 10 — Why it happens: a domain cue, not a spoof cue *(~70s)* ⭐
+## Slide 11 — Why it happens: a domain cue, not a spoof cue *(~70s)* ⭐
 
 **Say:** My explanation is shortcut learning. In ASVspoof, genuine speech is
 clean studio recording and spoofed speech is synthesiser output, so "clean and
@@ -368,7 +397,7 @@ distribution.
   codecs, noise, reverberation — so "clean" stops predicting "genuine". I
   haven't shown that works; it's the stated next direction, not a result.
 
-## Slide 11 — Evidence: the scores invert *(~35s)*
+## Slide 12 — Evidence: the scores invert *(~35s)*
 
 **Say:** This is the evidence that the collapse is a real effect and not me
 mis-reading a number. One system — the pooled SVM on CQCC-30, the worst of the
@@ -403,7 +432,7 @@ In-the-Wild split exactly — 19,963 real, 11,816 cloned.
   Three of the ten systems invert in total — the two CQCC SVMs and the CQCC-30
   frame GMM at 55.0%.
 
-## Slide 12 — Difficulties, and what they taught us *(~45s)*
+## Slide 13 — Difficulties, and what they taught us *(~40s)*
 
 **Say:** Four on the slide; I'll take the first properly because it's the one I
 learned most from. **CQCC looked impossible.** A plain constant-Q filter at the
@@ -442,7 +471,7 @@ fixed by streaming from parquet in blocks rather than loading whole splits.
   correctness-of-input. The GPU EM is the same algorithm as scikit-learn's, and
   I validated it against the published baseline on slide 7.
 
-## Slide 13 — Work completed *(~45s)* ⭐
+## Slide 14 — Work completed *(~45s)* ⭐
 
 **Say:** The checkpoint promise against what's actually done. The promise for
 mid-eval was a working, baseline-validated classical model plus *preliminary*
@@ -476,7 +505,7 @@ on how many there are, which is why slide 7 comes before any results.
   what let me say which configuration the published number came from, rather
   than guessing (slide 7).
 
-## Slide 14 — Remaining work and expected outcomes *(~45s)* ⭐
+## Slide 15 — Remaining work and expected outcomes *(~40s)* ⭐
 
 **Name the next step yourself** rather than waiting to be asked.
 
@@ -516,7 +545,7 @@ shows the failure in the model's own representation rather than only in a score.
   argument narrows further. And if the inversion traced to a labelling artefact,
   slide 10 falls entirely — which is why I checked the counts first.
 
-## Slide 15 — Closing *(~20s)*
+## Slide 16 — Closing *(~20s)*
 
 **Say:** The question I set out with wasn't which model scores higher on a
 benchmark. It was whether either is ready for the way this fraud actually
