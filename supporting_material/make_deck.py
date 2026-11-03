@@ -768,22 +768,26 @@ def build():
        f"Scored on the {win['n_eval_clips']:,} eval clips where both runs "
        f"are defined; the windowed system is {fg_c30:.2f}% on the full "
        "split.", size=11.5, color=INK2)
+    # Sign matters here and has been wrong once: a LOWER EER is better, so
+    # native length beating the window means the window COSTS accuracy.
+    _delta = win["windowed_eer"] - win["fulllength_eer"]
     callout(s, Inches(9.35), Inches(2.3), Inches(3.25), Inches(1.5),
-            f"{win['fulllength_eer'] - win['windowed_eer']:.1f} points WORSE\n"
-            "without the window",
+            f"{abs(_delta):.1f} points "
+            f"{'BETTER' if _delta > 0 else 'WORSE'}\nwithout the window",
             accent=GREEN, size=16)
     callout(s, Inches(.7), Inches(4.8), Inches(11.9), Inches(1.95),
-            "So the window is not doing the work — and the likely reason "
-            "runs the other way\n"
-            "A fixed-length window gives every clip the same number of "
-            "frames, so the per-frame average the score is built from is "
-            "always computed over the\nsame sample size. Native-length clips "
-            "average fewer frames "
-            f"({win['mean_frames_full']:.0f} against "
-            f"{win['mean_frames_windowed']}), and the short ones produce "
-            "noisy scores that the EER then pays for.\n"
-            "The control is reported here precisely because it could have "
-            "gone the other way and invalidated the validation.",
+            "So the window is not what beats the baseline — it is a cost I "
+            "pay for a fair comparison\n"
+            "Native-length audio is the better configuration, so the fixed "
+            "window cannot be what puts this implementation ahead of 9.57%. "
+            "The likely reason is\nsimple: the window crops every clip longer "
+            "than four seconds, and that discarded audio is evidence. "
+            f"Native clips average {win['mean_frames_full']:.0f} frames "
+            f"against the window's {win['mean_frames_windowed']}, but they "
+            "are real frames rather than repeats.\n"
+            "The window stays because both paradigms must see identical "
+            "input — and this control is reported precisely because it could "
+            "have gone the other way and invalidated the validation.",
             accent=BLUE, size=13)
 
     # 14 ── results -------------------------------------------------------
@@ -938,6 +942,7 @@ def build():
     sig_phrase = (f"Every one of the {len(mcnemar)}" if n_sig == len(mcnemar)
                   else f"{n_sig} of the {len(mcnemar)}")
     s = blank(prs)
+    n_mcnemar = len(prs.slides._sldIdLst)      # this slide's own number
     header(s, "Is the gap real? A paired test on every clip",
            "McNemar on the per-clip decisions of CQCC-20 pooled GMM and "
            "wav2vec2, In-the-Wild. Same clips, same labels, both systems "
@@ -1090,6 +1095,7 @@ def build():
     w2v_worst = min((100 * per_attack["wav2vec2"][a]["accuracy"], a)
                     for a in easy + list(hard))
     s = blank(prs)
+    n_perattack = len(prs.slides._sldIdLst)    # this slide's own number
     header(s, "What a single EER hides — accuracy per attack",
            "Share of each attack's clips correctly rejected, Tier 1. "
            "Red where the system is worse than a coin flip on that attack.")
@@ -1232,7 +1238,8 @@ def build():
         ("10–20 Nov", "Feature ablation",
          "Isolates what MFCC, CQCC and the delta coefficients each "
          "contribute. McNemar and the per-attack breakdown were on this "
-         "line in the proposal and are now done — slides 19 and 24.",
+         "line in the proposal and are now done — slides "
+         f"{n_mcnemar} and {n_perattack}.",
          ORANGE),
         ("20–30 Nov", "t-SNE of the embeddings, attention inspection, final "
          "report",
