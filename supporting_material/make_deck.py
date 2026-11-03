@@ -310,7 +310,48 @@ def build():
        "could never silently corrupt the ground truth.",
        size=13, color=INK2)
 
-    # 6 ── why these features ---------------------------------------------
+    # 6 ── the full experimental design ------------------------------------
+    s = blank(prs); header(s, "The experimental design — every cell is run",
+                           "3 feature families × 3 model configurations = 9 "
+                           "classical systems, plus wav2vec2. Nothing is "
+                           "sampled; the grid is complete.")
+    table(s, Inches(.7), Inches(1.75), Inches(11.9), Inches(2.0), [
+        ["Feature family", "Pooled GMM\n(proposal config)",
+         "Pooled SVM\n(proposal config)", "Frame-level GMM\n(baseline recipe)",
+         "Systems"],
+        ["MFCC — 20 cepstra, mel spacing", "✓", "✓", "✓", "3"],
+        ["CQCC-20 — 20 cepstra, variable-Q", "✓", "✓", "✓", "3"],
+        ["CQCC-30 — 30 cepstra, variable-Q", "✓", "✓", "✓", "3"],
+        ["wav2vec2-base — learned, 94.4 M params",
+         "no hand-designed", "feature: the model", "learns its own", "1"],
+    ], col_w=[Inches(3.9), Inches(2.3), Inches(2.3), Inches(2.4),
+              Inches(1.0)], size=12, head_size=11.5, left_cols=(0,))
+
+    tb(s, Inches(.7), Inches(4.0), Inches(11.9), Inches(.35),
+       "Every one of the 10 systems sees the same three splits, in the same "
+       "role, with the same 4-second windowing:",
+       size=13, bold=True, color=NAVY)
+    table(s, Inches(.7), Inches(4.45), Inches(11.9), Inches(1.9), [
+        ["Split", "Role", "Genuine", "Spoof", "Balance", "Used for"],
+        ["ASVspoof LA train", "Fit", "2,580", "22,800", "1 : 8.8",
+         "Fit GMMs / SVMs; fine-tune wav2vec2"],
+        ["ASVspoof LA dev", "Tune", "2,548", "22,296", "1 : 8.8",
+         "Component counts, C and gamma, epoch choice"],
+        ["ASVspoof LA eval", "Tier 1", "7,355", "63,882", "1 : 8.7",
+         "Scored once — 13 unseen attacks"],
+        ["In-the-Wild", "Tier 2", "19,963", "11,816", "1.7 : 1",
+         "Scored once — never used for any choice"],
+    ], col_w=[Inches(2.5), Inches(1.1), Inches(1.1), Inches(1.1),
+              Inches(1.2), Inches(4.9)], size=12, head_size=11.5,
+       left_cols=(0, 1, 5))
+    tb(s, Inches(.7), Inches(6.55), Inches(11.9), Inches(.6),
+       "Note the balance inverts between the tiers — about 9 spoofed clips "
+       "per genuine one in ASVspoof, and 1.7 genuine per spoofed in the "
+       "wild.\nThat is one more reason the metric has to be EER, which is "
+       "computed within each class and so does not move with the prior.",
+       size=12.5, color=INK2)
+
+    # 7 ── why these features ---------------------------------------------
     s = blank(prs); header(s, "Why these features — hearing vs. artifacts")
     tb(s, Inches(.7), Inches(1.18), Inches(11.9), Inches(.5),
        "The classical arm has to pick a filterbank first. That single choice "
