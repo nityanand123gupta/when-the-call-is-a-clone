@@ -572,7 +572,75 @@ def build():
             "function, so any difference is the method, not the pipeline",
             accent=BLUE, size=12.5)
 
-    # 13 ── hyperparameters, chosen on dev ---------------------------------
+    # 13 ── what was tried, and what it settled ----------------------------
+    s = blank(prs)
+    header(s, "What was tried, and what each attempt settled",
+           "Not a list of options weighed on paper — each row is something "
+           "that was actually run, and the measurement that decided it")
+    table(s, Inches(.6), Inches(1.5), Inches(12.1), Inches(4.9), [
+        ["Decision", "What was tried", "What settled it", "Chosen"],
+        ["Low-frequency transform",
+         "Plain constant-Q, then variable-Q with a γ bandwidth offset",
+         "A constant-Q filter at fmin = 15.6 Hz is 8.8 s long; the clips are "
+         "4 s, so it cannot be evaluated at all. γ shortens it to 0.29 s.",
+         "Variable-Q"],
+        ["Filterbank spacing",
+         "Mel (MFCC) and variable-Q (CQCC), same classifier and audio",
+         "Frame-level Tier 1: CQCC-20 7.91% against MFCC 13.57%. The only "
+         "thing changed is the filterbank.",
+         "Both kept —\nthe contrast is\nthe experiment"],
+        ["Clip representation",
+         "Mean/std pooled per clip, and frame-level",
+         "512 components cannot be fitted to 2,580 pooled vectors, so only "
+         "frame-level reproduces the published figure. Pooled is what the "
+         "proposal specifies.",
+         "Both kept"],
+        ["GMM covariance",
+         "Diagonal; full-covariance costed out",
+         "The DCT already decorrelates the filterbank energies. Full "
+         "covariance is ~2.1 M parameters per model against 46,000, and goes "
+         "singular on sparsely-occupied components.",
+         "Diagonal"],
+        ["GMM implementation",
+         "scikit-learn, then EM rewritten in PyTorch on the GPU",
+         "512 components over millions of frames is hours in scikit-learn "
+         "and 0.9 s for ten iterations on the GPU. Same algorithm, same "
+         "result, different arithmetic.",
+         "GPU EM"],
+        ["Padding short clips",
+         "Silence padding, then repeat padding",
+         "A silent tail is itself a learnable pattern that correlates with "
+         "clip length — it would hand the model a cue created by my own "
+         "pipeline.",
+         "Repeat pad"],
+        ["Clip length",
+         "Fixed 4-second window, and native-length audio",
+         f"Controlled directly: native length reaches "
+         f"{win['fulllength_eer']:.2f}% against "
+         f"{win['windowed_eer']:.2f}% windowed, so the window costs about "
+         f"{win['windowed_eer'] - win['fulllength_eer']:.1f} points rather "
+         f"than buying them.",
+         "4 s, and the\ncontrol reported"],
+        ["Audio source",
+         "Edinburgh origin server, then a HuggingFace parquet mirror",
+         "The origin served at ~0.08 MB/s. The mirror was verified "
+         "clip-by-clip against the official protocol: 0 mismatches across "
+         "121,461 clips.",
+         "Mirror, verified"],
+        ["Extraction threading",
+         "Default BLAS threads, then one thread pinned per worker",
+         "16 workers each spawning a thread pool oversubscribed 20 cores: "
+         "16 clips/s. Pinning before importing numpy gave 85 clips/s.",
+         "Pinned, 1 thread"],
+    ], col_w=[Inches(2.0), Inches(3.0), Inches(5.3), Inches(1.8)],
+       size=10, head_size=11, left_cols=(0, 1, 2, 3))
+    tb(s, Inches(.6), Inches(6.55), Inches(12.1), Inches(.5),
+       "Where a row says “both kept”, that is the experiment rather than "
+       "indecision — the proposal asks for two classical configurations, and "
+       "only one of them can validate against a published number.",
+       size=12, color=INK2)
+
+    # 14 ── hyperparameters, chosen on dev ---------------------------------
     hp_path = RESULTS / "hyperparam_sweep.json"
     hp = json.load(open(hp_path)) if hp_path.exists() else None
     if hp:
