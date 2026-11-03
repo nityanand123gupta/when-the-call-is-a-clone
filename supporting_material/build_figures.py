@@ -27,6 +27,7 @@ NAVY = "#10233d"
 SURFACE = "#fcfcfb"
 INK, INK2, MUTED = "#0b0b0b", "#52514e", "#898781"
 GRID, BASELINE = "#e1e0d9", "#c3c2b7"
+WHITE_ = "#ffffff"
 S1, S2, S3, S4 = "#2a78d6", "#eb6834", "#1baf7a", "#4a3aa7"
 CRIT = "#d03b3b"
 
@@ -270,6 +271,152 @@ def fig_validation(cls):
     plt.close(fig)
 
 
+# --------------------------------------------------------------------------
+# Figures built from the saved per-clip score arrays. Nothing is retrained;
+# these are different views of results that already exist.
+# --------------------------------------------------------------------------
+TAG = {"pooled-GMM": "pooledgmm", "pooled-SVM": "pooledsvm",
+       "frame-GMM": "framegmm"}
+
+
+def _scores(r, tier):
+    f = (RESULTS / f"scores_w2v2_{tier}.npy" if r["model"] == "wav2vec2"
+         else RESULTS / f"scores_{TAG[r['model']]}_{r['feature']}_{tier}.npy")
+    return np.load(f) if f.exists() else None
+
+
+def _labels(tier):
+    import sys
+    sys.path.insert(0, str(PROJECT / "src"))
+    from data import ASVspoofSplit, InTheWild
+    return (InTheWild().labels if tier == "itw"
+            else ASVspoofSplit("eval", lazy=True).labels)
+
+
+def fig_det(rows):
+    """DET curves -- the standard anti-spoofing plot.
+
+    The EER is one point on this curve (where the two error rates cross).
+    Plotting the whole curve shows the trade-off at every other operating
+    point, which a single EER hides.
+    """
+    import sys
+    sys.path.insert(0, str(PROJECT / "src"))
+    from metrics import compute_det_curve
+
+    y = _labels("itw")
+    fig, axes = plt.subplots(1, 2, figsize=(11.6, 4.9))
+    for ax, tier, title in ((axes[0], "eval", "Tier 1 — lab benchmark"),
+                            (axes[1], "itw", "Tier 2 — real-world audio")):
+        lab = _labels(tier)
+        for r in sorted(rows, key=lambda r: r["t2"]):
+            s = _scores(r, tier)
+            if s is None:
+                continue
+            frr, far, _ = compute_det_curve(s[lab == 0], s[lab == 1])
+            ax.plot(100 * far, 100 * frr, lw=1.5, alpha=.85,
+                    color=COLOR.get(r["model"], MUTED))
+        ax.plot([0, 100], [0, 100], ls=":", lw=1, color=BASELINE)
+        ax.set_xlim(0, 60); ax.set_ylim(0, 60)
+        ax.set_xlabel("False acceptance rate (%)", fontsize=9.5, color=INK2)
+        ax.set_title(title, fontsize=11, color=INK)
+        ax.grid(color=GRID, lw=.7); ax.set_axisbelow(True)
+        for sp in ("top", "right"):
+            ax.spines[sp].set_visible(False)
+        ax.tick_params(colors=MUTED, labelsize=8.5)
+    axes[0].set_ylabel("False rejection rate (%)", fontsize=9.5, color=INK2)
+    # The diagonal gets a legend entry rather than an in-axes label: at this
+    # zoom every corner of the right panel already has a curve running
+    # through it, so floating text lands on top of the data.
+    handles = [plt.Line2D([], [], color=c, lw=2, label=k)
+               for k, c in COLOR.items()]
+    handles.append(plt.Line2D([], [], color=BASELINE, ls=":", lw=1.2,
+                              label="EER line (FRR = FAR)"))
+    fig.legend(handles=handles, loc="lower center", ncol=5, frameon=False,
+               fontsize=9, bbox_to_anchor=(.5, -.03))
+    fig.suptitle("Every operating point, not just the EER", fontsize=12,
+                 color=INK, y=1.0)
+    fig.tight_layout()
+    fig.savefig(FIGS / "det.png", dpi=170, facecolor=SURFACE,
+                bbox_inches="tight")
+    plt.close(fig)
+
+
+def fig_distributions(rows):
+    """Score distributions for the best and the worst system, side by side.
+
+    Same axes, same clips. The left panel separates; the right panel
+    separates just as cleanly in the wrong direction.
+    """
+    lab = _labels("itw")
+    best = min(rows, key=lambda r: r["t2"])
+    worst = max(rows, key=lambda r: r["t2"])
+    fig, axes = plt.subplots(1, 2, figsize=(11.6, 3.9))
+    for ax, r in ((axes[0], best), (axes[1], worst)):
+        s = _scores(r, "itw")
+        lo, hi = np.percentile(s, [0.5, 99.5])
+        bins = np.linspace(lo, hi, 55)
+        for cls, col, nm in ((0, S1, "truly real"), (1, S2, "truly cloned")):
+            ax.hist(s[lab == cls], bins=bins, alpha=.72, color=col,
+                    label=nm, lw=0)
+            ax.axvline(s[lab == cls].mean(), color=col, ls="--", lw=1.6)
+        inverted = s[lab == 1].mean() > s[lab == 0].mean()
+        ax.set_title(f"{name_of(r)} — {r['t2']:.1f}% EER"
+                     + ("   (inverted)" if inverted else "   (correct order)"),
+                     fontsize=10.5, color=CRIT if inverted else INK)
+        ax.set_xlabel("model score  →  “sounds real”", fontsize=9, color=INK2)
+        ax.set_yticks([]); ax.grid(axis="x", color=GRID, lw=.7)
+        ax.set_axisbelow(True)
+        for sp in ("top", "right", "left"):
+            ax.spines[sp].set_visible(False)
+        ax.tick_params(colors=MUTED, labelsize=8.5)
+    axes[0].legend(frameon=False, fontsize=9)
+    fig.tight_layout()
+    fig.savefig(FIGS / "distributions.png", dpi=170, facecolor=SURFACE,
+                bbox_inches="tight")
+    plt.close(fig)
+
+
+def fig_confusion(rows):
+    """Confusion matrices at each system's equal-error operating point."""
+    lab = _labels("itw")
+    import sys
+    sys.path.insert(0, str(PROJECT / "src"))
+    from metrics import compute_eer
+
+    pick = [min(rows, key=lambda r: r["t2"]),
+            [r for r in rows if r["model"] == "wav2vec2"][0],
+            max(rows, key=lambda r: r["t2"])]
+    fig, axes = plt.subplots(1, 3, figsize=(11.6, 3.5))
+    for ax, r in zip(axes, pick):
+        s = _scores(r, "itw")
+        _, thr = compute_eer(s, lab)
+        pred = np.where(s >= thr, 0, 1)
+        cm = np.array([[int(((pred == p) & (lab == a)).sum())
+                        for p in (0, 1)] for a in (0, 1)], dtype=float)
+        pct = 100 * cm / cm.sum(axis=1, keepdims=True)
+        ax.imshow(pct, cmap="Blues", vmin=0, vmax=100)
+        for i in range(2):
+            for j in range(2):
+                ax.text(j, i, f"{pct[i, j]:.1f}%\n{int(cm[i, j]):,}",
+                        ha="center", va="center", fontsize=9.5,
+                        color=WHITE_ if pct[i, j] > 55 else INK)
+        ax.set_xticks([0, 1]); ax.set_yticks([0, 1])
+        ax.set_xticklabels(["said real", "said cloned"], fontsize=8.5)
+        ax.set_yticklabels(["is real", "is cloned"], fontsize=8.5)
+        ax.set_title(f"{name_of(r)}\n{r['t2']:.1f}% EER", fontsize=10,
+                     color=INK)
+        ax.tick_params(colors=MUTED, length=0)
+        for sp in ax.spines.values():
+            sp.set_visible(False)
+    fig.suptitle("Where the errors fall, at each system's equal-error point",
+                 fontsize=11.5, color=INK)
+    fig.tight_layout()
+    fig.savefig(FIGS / "confusion.png", dpi=170, facecolor=SURFACE,
+                bbox_inches="tight")
+    plt.close(fig)
+
+
 def fig_pipeline():
     """Input -> two paradigms -> three tiers -> verdict."""
     fig, ax = plt.subplots(figsize=(12, 4.4))
@@ -320,6 +467,9 @@ if __name__ == "__main__":
     fig_inversion(cls)
     fig_family(rows)
     fig_validation(cls)
+    fig_det(rows)
+    fig_distributions(rows)
+    fig_confusion(rows)
     print("figures ->", FIGS)
     for p in sorted(FIGS.glob("*.png")):
         print(f"   {p.name}")

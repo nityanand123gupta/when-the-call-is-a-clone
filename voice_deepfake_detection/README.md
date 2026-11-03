@@ -73,9 +73,18 @@ coefficient count: 30 (29 + the 0th) tracks the published baseline far more
 closely than 20, which is evidence the official B01 system used 30.
 
 A control experiment rules out the 4-second window as an unfair advantage.
-Rebuilding the CQCC-30 GMM on **native-length audio**, scored on identical
-clips, gives **15.50%** against the windowed **8.95%** — removing the window
-makes results *worse*, so the close match to 9.57% is genuine.
+Rebuilding the CQCC-30 GMM on **native-length audio** and scoring the same
+71,237 clips gives **6.69%** against the windowed **8.97%**. The window *costs*
+2.3 points rather than buying them, so it is not what puts this implementation
+ahead of the published 9.57%.
+
+*(An earlier version of this control reported the opposite. Its clip-selection
+step sorted the whole index array after shuffling it, which cancels the shuffle,
+so the native-length model was fit on clips in file order while the windowed
+model it was compared against used a random subset — and it only covered 66% of
+the eval split. The bug is fixed in `windowing_control.py` and the numbers above
+come from a clean re-run on the full split. The conclusion survived; the figures
+moved a long way.)*
 
 ---
 
@@ -260,7 +269,7 @@ checks.
 6. **`windowing_control.py`** — a control: both frame-level CQCC GMMs beat their
    published figure, so this rebuilds one on **native-length** audio to test
    whether the 4-second window was flattering us. It wasn't — without the window
-   the EER gets *worse* (15.50% vs 8.95%).
+   the EER *improves* to 6.69% from 8.97%, so the window is a cost, not a cheat.
 
 The HTML report is built separately by `supporting_material/make_report.py`,
 which is not part of the research pipeline.

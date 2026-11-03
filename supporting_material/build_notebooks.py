@@ -653,8 +653,16 @@ used 30.
 
 Both came in *better* than published, so that was tested rather than explained
 away — `src/windowing_control.py` rebuilt the CQCC-30 GMM on native-length
-audio. Without the 4-second window the EER gets **worse**, so the window was
-not flattering us."""),
+audio and scored the same clips. Without the 4-second window the EER *improves*,
+so the window is a cost rather than the thing beating the baseline.
+
+> The first run of this control said the opposite. Its clip selection shuffled
+> an index array and then sorted the whole thing, which cancels the shuffle — so
+> the native-length model was fit on clips in file order while the windowed
+> model used a random subset, and it covered only 66% of the eval split. Fixed,
+> re-run on all 71,237 clips, and the conclusion held while the numbers moved
+> a long way. Worth saying out loud: a control is only worth as much as the
+> care taken over the thing it is controlling for."""),
     code("""ctl = RESULTS / "fulllength_check_cqcc30.json"
 if ctl.exists():
     c = json.load(open(ctl))
