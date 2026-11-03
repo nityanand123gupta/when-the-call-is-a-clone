@@ -1,11 +1,11 @@
 {
   "kind": "cqcc30",
-  "windowed_eer": 8.946389271187245,
+  "windowed_eer": 8.973140505849809,
   "windowed_eer_full_split": 8.973140505849809,
-  "fulllength_eer": 15.502503852554215,
+  "fulllength_eer": 6.687545683257653,
   "published_eer": 9.57,
-  "n_eval_clips": 47360,
+  "n_eval_clips": 71237,
   "mean_frames_windowed": 251,
-  "mean_frames_full": 194.37290962837838,
+  "mean_frames_full": 194.73450594494435,
   "n_components": 512
 }

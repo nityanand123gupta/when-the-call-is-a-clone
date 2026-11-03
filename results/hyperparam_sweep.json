@@ -1,0 +1,288 @@
+{
+  "pooled_gmm": {
+    "mfcc": {
+      "points": [
+        {
+          "n_components": 1,
+          "dev_eer": 18.17687412797362
+        },
+        {
+          "n_components": 2,
+          "dev_eer": 16.478661722203164
+        },
+        {
+          "n_components": 4,
+          "dev_eer": 18.13034023744465
+        },
+        {
+          "n_components": 8,
+          "dev_eer": 15.388755485633848
+        },
+        {
+          "n_components": 16,
+          "dev_eer": 16.129375903710823
+        },
+        {
+          "n_components": 32,
+          "dev_eer": 16.091812232055197
+        }
+      ],
+      "best": {
+        "n_components": 8,
+        "dev_eer": 15.388755485633848
+      }
+    },
+    "cqcc20": {
+      "points": [
+        {
+          "n_components": 1,
+          "dev_eer": 13.849767985359252
+        },
+        {
+          "n_components": 2,
+          "dev_eer": 7.6921351880985895
+        },
+        {
+          "n_components": 4,
+          "dev_eer": 5.220223802032198
+        },
+        {
+          "n_components": 8,
+          "dev_eer": 3.413805490731525
+        },
+        {
+          "n_components": 16,
+          "dev_eer": 3.9598798863753504
+        },
+        {
+          "n_components": 32,
+          "dev_eer": 3.4934179434794537
+        }
+      ],
+      "best": {
+        "n_components": 8,
+        "dev_eer": 3.413805490731525
+      }
+    },
+    "cqcc30": {
+      "points": [
+        {
+          "n_components": 1,
+          "dev_eer": 10.47576872100169
+        },
+        {
+          "n_components": 2,
+          "dev_eer": 5.611558401616836
+        },
+        {
+          "n_components": 4,
+          "dev_eer": 3.2966293663279673
+        },
+        {
+          "n_components": 8,
+          "dev_eer": 1.7223207491160741
+        },
+        {
+          "n_components": 16,
+          "dev_eer": 1.2182951345645487
+        },
+        {
+          "n_components": 32,
+          "dev_eer": 1.7268058585527446
+        }
+      ],
+      "best": {
+        "n_components": 16,
+        "dev_eer": 1.2182951345645487
+      }
+    }
+  },
+  "pooled_svm": {
+    "mfcc": {
+      "points": [
+        {
+          "C": 1.0,
+          "gamma": "scale",
+          "dev_eer": 11.422832473917735
+        },
+        {
+          "C": 1.0,
+          "gamma": "0.001",
+          "dev_eer": 12.765019786545151
+        },
+        {
+          "C": 1.0,
+          "gamma": "0.01",
+          "dev_eer": 11.267837870248233
+        },
+        {
+          "C": 10.0,
+          "gamma": "scale",
+          "dev_eer": 12.41785585801655
+        },
+        {
+          "C": 10.0,
+          "gamma": "0.001",
+          "dev_eer": 12.253567574049645
+        },
+        {
+          "C": 10.0,
+          "gamma": "0.01",
+          "dev_eer": 12.098572970380141
+        },
+        {
+          "C": 100.0,
+          "gamma": "scale",
+          "dev_eer": 12.746432425950355
+        },
+        {
+          "C": 100.0,
+          "gamma": "0.001",
+          "dev_eer": 12.746432425950355
+        },
+        {
+          "C": 100.0,
+          "gamma": "0.01",
+          "dev_eer": 12.58214414198345
+        }
+      ],
+      "best": {
+        "C": 1.0,
+        "gamma": "0.01",
+        "dev_eer": 11.267837870248233
+      }
+    },
+    "cqcc20": {
+      "points": [
+        {
+          "C": 1.0,
+          "gamma": "scale",
+          "dev_eer": 0.9671423432066195
+        },
+        {
+          "C": 1.0,
+          "gamma": "0.001",
+          "dev_eer": 1.7699964024463368
+        },
+        {
+          "C": 1.0,
+          "gamma": "0.01",
+          "dev_eer": 0.9671423432066195
+        },
+        {
+          "C": 10.0,
+          "gamma": "scale",
+          "dev_eer": 0.6664468161650079
+        },
+        {
+          "C": 10.0,
+          "gamma": "0.001",
+          "dev_eer": 1.5778270775872405
+        },
+        {
+          "C": 10.0,
+          "gamma": "0.01",
+          "dev_eer": 0.6664468161650079
+        },
+        {
+          "C": 100.0,
+          "gamma": "scale",
+          "dev_eer": 0.6664468161650079
+        },
+        {
+          "C": 100.0,
+          "gamma": "0.001",
+          "dev_eer": 1.2864252308430266
+        },
+        {
+          "C": 100.0,
+          "gamma": "0.01",
+          "dev_eer": 0.6664468161650079
+        }
+      ],
+      "best": {
+        "C": 10.0,
+        "gamma": "scale",
+        "dev_eer": 0.6664468161650079
+      }
+    },
+    "cqcc30": {
+      "points": [
+        {
+          "C": 1.0,
+          "gamma": "scale",
+          "dev_eer": 0.9857297038014152
+        },
+        {
+          "C": 1.0,
+          "gamma": "0.001",
+          "dev_eer": 1.168605348363113
+        },
+        {
+          "C": 1.0,
+          "gamma": "0.01",
+          "dev_eer": 1.1314306271735222
+        },
+        {
+          "C": 10.0,
+          "gamma": "scale",
+          "dev_eer": 0.9671423432066195
+        },
+        {
+          "C": 10.0,
+          "gamma": "0.001",
+          "dev_eer": 1.1314306271735222
+        },
+        {
+          "C": 10.0,
+          "gamma": "0.01",
+          "dev_eer": 0.995023384098813
+        },
+        {
+          "C": 100.0,
+          "gamma": "scale",
+          "dev_eer": 0.9671423432066195
+        },
+        {
+          "C": 100.0,
+          "gamma": "0.001",
+          "dev_eer": 0.9671423432066195
+        },
+        {
+          "C": 100.0,
+          "gamma": "0.01",
+          "dev_eer": 0.995023384098813
+        }
+      ],
+      "best": {
+        "C": 10.0,
+        "gamma": "scale",
+        "dev_eer": 0.9671423432066195
+      }
+    }
+  },
+  "notes": {
+    "selection_split": "ASVspoof 2019 LA dev",
+    "why_dev": "dev holds the same six attacks as train, so it can choose but must not be reported as a result",
+    "gmm_grid": [
+      1,
+      2,
+      4,
+      8,
+      16,
+      32
+    ],
+    "gmm_cap_reason": "2,580 bonafide clips cap the usable component count for a pooled GMM",
+    "svm_grid_C": [
+      1.0,
+      10.0,
+      100.0
+    ],
+    "svm_grid_gamma": [
+      "scale",
+      "0.001",
+      "0.01"
+    ],
+    "svm_subsample": 6000
+  }
+}

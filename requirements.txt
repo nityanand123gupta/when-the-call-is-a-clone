@@ -1,5 +1,9 @@
 # Versions this project was actually developed and run against.
 #
+# This file covers the research project only. The scripts in
+# supporting_material/ that build the deck, report and documents have their
+# own requirements.txt — none of them are needed to reproduce the results.
+#
 # PyTorch: install the CUDA build first, from https://pytorch.org — the plain
 # PyPI wheel is CPU-only and wav2vec2 fine-tuning will be unusably slow.
 #   pip install torch --index-url https://download.pytorch.org/whl/cu130
@@ -11,15 +15,14 @@ huggingface-hub==1.29.0
 librosa==1.0.0             # VQT for CQCC, MFCC, STFT
 soundfile==0.14.0          # FLAC/WAV decoding
 pyarrow==25.0.1            # parquet-backed ASVspoof audio
-scikit-learn==1.9.0        # SVM, StandardScaler, t-SNE
-scipy==1.18.0              # DCT, spline, lfilter, significance tests
+scikit-learn==1.9.0        # RBF SVM, StandardScaler
+scipy==1.18.0              # DCT, cubic spline, rank correlation
 numpy==2.5.3
 
-matplotlib==3.11.1
-pandas==3.0.5
-psutil==7.2.2
+matplotlib==3.11.1         # figures inside the notebooks
+pandas==3.0.5              # results tables inside the notebooks
+psutil==7.2.2              # environment check in notebook 01
 
 # notebooks
-nbformat==5.11.1
 jupyter
 ipykernel

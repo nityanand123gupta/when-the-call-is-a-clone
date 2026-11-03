@@ -5,7 +5,7 @@
     python run_all.py --list       # show the stages without running them
 
 Each stage runs as its own subprocess. That is deliberate, not incidental:
-28 GB of cached features sit in the OS page cache on this machine, and
+Tens of gigabytes of cached features sit in the OS page cache, and
 running the heavy stages inside one long-lived process repeatedly exhausted
 RAM partway through. Separate processes release everything between stages.
 
@@ -13,7 +13,7 @@ Expected wall-clock from scratch, on the development machine
 (RTX 5060 8 GB, 20 cores, 16 GB RAM):
 
     verify            ~1 min    environment + dataset checks
-    extract          ~35 min    <- the long pole, writes 28 GB
+    extract          ~35 min    <- the long pole, writes 18 GB
     classical        ~12 min    GMMs and SVMs
     wav2vec2         ~45 min    fine-tune, then score Tier 1 and Tier 2
     report             <1 min   build the HTML report
@@ -38,10 +38,15 @@ FEATURES = ("mfcc", "cqcc20", "cqcc30")
 
 
 def features_cached():
-    need = [CACHE / f"{ds}_{sp}_{k}_pooled.npy"
+    # Both representations matter. The frame-level arrays are ~17.9 of the
+    # 18 GB, so they are the obvious thing to delete to reclaim disk - and
+    # checking only the pooled ones would report "cached" and then fail
+    # inside the classical stage.
+    need = [CACHE / f"{ds}_{sp}_{k}_{rep}.npy"
             for ds, sp in (("asv", "train"), ("asv", "dev"),
                            ("asv", "eval"), ("itw", "all"))
-            for k in FEATURES]
+            for k in FEATURES
+            for rep in ("pooled", "frames")]
     return all(p.exists() for p in need)
 
 
@@ -102,8 +107,13 @@ def main():
             print(f"{name:<12s} {desc}" + (f"   [{mark}]" if mark else ""))
         return 0
 
-    wanted = ({s.strip() for s in args.only.split(",")} if args.only
-              else {s[0] for s in STAGES})
+    known = {s[0] for s in STAGES}
+    wanted = ({s.strip() for s in args.only.split(",")} if args.only else known)
+    unknown = wanted - known
+    if unknown:
+        print(f"unknown stage(s): {', '.join(sorted(unknown))}")
+        print(f"choose from: {', '.join(s[0] for s in STAGES)}")
+        return 2
 
     t_all = time.time()
     ran, skipped = [], []
@@ -131,7 +141,7 @@ def main():
     print(f"ran: {', '.join(ran) or 'nothing'}")
     print(f"skipped (cached): {', '.join(skipped) or 'none'}")
     print(f"total {(time.time()-t_all)/60:.1f} min")
-    print(f"report -> {RESULTS/'mid_eval_report.html'}")
+    print(f"report -> {ROOT.parent / 'supporting_material' / 'mid_eval_report.html'}")
     return 0
 
 

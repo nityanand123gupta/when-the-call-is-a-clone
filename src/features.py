@@ -32,7 +32,7 @@ import numpy as np
 import librosa
 
 from config import SAMPLE_RATE, CACHE
-from cqcc import cqcc_frames_multi, htk_deltas, CF, CF_LONG, HOP as CQCC_HOP
+from cqcc import cqcc_frames_multi, htk_deltas, CF_LONG
 
 N_FFT = 512          # 32 ms window at 16 kHz
 HOP = 160            # 10 ms hop (MFCC)
@@ -95,8 +95,6 @@ def extract_all_frames(wav, sr=SAMPLE_RATE, kinds=ALL_KINDS):
 
 
 # single-vector convenience wrappers (used by tests)
-def mfcc_vector(wav, sr=SAMPLE_RATE):
-    return _pool(mfcc_frames(wav, sr))
 
 
 # --------------------------------------------------------------------------

@@ -106,7 +106,7 @@ def extract_fulllength(split, kind, workers=10, dim=None):
     """Stream native-length frames for one split to disk.
 
     Checkpointed every few thousand clips: this machine's free RAM swings
-    with the page cache holding 25 GB of features, and an unlucky dip has
+    with the page cache holding the feature memmaps, and an unlucky dip has
     killed long extractions outright. On restart we truncate back to the
     last completed clip and carry on instead of starting over.
     """
@@ -234,8 +234,13 @@ def main():
     rng = np.random.default_rng(SEED)
     for cls, name in ((BONAFIDE, "bonafide"), (SPOOF, "spoof")):
         idx = np.flatnonzero(ytr == cls)
+        # Pick a RANDOM subset, then sort it so the parquet read stays
+        # sequential. Sorting the whole array instead would undo the shuffle
+        # and silently select the first clips in file order -- which is the
+        # bug this line used to have, and which classical.py never had.
         rng.shuffle(idx)
-        idx = np.sort(idx)
+        need = int(np.ceil(args.max_fit_frames / 200))   # ~200 frames/clip
+        idx = np.sort(idx[:max(need, 1)])
 
         buf, total = [], 0
         for i in idx:
