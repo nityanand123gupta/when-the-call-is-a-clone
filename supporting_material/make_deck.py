@@ -402,19 +402,19 @@ def build():
     # Heading and body in ONE callout: the callout anchors its text to the
     # middle, so a separate textbox laid over it collides with the heading.
     callout(s, Inches(.7), Inches(1.78), Inches(5.8), Inches(2.3),
-            "MFCC — a mel filterbank\n"
-            "Roughly linear below 1 kHz, logarithmic above, because that is "
-            "how human hearing resolves pitch.\n"
-            "Built to preserve WHAT WAS SAID. For anti-spoofing that is a "
-            "liability: mel spacing deliberately compresses the high band.",
-            accent=ORANGE, size=13)
+            "MFCC — built for human hearing\n\n"
+            "Mel spacing compresses the high band,\n"
+            "because that is what the ear does.\n\n"
+            "Good for recognising speech.\n"
+            "Bad here — it discards the evidence.",
+            accent=ORANGE, size=14)
     callout(s, Inches(6.8), Inches(1.78), Inches(5.8), Inches(2.3),
-            "CQCC — a constant-Q filterbank\n"
-            "Bins spaced geometrically, each a fixed fraction of an octave "
-            "wide, matching the harmonic structure of voiced speech.\n"
-            "Very fine resolution low down — and it does not throw the high "
-            "band away. Designed for anti-spoofing, not recognition.",
-            accent=BLUE, size=13)
+            "CQCC — built for artifacts\n\n"
+            "Geometric spacing keeps the high\n"
+            "band instead of compressing it.\n\n"
+            "That is where vocoder artifacts\n"
+            "live.",
+            accent=BLUE, size=14)
     tb(s, Inches(.7), Inches(4.25), Inches(11.9), Inches(.45),
        "Vocoder artifacts concentrate in exactly the band mel spacing "
        "discards", size=19, bold=True, color=NAVY)
@@ -428,12 +428,12 @@ def build():
         ["MFCC", f"{fg_mf:.2f}%"],
     ], col_w=[Inches(2.7), Inches(1.8)], size=13, head_size=12.5)
     tb(s, Inches(5.5), Inches(4.95), Inches(7.1), Inches(1.6),
-       "Same classifier, same 512 components, same audio, same 4-second "
-       "window — the filterbank is the only thing that changes, and the gap "
-       f"is {fg_mf - fg_c20:.2f} points.\n\n"
-       "The honest reading: what helps is not discarding the high band. "
-       "Constant-Q spacing achieves that; it does not have a monopoly on it.",
-       size=12.5, color=INK2, space=4)
+       "Same classifier, same audio, same window — the filterbank is the "
+       f"only thing that changes, and the gap is {fg_mf - fg_c20:.2f} "
+       "points.\n\n"
+       "Stated carefully: what helps is keeping the high band. Constant-Q "
+       "does that, but it is not the only thing that could.",
+       size=13, color=INK2, space=4)
 
     # 7 ── the gamma offset ------------------------------------------------
     s = blank(prs); header(s, "CQCC is not a constant-Q transform")
@@ -506,38 +506,6 @@ def build():
             "chosen there: 8 for CQCC-20 and MFCC, 16 for CQCC-30.",
             accent=GREEN, size=12.5)
 
-    # 9 ── alternatives considered -----------------------------------------
-    s = blank(prs); header(s, "Alternatives considered, and why not")
-    # Rows auto-grow to fit, so the height passed here is a MINIMUM: keeping
-    # it modest stops the one-line header row inflating to a quarter of the
-    # table.
-    table(s, Inches(.7), Inches(1.35), Inches(11.9), Inches(3.0), [
-        ["Alternative", "Why it is not in this study"],
-        ["AASIST / RawNet2\nraw-waveform, end to end",
-         "These are a second modern system, not a classical one. The "
-         "proposal frames the 70/30 split as hand-designed features with a "
-         "classical classifier against a self-supervised transformer. "
-         "Adding a third, raw-waveform family changes the question rather "
-         "than answering it."],
-        ["wav2vec2 XLS-R\ninstead of wav2vec2-base",
-         "Everything here runs on one laptop with an 8 GB GPU; base fits, "
-         "XLS-R does not. XLS-R would very likely push Tier 1 below 0.64% — "
-         "and the argument on the following slides predicts that it would "
-         "not help Tier 2, which is the claim actually worth testing."],
-        ["Full-covariance GMMs\ninstead of diagonal",
-         "The DCT in the cepstrum has already largely decorrelated the "
-         "filterbank energies — that is what the DCT buys. At 512 "
-         "components over 90-d frames, full covariance is ~2.1M parameters "
-         "per model against 46,000 diagonal, and full covariances go "
-         "singular on sparsely-occupied components."],
-    ], col_w=[Inches(3.1), Inches(8.8)], size=12, head_size=12.5,
-       numeric=False)
-    tb(s, Inches(.7), Inches(4.85), Inches(11.9), Inches(1.0),
-       "Each of these would make a good project. None of them is the "
-       "comparison the approved proposal commits to — and the proposal is "
-       "binding.\nThe point of the study is a controlled contrast between "
-       "two paradigms, not a leaderboard entry.", size=15, color=INK2)
-
     # 10 ── methods -------------------------------------------------------
     s = blank(prs); header(s, "Methods and implementation")
     rows = [
@@ -602,18 +570,6 @@ def build():
          "covariance is ~2.1 M parameters per model against 46,000, and goes "
          "singular on sparsely-occupied components.",
          "Diagonal"],
-        ["GMM implementation",
-         "scikit-learn, then EM rewritten in PyTorch on the GPU",
-         "512 components over millions of frames is hours in scikit-learn "
-         "and 0.9 s for ten iterations on the GPU. Same algorithm, same "
-         "result, different arithmetic.",
-         "GPU EM"],
-        ["Padding short clips",
-         "Silence padding, then repeat padding",
-         "A silent tail is itself a learnable pattern that correlates with "
-         "clip length — it would hand the model a cue created by my own "
-         "pipeline.",
-         "Repeat pad"],
         ["Clip length",
          "Fixed 4-second window, and native-length audio",
          f"Controlled directly: native length reaches "
@@ -622,19 +578,8 @@ def build():
          f"{win['windowed_eer'] - win['fulllength_eer']:.1f} points rather "
          f"than buying them.",
          "4 s, and the\ncontrol reported"],
-        ["Audio source",
-         "Edinburgh origin server, then a HuggingFace parquet mirror",
-         "The origin served at ~0.08 MB/s. The mirror was verified "
-         "clip-by-clip against the official protocol: 0 mismatches across "
-         "121,461 clips.",
-         "Mirror, verified"],
-        ["Extraction threading",
-         "Default BLAS threads, then one thread pinned per worker",
-         "16 workers each spawning a thread pool oversubscribed 20 cores: "
-         "16 clips/s. Pinning before importing numpy gave 85 clips/s.",
-         "Pinned, 1 thread"],
-    ], col_w=[Inches(2.0), Inches(3.0), Inches(5.3), Inches(1.8)],
-       size=10, head_size=11, left_cols=(0, 1, 2, 3))
+    ], col_w=[Inches(2.2), Inches(3.1), Inches(4.9), Inches(1.9)],
+       size=12, head_size=12, left_cols=(0, 1, 2, 3))
     tb(s, Inches(.6), Inches(6.55), Inches(12.1), Inches(.5),
        "Where a row says “both kept”, that is the experiment rather than "
        "indecision — the proposal asks for two classical configurations, and "

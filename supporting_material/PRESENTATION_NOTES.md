@@ -1,11 +1,11 @@
 # Presentation Notes — what to say, slide by slide
 
-**Deck:** `mid_eval_presentation.pptx` — 32 slides, 32 pages in the PDF.
-**Target:** a 30-minute slot — about 24 minutes of speaking, leaving 5 to 6 minutes for questions. The per-slide timings below sum to **24m45s**, which sits inside that
+**Deck:** `mid_eval_presentation.pptx` — 31 slides, 31 pages in the PDF.
+**Target:** a 30-minute slot — about 24 minutes of speaking, leaving 5 to 6 minutes for questions. The per-slide timings below sum to **24m15s**, which sits inside that
 target with a margin for pauses.
 
-If you get cut short, **slides 16, 18, 22 and 24 are the ones that must survive** —
-validation, results, the finding, and the explanation. Slide 23, the paired test,
+If you get cut short, **slides 15, 17, 21 and 23 are the ones that must survive** —
+validation, results, the finding, and the explanation. Slide 22, the paired test,
 is the first thing to add back after those four. Everything else is framing you
 can compress or skip.
 
@@ -390,38 +390,7 @@ implementation was broken when it wasn't. Pooled component counts were swept 1 t
 - *How were the SVM hyperparameters chosen?* C and gamma grid-searched on the
   ASVspoof dev split only. Nothing was selected on Tier 1 or Tier 2.
 
-## Slide 11 — Alternatives considered, and why not *(~30s)*
-
-**Say:** Three things an examiner can reasonably ask why I didn't do. **AASIST and
-RawNet2**, raw-waveform end-to-end systems: those are a second *modern* system,
-not a classical one. The proposal frames the 70/30 split as hand-designed
-features with a classical classifier against a self-supervised transformer, so
-adding a third, raw-waveform family changes the question rather than answering
-it. **XLS-R instead of wav2vec2-base**: everything here runs on one laptop with
-an 8 GB GPU — base fits, XLS-R doesn't. XLS-R would very likely push Tier 1 below
-0.64%, and my argument predicts it would not help Tier 2, which is the claim
-actually worth testing. **Full-covariance GMMs instead of diagonal**: the DCT in
-the cepstrum has already largely decorrelated the filterbank energies — that's
-what the DCT buys you — and at 512 components over 90-dimensional frames, full
-covariance is about 2.1 million parameters per model against 46,000 diagonal,
-with covariances going singular on sparsely-occupied components. Each of these
-would make a good project. None of them is the comparison the approved proposal
-commits to, and the proposal is binding.
-
-**If asked:**
-- *Wouldn't AASIST beat wav2vec2 and change your conclusion?* Possibly in the
-  lab. My claim is about what happens to a lab advantage under domain shift, and
-  a stronger lab system makes that easier to test, not harder. Good follow-up,
-  not a correction.
-- *Isn't "the proposal is binding" a way of avoiding work?* The opposite — it's
-  why I ran two classical configurations and both CQCC coefficient counts instead
-  of picking the convenient one. That constraint is what forced the validation on
-  slide 12.
-- *Would XLS-R change Tier 2?* My explanation on slide 20 predicts no, because
-  the problem is a domain cue rather than a capacity shortfall. I haven't run it,
-  so that's a prediction I'd be held to, not a finding.
-
-## Slide 12 — Methods and implementation *(~40s)*
+## Slide 11 — Methods and implementation *(~40s)*
 
 **Say:** The whole experiment in one view. Left, the classical arm: MFCC and
 CQCC, twenty cepstra plus delta and delta-delta, in two representations —
@@ -462,7 +431,7 @@ shown those, point back rather than re-arguing)*
   features — only 2,580 bonafide clips — so there I swept 1–32 on dev and let
   dev pick per feature: 8 components for CQCC-20 and for MFCC, 16 for CQCC-30.
 
-## Slide 13 — What was tried, and what settled it *(~45s)*
+## Slide 12 — What was tried, and what settled it *(~45s)*
 
 **Say:** The previous slide was alternatives I ruled out on paper. This one is
 different — every row is something that was actually run, and the measurement
@@ -497,7 +466,7 @@ is imported took it to eighty-five.
   classical family against one modern one; adding a third changes the question
   rather than answering it. That is the previous slide.
 
-## Slide 14 — Hyperparameters, and what they cost *(~40s)*
+## Slide 13 — Hyperparameters, and what they cost *(~40s)*
 
 **Say:** Every hyperparameter in this project was chosen on the ASVspoof dev
 split. Dev holds the same six attack algorithms as training, so good dev
@@ -530,7 +499,7 @@ stays like-for-like.
   attacks; Tier 1 has thirteen unseen ones. The gap between those two columns
   is the first sign of how much of the performance is attack-specific.
 
-## Slide 15 — Why EER, and not accuracy *(~40s)*
+## Slide 14 — Why EER, and not accuracy *(~40s)*
 
 **Say:** One metric slide, because the choice of metric is doing real work in
 this project. A detector that always says "cloned" scores **89.68% accuracy on
@@ -567,7 +536,7 @@ labelled as such.
   the errors land, and EER won't say. The answer is slides 16 and 23, with the
   oracle-threshold caveat attached.
 
-## Slide 16 — First question: is the implementation correct? *(~70s)* ⭐
+## Slide 15 — First question: is the implementation correct? *(~70s)* ⭐
 
 **Say:** Before claiming anything about generalisation I have to show my code
 does what it says, and the way to do that is reproduce a published number.
@@ -600,7 +569,7 @@ problem rather than a result. The next slide is that investigation.
   is that the *right* configuration lands close and the *wrong* one lands
   further away, in the direction the write-up predicts.
 
-## Slide 17 — A control: is the 4-second window flattering the result? *(~50s)*
+## Slide 16 — A control: is the 4-second window flattering the result? *(~50s)*
 
 > ⚠ **The slide tile must be rebuilt before you present.** These are the
 > corrected numbers from the re-run on the full eval split; the deck still shows
@@ -654,7 +623,7 @@ know your pipeline is right?" than a number that was right first time.
   `voice_deepfake_detection/results/fulllength_check_cqcc30.json`. The direction
   reversed; the conclusion the control was run to test did not.
 
-## Slide 18 — Results: 10 systems, two tiers *(~75s)* ⭐
+## Slide 17 — Results: 10 systems, two tiers *(~75s)* ⭐
 
 Let the chart breathe for a moment before talking.
 
@@ -688,7 +657,7 @@ and fourth. Nothing else in the grid reorders like that.
   structure. Pooled CQCC-20 is 12.27%, frame-level 7.91% — expected direction.
   What *isn't* expected is what happens to those two in the wild. Next slide.
 
-## Slide 19 — The same 10 systems, numerically *(~35s)*
+## Slide 18 — The same 10 systems, numerically *(~35s)*
 
 **Say:** The same data as numbers, because the chart shows the shape and this
 shows the values. Sorted by Tier 1 — so the lab ranking runs top to bottom,
@@ -718,7 +687,7 @@ the Dev-versus-Tier-2 contrast, and move on.
   test — and I ran it. McNemar, slide 19, gives p = 0.0024: the direction is
   real. The effect is 0.95 accuracy points. Say both halves together.
 
-## Slide 20 — Accuracy, precision, recall and F1: both tiers *(~40s)*
+## Slide 19 — Accuracy, precision, recall and F1: both tiers *(~40s)*
 
 **Say:** These are here because an EER tells you how well a system *ranks* clips,
 not where the errors land — and that's a fair thing to be asked. Precision,
@@ -753,7 +722,7 @@ is threshold-free and is unaffected by any of it; these columns are not.
   8.7-to-1 spoof-heavy, so almost anything flagged is genuinely a spoof. It's the
   same reason accuracy is the wrong metric here — slide 11.
 
-## Slide 21 — DET curves: the whole trade-off, not one point *(~35s)*
+## Slide 20 — DET curves: the whole trade-off, not one point *(~35s)*
 
 **Say:** An EER is one point on a curve, and it's fair to ask whether the ranking
 I'm showing is an artifact of looking at that single point. The DET curve is the
@@ -781,7 +750,7 @@ usable on real-world audio.
 - *Does this change any number you quoted?* No — it's the same scores as slides
   14 and 15, drawn as a full trade-off instead of one summary number.
 
-## Slide 22 — The main finding *(~85s)* ⭐
+## Slide 21 — The main finding *(~85s)* ⭐
 
 **Say:** In the lab the modern model wins decisively — 0.64% against 7.91% for
 the strongest classical system, a factor of twelve. In the wild it doesn't win:
@@ -825,7 +794,7 @@ the audio stops being lab audio.
   probably push Tier 1 lower; my argument predicts that wouldn't help Tier 2.
   Limitation stated plainly: one pretrained model, one seed, no variance estimate.
 
-## Slide 23 — Is the gap real? A paired test on every clip *(~80s)* ⭐
+## Slide 22 — Is the gap real? A paired test on every clip *(~80s)* ⭐
 
 **Say:** On the previous slide the headline real-world comparison is 19.85%
 against 18.85% — one point. The bootstrap intervals only just fail to overlap,
@@ -866,7 +835,7 @@ to the classical system** — not a classical victory.
   that is real — and I would deploy neither. The finding is still the collapse of
   a twelve-fold lab advantage, not the ordering of the last point.
 
-## Slide 24 — Why it happens: a domain cue, not a spoof cue *(~85s)* ⭐
+## Slide 23 — Why it happens: a domain cue, not a spoof cue *(~85s)* ⭐
 
 **Say:** My explanation is shortcut learning. In ASVspoof, genuine speech is
 clean studio recording and spoofed speech is synthesiser output, so "clean and
@@ -912,7 +881,7 @@ distribution.
   codecs, noise, reverberation — so "clean" stops predicting "genuine". I
   haven't shown that works; it's the stated next direction, not a result.
 
-## Slide 25 — Evidence 1: the scores invert *(~30s)*
+## Slide 24 — Evidence 1: the scores invert *(~30s)*
 
 **Say:** This is the evidence that the collapse is a real effect and not me
 mis-reading a number. One system — the pooled SVM on CQCC-30, the worst of the
@@ -947,7 +916,7 @@ In-the-Wild split exactly — 19,963 real, 11,816 cloned.
   Three of the ten systems invert in total — the two CQCC SVMs and the CQCC-30
   frame GMM at 55.0%.
 
-## Slide 26 — Evidence 2: the best and the worst, side by side *(~40s)*
+## Slide 25 — Evidence 2: the best and the worst, side by side *(~40s)*
 
 **Say:** The same 31,779 In-the-Wild clips, two systems, score histograms with
 the class means dashed. On the left, the CQCC-20 pooled GMM — the *best*
@@ -974,7 +943,7 @@ mode — a weak detector hedges, this one is sure and wrong.
   contrast I want here is the failure *mode*, not the ranking. Best against
   wav2vec2 is slide 19, and there it's a paired test rather than a picture.
 
-## Slide 27 — Evidence 3: the same failure, counted in clips *(~45s)*
+## Slide 26 — Evidence 3: the same failure, counted in clips *(~45s)*
 
 **Say:** Histograms show shape; this is the same thing in clips, which is what a
 security reviewer would ask for. Three confusion matrices on In-the-Wild, each
@@ -1004,7 +973,7 @@ point there is no free side; you only choose which error you'd rather make.
 - *Why these three systems?* Best in the wild, worst in the wild, and the modern
   arm. It's the same three-way contrast as slides 19 and 22, counted in clips.
 
-## Slide 28 — What a single EER hides: accuracy per attack *(~60s)*
+## Slide 27 — What a single EER hides: accuracy per attack *(~60s)*
 
 **Say:** Tier 1 has thirteen attack algorithms and a single EER averages over all
 of them. This slide breaks it out — the share of each attack's clips correctly
@@ -1045,7 +1014,7 @@ the same model sits at 19.85%.
   contains only A01 to A06, by design. Adding them would stop Tier 1 being an
   unseen-attack test, which is the thing that makes it worth reporting.
 
-## Slide 29 — What would change my mind *(~45s)*
+## Slide 28 — What would change my mind *(~45s)*
 
 **Say:** I'd rather state the limits myself than have them extracted. Four of
 them. **One seed, one checkpoint** — wav2vec2 was fine-tuned once, so the Tier 1
@@ -1081,7 +1050,7 @@ across a domain shift is untested here.
   these is something I measured or deliberately chose not to measure. The
   rho of −0.28 is a number I computed on my own systems that weakens my own claim.
 
-## Slide 30 — Difficulties, and what they taught us *(~40s)*
+## Slide 29 — Difficulties, and what they taught us *(~40s)*
 
 **Say:** Five on the slide. The first one you have already made in full on slide
 7, so here just name it and draw the lesson: **CQCC looked impossible on
@@ -1121,7 +1090,7 @@ fixed by streaming from parquet in blocks rather than loading whole splits.
   official protocol files, 0 mismatches across 121,461 clips. A mirror can give
   me bad audio. It can never silently give me bad ground truth.
 
-## Slide 31 — Work completed *(~40s)* ⭐
+## Slide 30 — Work completed *(~40s)* ⭐
 
 **Say:** The checkpoint promise against what's actually done. The promise for
 mid-eval was a working, baseline-validated classical model plus *preliminary*
@@ -1164,7 +1133,7 @@ on how many there are, which is why slides 12 and 13 come before any results.
   They're the cheapest honest things I could add, which is why they're done and
   Tier 3 isn't.
 
-## Slide 32 — Remaining work, expected outcomes, and the close *(~70s)* ⭐
+## Slide 31 — Remaining work, expected outcomes, and the close *(~70s)* ⭐
 
 **Name the next step yourself** rather than waiting to be asked. This slide
 carries the timeline *and* the closing line, so don't rush off it.
