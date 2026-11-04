@@ -303,12 +303,8 @@ def build():
             "either prior would be measured unfairly on the other; EER is "
             "computed within each class, so it is not affected.",
             accent=GREEN, size=13)
-    tb(s, Inches(.7), Inches(6.2), Inches(11.9), Inches(.9),
-       "Labels always come from the official ASVspoof protocol files. The "
-       "audio mirror was verified clip-by-clip against them —\n"
-       "0 mismatches across all 121,461 clips — so a convenient download "
-       "could never silently corrupt the ground truth.",
-       size=13, color=INK2)
+    # The mirror-verification line used to sit here. It is still made on the
+    # difficulties slide, where the download problem is the subject.
 
     # 6 ── the full experimental design ------------------------------------
     s = blank(prs); header(s, "The experimental design — every cell is run",
@@ -330,17 +326,30 @@ def build():
     tb(s, Inches(.7), Inches(4.75), Inches(11.9), Inches(.4),
        "Why every cell is filled in rather than sampled",
        size=18, bold=True, color=NAVY)
-    tb(s, Inches(.7), Inches(5.3), Inches(11.9), Inches(1.9),
+    tb(s, Inches(.7), Inches(5.25), Inches(11.9), Inches(.9),
        "Each feature family is run through all three model configurations, "
        "so a comparison can hold one factor fixed and move the other. MFCC "
        "against CQCC under the same classifier isolates the filterbank; the "
-       "three classifiers on identical features isolate the decision rule. "
-       "Neither reading survives a partial grid, so the cells that look "
-       "unpromising are run as well.\n"
+       "three classifiers on identical features isolate the decision rule.\n"
        "All ten systems read the same audio through the same 4-second "
        "windowing function, so any difference between two cells is the "
        "method and not the pipeline.",
-       size=13.5, color=INK2, space=8)
+       size=13, color=INK2, space=6)
+    # The two obvious "why isn't X here" questions, answered on the slide
+    # rather than waiting to be asked.
+    callout(s, Inches(.7), Inches(6.3), Inches(5.85), Inches(.95),
+            "Why no MFCC-30?\n"
+            "The two CQCC counts exist to settle which one the published "
+            "baseline used. MFCC has no published figure here to disagree "
+            "with, and the filterbank comparison is run at matched count, "
+            "20 against 20.",
+            accent=ORANGE, size=11.5)
+    callout(s, Inches(6.75), Inches(6.3), Inches(5.85), Inches(.95),
+            "Why no frame-level SVM?\n"
+            "A kernel SVM is quadratic in training points, and frame level "
+            "means ~2M of them — days per grid point. The GMM's EM is linear, "
+            "which is why the baseline recipe uses one.",
+            accent=GREEN, size=11.5)
 
     # 7 ── preprocessing and the exact feature recipe ----------------------
     s = blank(prs); header(s, "Preprocessing and the exact recipe",

@@ -190,10 +190,9 @@ In-the-Wild runs the other way — 19,963 genuine against 11,816 spoofed, roughl
 on the class prior would be measuring a different thing on each tier. EER is
 computed within each class separately, so it isn't affected. That's slide 13.
 
-Then one line on rigour. Labels always come from the official ASVspoof protocol
-files, never from the audio mirror's own label column. I checked the mirror clip
-by clip: zero mismatches across all 121,461 clips. A convenient download can give
-me bad audio. It can never silently give me bad ground truth.
+Don't make the mirror-verification point here — it has its own item on slide 25,
+where the download problem is the subject. If someone asks about data integrity
+now, give the short version below and say the detail is coming.
 
 **If asked:**
 - *Why show dev at all if you don't report on it?* Because every hyperparameter
@@ -228,21 +227,29 @@ nothing is skipped. So when I say a pattern holds across feature families, I
 mean it literally. wav2vec2 is the tenth. It sits outside the grid because it
 has no hand-designed feature at all — it learns its own.
 
-Underneath, the same three splits in the same role for all ten. Fit on train.
-Every tuning decision on dev. Then each evaluation set is scored exactly once.
+Why fill every cell rather than sample? Because a comparison has to hold one
+factor fixed and move the other. MFCC against CQCC under the same classifier
+isolates the filterbank. Three classifiers on identical features isolate the
+decision rule. Neither reading survives a partial grid.
 
-The thing worth pausing on is the balance column. ASVspoof is about nine
-spoofed clips to every genuine one. In-the-Wild runs the other way, at 1.7
-genuine to one spoofed. The prior inverts between my two tiers. That's one more
-reason the metric has to be EER. It's computed within each class, so it doesn't
-move when the class balance does.
+Then point at the two boxes at the bottom and keep it brief — they answer the
+two questions this grid always gets, so say them rather than wait to be asked.
+**No MFCC-30**, because the two CQCC counts exist to settle which one the
+published baseline used, and MFCC has no published figure here to disagree
+with. **No frame-level SVM**, because a kernel SVM is quadratic in training
+points and frame level means about two million of them.
 
 **If asked:**
-- *Why no frame-level SVM — isn't that a hole in the grid?* It's three
-  configurations, not a 2×2 I left a corner out of. A frame-level SVM would
-  need a decision over millions of frames per class with no natural way to
-  pool them into a clip score, and it isn't what either the proposal or the
-  published baseline specifies.
+- *Isn't the missing frame-level SVM a hole in the grid?* It's three
+  configurations, not a 2×2 with a corner left out. Beyond the cost, there's
+  no natural way to pool per-frame SVM distances into a clip score — averaging
+  log-likelihood ratios is principled, averaging distances to a hyperplane
+  isn't. And it's in neither the proposal nor the published baseline.
+- *Could MFCC-30 close the gap to CQCC?* I don't know, and I'd say so. More
+  coefficients mean finer spectral detail, so some of the 5.66-point gap might
+  be coefficient count rather than filterbank. My comparison is at matched
+  count, so it isn't confounded — but that specific question is what the
+  feature ablation is for.
 - *Why both pooled and frame-level for the GMM?* They answer different
   questions. Pooled is my proposal's configuration; frame-level with 512
   components is the official recipe and the only one that can validate against
