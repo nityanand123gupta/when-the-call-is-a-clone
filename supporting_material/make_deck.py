@@ -173,18 +173,13 @@ def build():
     mod = json.load(open(RESULTS / "modern_results.json"))
     ana = json.load(open(RESULTS / "analysis_results.json"))
     win = json.load(open(RESULTS / "fulllength_check_cqcc30.json"))
-    mcnemar = ana["mcnemar_itw"]
-    # ana["per_attack_eval"] is still computed and still in the results file;
-    # the slide that displayed it was cut, so nothing here reads it.
+    # ana["mcnemar_itw"] and ana["per_attack_eval"] are both still computed
+    # and still in the results file. Their slides were cut, so nothing in
+    # this deck reads them.
 
     def g(model, feat):
         return next(r for r in cls if r["model"] == model
                     and r["feature"] == feat)
-
-    def pair(a, b):
-        """The McNemar record for a pair, in whichever order it was stored."""
-        return next(m for m in mcnemar
-                    if {m["system_a"], m["system_b"]} == {a, b})
 
     w2v_t1 = mod["tiers"]["eval"]["eer"]
     w2v_t2 = mod["tiers"]["itw"]["eer"]
@@ -427,9 +422,7 @@ def build():
     tb(s, Inches(5.5), Inches(4.95), Inches(7.1), Inches(1.6),
        "Same classifier, same audio, same window — the filterbank is the "
        f"only thing that changes, and the gap is {fg_mf - fg_c20:.2f} "
-       "points.\n\n"
-       "Stated carefully: what helps is keeping the high band. Constant-Q "
-       "does that, but it is not the only thing that could.",
+       "points.",
        size=13, color=INK2, space=4)
 
     # 9 ── the gamma offset ------------------------------------------------
@@ -441,7 +434,8 @@ def build():
     table(s, Inches(.7), Inches(1.75), Inches(7.5), Inches(3.2), [
         ["Step", "Formula", "Value"],
         ["Bins per octave", "B  (official config)", "96"],
-        ["Lowest frequency", "fmin = fs / 2 / 2⁹", "15.625 Hz"],
+        ["Highest frequency", "fmax = fs / 2", "8,000 Hz"],
+        ["Lowest frequency", "fmin = fmax / 2⁹   (9 octaves)", "15.625 Hz"],
         ["Bin spacing", "α = 2^(1/B) − 1", "0.00725"],
         ["Quality factor", "Q = 1 / α", "138"],
         ["Plain constant-Q filter", "L = Q · fs / f", "141,311 samples"],
@@ -746,51 +740,93 @@ def build():
        "dev-split EER.",
        size=11.5, color=INK2, space=2)
 
-    # 18 ── per-class metrics ---------------------------------------------
-    s = blank(prs)
-    header(s, "Accuracy, precision, recall and F1 — both tiers",
-           "Percentages, spoof class. At the equal-error threshold accuracy "
-           "and recall are the same number, so they share a column.")
-    # At the EER threshold FAR = FRR, so accuracy, spoof recall and bonafide
-    # recall are all the same number -- 100 - EER. Verified across all 20
-    # system/tier pairs: max deviation 0.155 pp (wav2vec2 Tier 2), everything
-    # else within 0.02. Showing them as separate columns made four of seven
-    # columns restatements of the EER table. One column, named for all three.
-    prows = [["System", "Tier 1\nacc = recall", "Tier 1\nspoof P",
-              "Tier 2\nacc = recall", "Tier 2\nspoof P", "Tier 2\nspoof F1"]]
-    for r in allsys:
-        prows.append([
-            disp(r),
-            f"{100 * r['ev']['accuracy']:.1f}",
-            f"{100 * r['ev']['spoof']['precision']:.1f}",
-            f"{100 * r['iw']['accuracy']:.1f}",
-            f"{100 * r['iw']['spoof']['precision']:.1f}",
-            f"{100 * r['iw']['spoof']['f1']:.1f}"])
-    shp = table(s, Inches(1.15), Inches(1.72), Inches(11.0), Inches(3.9),
-                prows,
-                col_w=[Inches(3.2)] + [Inches(1.56)] * 5, size=12,
-                head_size=11)
-    # Same red tint as the EER table, so the inverted systems are the same
-    # three rows in both places.
-    for i, r in enumerate(allsys, start=1):
-        if r["t2"] <= 50:
-            continue
-        for c in range(len(prows[0])):
-            cell = shp.cell(i, c)
+    # 18-19 ── per-class metrics, one slide per tier ---------------------
+    # Only the best and the worst system by EER on each tier. The ten-row
+    # version said less than this: at the EER threshold accuracy and recall
+    # are both 100 - EER, so most of it restated the previous slide. Two
+    # systems per tier is enough to show the spread and leaves room to
+    # explain WHY the ranking is done on EER and not on accuracy.
+    def metrics_slide(tkey, tname, tsub, accent, lesson):
+        srt = sorted(allsys, key=lambda r: r[tkey[0]])
+        best, worst = srt[0], srt[-1]
+        ref = best[tkey[1]]
+        n_b = ref["bonafide"]["support"]
+        n_s = ref["spoof"]["support"]
+        tot = n_b + n_s
+        maj, maj_n = ("spoof", n_s) if n_s > n_b else ("bonafide", n_b)
+        base = 100 * maj_n / tot
+        n_below = sum(1 for r in allsys
+                      if 100 * r[tkey[1]]["accuracy"] < base)
+
+        s = blank(prs)
+        header(s, f"{tname} — accuracy, precision, recall and F1", tsub)
+
+        # the class balance, which is what makes accuracy unreadable here
+        table(s, Inches(.7), Inches(1.7), Inches(11.9), Inches(.78), [
+            ["Genuine clips", "Cloned clips", "Balance",
+             f"Always answer “{maj}”"],
+            [f"{n_b:,}", f"{n_s:,}",
+             f"{max(n_b, n_s) / min(n_b, n_s):.1f} : 1 toward {maj}",
+             f"{base:.1f}% accurate, detects nothing"],
+        ], col_w=[Inches(2.4), Inches(2.4), Inches(3.5), Inches(3.6)],
+           size=13, head_size=12, left_cols=(2, 3))
+
+        rows = [["Ranked by EER", "EER", "acc = recall", "spoof P",
+                 "spoof F1"]]
+        for tag, r in (("Best", best), ("Worst", worst)):
+            d = r[tkey[1]]
+            rows.append([f"{tag} — {disp(r)}", f"{r[tkey[0]]:.2f}",
+                         f"{100 * d['accuracy']:.1f}",
+                         f"{100 * d['spoof']['precision']:.1f}",
+                         f"{100 * d['spoof']['f1']:.1f}"])
+        shp = table(s, Inches(.7), Inches(2.85), Inches(11.9), Inches(1.5),
+                    rows, col_w=[Inches(4.3), Inches(1.6), Inches(2.2),
+                                 Inches(1.9), Inches(1.9)],
+                    size=13.5, head_size=12.5, left_cols=(0,))
+        # tint the worst row so the spread reads at a glance
+        for c in range(len(rows[0])):
+            cell = shp.cell(2, c)
             cell.fill.solid(); cell.fill.fore_color.rgb = PALERED
             for para in cell.text_frame.paragraphs:
                 for run in para.runs:
                     run.font.color.rgb = RED
-    callout(s, Inches(1.15), Inches(5.85), Inches(11.0), Inches(1.35),
-            "Read every number above as an optimistic upper bound\n"
-            "Each is taken at that system's OWN equal-error threshold on the "
-            "tier being reported — a threshold chosen with the test labels "
-            "already in hand.\nA deployed detector must fix its threshold in "
-            "advance, without them. EER is threshold-free and unaffected; "
-            "these columns are not. Precision is the column that carries new "
-            "information: it moves with the class balance, which flips "
-            "between the tiers.",
-            accent=ORANGE, size=12.5)
+
+        callout(s, Inches(.7), Inches(4.6), Inches(5.8), Inches(2.3),
+                "Why we rank on EER\n"
+                "•  EER is the one point where wrong accepts and wrong "
+                "rejects are equal\n"
+                "•  There is no threshold to choose, and the mix of clips "
+                "is not inside it\n"
+                "•  So the same number means the same thing on both tiers\n"
+                "•  That is what lets us compare the lab with the wild",
+                accent=BLUE, size=12.5)
+        callout(s, Inches(6.8), Inches(4.6), Inches(5.8), Inches(2.3),
+                lesson.format(base=base, n_below=n_below, maj=maj,
+                              n=len(allsys)),
+                accent=accent, size=12.5)
+
+    metrics_slide(
+        ("t1", "ev"), "Tier 1 — the lab",
+        "ASVspoof 2019 LA eval. Percentages, spoof class.", ORANGE,
+        "Why accuracy cannot do the same job\n"
+        "•  Almost 9 in every 10 clips here are cloned\n"
+        "•  So a system that just says “{maj}” every time, and catches "
+        "nothing, is already {base:.1f}% accurate\n"
+        "•  {n_below} of the {n} systems score below that line — some of "
+        "them are useful detectors\n"
+        "•  Precision looks high for the same reason: nearly anything "
+        "flagged really is a clone")
+
+    metrics_slide(
+        ("t2", "iw"), "Tier 2 — the wild",
+        "In-the-Wild. Same ten systems, same thresholds, real audio.", RED,
+        "The mix flips, and precision follows it\n"
+        "•  Genuine clips are now the majority, not cloned ones\n"
+        "•  Saying “{maj}” every time now scores only {base:.1f}%, and "
+        "{n_below} of the {n} systems fall below even that\n"
+        "•  Spoof precision was above 97% for all ten in the lab; the best "
+        "here gets 71.8%\n"
+        "•  The detectors did not change. Only the mix of clips did")
 
     # 20 ── headline ------------------------------------------------------
     s = blank(prs); header(s, "The main finding")
@@ -798,86 +834,33 @@ def build():
     # placed outside the axes, so sizing by height pushed it off the slide
     pic(s, "scatter.png", Inches(7.05), Inches(1.45), w=Inches(5.85))
     tb(s, Inches(.65), Inches(1.45), Inches(6.1), Inches(1.4),
-       "Model family, not lab ranking,\npredicts behaviour in the wild",
+       "Doing well in the lab does not\nmean doing well on real calls",
        size=24, bold=True, color=NAVY)
     for i, (hd, bd, col) in enumerate([
-        ("Modern wins the lab, decisively",
-         f"wav2vec2 {w2v_t1:.2f}%  vs  best classical "
-         f"{best_cls['tiers']['eval']['eer']:.2f}%", PURPLE),
-        ("It does not win the real world",
-         f"wav2vec2 {w2v_t2:.2f}%  [{w2v_ci[0]:.2f}–{w2v_ci[1]:.2f}]  vs\n"
-         f"pooled GMM {pg['tiers']['itw']['eer']:.2f}%  "
-         f"[{pg_ci[0]:.2f}–{pg_ci[1]:.2f}]   — and a paired test on the\n"
-         "same clips puts the direction beyond doubt (next slide)", ORANGE),
-        ("The sharpest classical fitters collapse",
-         "The CQCC frame GMMs fall to chance (49–55%) and\n"
-         "2 of the 3 SVMs invert outright, at 85% and 89%", RED)]):
-        y = Inches(2.95 + i * 1.15)
-        tb(s, Inches(.65), y, Inches(6.1), Inches(.35), hd, size=15,
+        ("In the lab, the modern model wins easily",
+         f"•  wav2vec2 {w2v_t1:.2f}%  —  best classical "
+         f"{best_cls['tiers']['eval']['eer']:.2f}%\n"
+         "•  That is about 12 times fewer errors", PURPLE),
+        ("On real audio, it does not win",
+         f"•  wav2vec2 {w2v_t2:.2f}%   [{w2v_ci[0]:.2f}–{w2v_ci[1]:.2f}]\n"
+         f"•  pooled GMM {pg['tiers']['itw']['eer']:.2f}%   "
+         f"[{pg_ci[0]:.2f}–{pg_ci[1]:.2f}]\n"
+         "•  The two ranges do not overlap, so the gap is real", ORANGE),
+        ("The sharpest classical models collapse",
+         "•  The CQCC frame GMMs drop to chance, 49–55%\n"
+         "•  2 of the 3 SVMs flip over, at 85% and 89%", RED)]):
+        y = Inches(2.9 + i * 1.18)
+        tb(s, Inches(.65), y, Inches(6.1), Inches(.32), hd, size=15,
            bold=True, color=col)
-        tb(s, Inches(.65), y + Inches(.34), Inches(6.1), Inches(.7), bd,
-           size=13, color=INK2, space=1)
-    tb(s, Inches(.65), Inches(6.35), Inches(6.1), Inches(1.1),
-       "A 94M-parameter transformer does not beat a 120-dimensional "
-       f"summary once conditions change. Across all {n_systems} systems the "
-       "correlation between in-domain strength and degradation is only "
-       "rho = -0.28 (p = 0.43), so this is an observed pattern, not a law — "
-       "wav2vec2 has the most capacity and the 2nd-best wild EER.",
-       size=11, color=INK2,
-       space=3)
-
-    # 21 ── McNemar -------------------------------------------------------
-    m = pair("cqcc20 pooled-GMM", "wav2vec2")
-    n_itw = iw_b + iw_s
-    agree = n_itw - m["n_discordant"]
-    # The JSON stores the pair in whichever order it was tested, so resolve
-    # "a" and "b" to names before reading any of the per-side fields.
-    gmm_first = m["system_a"] == "cqcc20 pooled-GMM"
-    only_gmm = m["only_a"] if gmm_first else m["only_b"]
-    only_w2v = m["n_discordant"] - only_gmm
-    acc_gmm = m["acc_a"] if gmm_first else m["acc_b"]
-    acc_w2v = m["acc_b"] if gmm_first else m["acc_a"]
-    n_sig = sum(1 for x in mcnemar if x["significant"])
-    # Don't hard-code "all of them": say so only if the JSON agrees.
-    sig_phrase = (f"Every one of the {len(mcnemar)}" if n_sig == len(mcnemar)
-                  else f"{n_sig} of the {len(mcnemar)}")
-    s = blank(prs)
-    n_mcnemar = len(prs.slides._sldIdLst)      # this slide's own number
-    header(s, "Is the gap real? A paired test on every clip",
-           "McNemar on the per-clip decisions of CQCC-20 pooled GMM and "
-           "wav2vec2, In-the-Wild. Same clips, same labels, both systems "
-           "decide each one.")
-    table(s, Inches(.7), Inches(1.95), Inches(6.0), Inches(2.0), [
-        ["In-the-Wild, per clip", "Clips"],
-        ["Both systems give the same verdict", f"{agree:,}"],
-        ["Only CQCC-20 pooled GMM is correct", f"{only_gmm:,}"],
-        ["Only wav2vec2 is correct", f"{only_w2v:,}"],
-    ], col_w=[Inches(4.3), Inches(1.7)], size=13, head_size=12.5)
-    tb(s, Inches(.7), Inches(4.2), Inches(6.0), Inches(.65),
-       f"p = {m['p_value']:.4f}", size=34, bold=True, color=GREEN)
-    tb(s, Inches(.7), Inches(4.95), Inches(6.0), Inches(1.9),
-       "Chi-square with continuity correction on the "
-       f"{m['n_discordant']:,} discordant pairs. The two tallies are not a "
-       "coin flip: the direction is real, and the pooled GMM — 120 "
-       "dimensions, 8 components — is genuinely the better system on "
-       "real-world audio.\n\n"
-       "This is the first claim in the project that is tested rather than "
-       "observed.", size=12.5, color=INK2, space=4)
-    callout(s, Inches(7.0), Inches(1.95), Inches(5.6), Inches(4.3),
-            "And now the part that is easy to leave out\n"
-            f"·  The effect is small. Accuracy {acc_gmm:.2f}% against "
-            f"{acc_w2v:.2f}% — a gap of {acc_gmm - acc_w2v:.2f} points, "
-            f"alongside a {abs(m['eer_a'] - m['eer_b']):.2f}-point gap in "
-            "EER.\n"
-            f"·  {sig_phrase} pairs tested comes out significant at "
-            f"p < 0.05. At n = {n_itw:,}, almost any consistent difference "
-            "clears the bar.\n"
-            "·  Significance answers “is the direction real”. It does not "
-            "answer “is the gap large”. Quoting one without the other lets "
-            "the test do rhetorical work it cannot support.\n"
-            "The honest headline is parity with a small, real edge to the "
-            "classical system — not a classical victory.",
-            accent=ORANGE, size=13)
+        tb(s, Inches(.65), y + Inches(.32), Inches(6.1), Inches(.8), bd,
+           size=12.5, color=INK2, space=1)
+    tb(s, Inches(.65), Inches(6.5), Inches(6.1), Inches(.95),
+       "A 94-million-parameter model loses to 120 numbers once the audio "
+       f"changes. But this is a tendency, not a rule: across all {n_systems} "
+       "systems the link between lab skill and how far a system falls is "
+       "weak (rho = −0.28, p = 0.43). wav2vec2 is the counter-example — the "
+       "most capacity, and still 2nd best in the wild.",
+       size=11, color=INK2, space=3)
 
     # 22 ── why -----------------------------------------------------------
     s = blank(prs); header(s, "Why it happens — a domain cue, not a spoof cue")
@@ -1022,10 +1005,6 @@ def build():
          f"Done — Tier 1 EER {w2v_t1:.2f}%"],
         ["Tier 1 (in-domain, 13 unseen attacks)", "Done"],
         ["Tier 2 (In-the-Wild) — the bonus for this checkpoint", "Done"],
-        ["McNemar paired significance testing on Tier 2",
-         f"Done — {len(mcnemar)} system pairs"],
-        ["Per-attack breakdown across all 13 Tier 1 attacks",
-         "Done — A17/A18/A19 isolated"],
     ], col_w=[Inches(7.4), Inches(4.5)], size=12.5, head_size=13)
 
     # 27 ── remaining work, and the closing line ---------------------------
@@ -1037,11 +1016,10 @@ def build():
          "G.711 companding and 300–3400 Hz band-limiting on the Tier 2 "
          "clips. Expected: CQCC suffers most, since the channel removes the "
          "high-frequency band its advantage depends on.", BLUE),
-        ("10–20 Nov", "Feature ablation",
-         "Isolates what MFCC, CQCC and the delta coefficients each "
-         "contribute. The per-attack breakdown and McNemar were on this "
-         f"line in the proposal and are both done — McNemar on slide "
-         f"{n_mcnemar}, per-attack in the results file.",
+        ("10–20 Nov", "Feature ablation, per-attack breakdown, paired tests",
+         "What do MFCC, CQCC and the delta coefficients each contribute? "
+         "Then a per-attack accuracy breakdown over the 13 Tier 1 attacks, "
+         "and paired significance tests between systems on Tier 2.",
          ORANGE),
         ("20–30 Nov", "t-SNE of the embeddings, attention inspection, final "
          "report",

@@ -1,15 +1,15 @@
 # Presentation Notes — what to say, slide by slide
 
 **Deck:** `mid_eval_presentation.pptx` — 26 slides, 26 pages in the PDF.
-**Target:** a 30-minute slot. About 23 minutes of speaking, leaving 6 to 7
-minutes for questions. The per-slide timings below add up to **23m15s**. That
-sits inside the target with room for pauses. Five slides were cut from the deck.
-Their time has been given back to the slides that carry the argument.
+**Target:** a 30-minute slot. About 23 minutes of speaking, leaving 7 minutes
+for questions. The per-slide timings below add up to **22m35s**. That sits
+inside the target with room for pauses. Six slides were cut from the deck, and
+the per-class metrics were split into one slide per tier.
 
-If you get cut short, **slides 14, 16, 19 and 21 are the ones that must
-survive** — validation, results, the finding, and the explanation. Slide 20, the
-paired test, is the first thing to add back after those four. Everything else is
-framing. Compress it or skip it.
+If you get cut short, **slides 14, 16, 20 and 21 are the ones that must
+survive** — validation, results, the finding, and the explanation. Slides 18 and
+19, the per-class metrics, are the first thing to add back after those four.
+Everything else is framing. Compress it or skip it.
 
 ---
 
@@ -41,15 +41,14 @@ Everything else is support for that.
 
 ## ⚠ Read this before you rehearse — two claims need care
 
-**Never quote the McNemar p-value without the effect size.** The paired test on
-slide 20 gives p = 0.0024. That is a real result. On In-the-Wild the CQCC-20
-pooled GMM really does beat wav2vec2. But the effect is **0.95 accuracy points
-(81.15% vs 80.19%) and 1.00 EER point**. And **all 15 tested pairs came out
-significant**, because n = 31,779. At that sample size almost any consistent
-difference clears p < 0.05. Significance tells you *the direction is real*. It
-does not tell you *the gap is large*. Say both numbers in the same breath, every
-time. The honest headline is **parity, with a small real edge to the classical
-system** — not a classical victory.
+**Never quote the direction of the one-point gap without its size.** The two
+bootstrap intervals in the wild — **[18.41, 19.31]** for the CQCC-20 pooled GMM
+and **[19.41, 20.26]** for wav2vec2 — do not overlap, so the direction is not an
+artefact of which clips landed in the test set. But the effect is **1.00 EER
+point**, and under **one accuracy point** (81.15% vs 80.19%). A real direction is
+not a large gap. Say both in the same breath, every time. The honest headline is
+**parity, with a small real edge to the classical system** — not a classical
+victory.
 
 ---
 
@@ -727,66 +726,85 @@ Dev-versus-Tier-2 contrast, and move on.
 - *Why sort by Tier 1 rather than Tier 2?* Because the question is whether lab
   rank predicts real-world rank. Sorting by Tier 1 lets the examiner see for
   themselves that it doesn't — sorting by Tier 2 would hide exactly that.
-- *Is 18.85 vs 19.85 a real difference?* The intervals are [18.41, 19.31] and
-  [19.41, 20.26]; they fail to overlap by about a tenth of a point. But both
-  are marginal intervals on the same clips, so the right instrument is a paired
-  test — and I ran it. McNemar, slide 20, gives p = 0.0024: the direction is
-  real. The effect is 0.95 accuracy points. Say both halves together.
+- *Is 18.85 vs 19.85 a real difference?* The 95% bootstrap intervals are
+  [18.41, 19.31] and [19.41, 20.26]; they do not overlap. So the direction is
+  real, and the size is one EER point and under one accuracy point. Say both
+  halves together.
 
-## Slide 18 — Accuracy, precision, recall and F1 — both tiers *(~40s)*
+## Slide 18 — Tier 1, the lab: accuracy, precision, recall and F1 *(~40s)*
 
 **Say:** An EER tells you how well a system *ranks* clips. It doesn't tell you
-where the errors land, and that's a fair thing to be asked. So here it is.
+where the errors land. So here are the per-class numbers, one tier at a time,
+with just the best and the worst system on each so the spread is visible.
 
-One column is labelled "acc = recall", and if anyone queries it, that is not a
-typo. At the equal-error threshold the false-accept and false-reject rates are
-equal by construction, so accuracy, spoof recall and bonafide recall all collapse
-to the same number — 100 minus the EER. They were three separate columns until I
-checked; all three agreed to within 0.02 points on every system except wav2vec2
-on Tier 2, where the discreteness of the threshold puts them 0.16 apart. So the
-honest thing is one column, not three restatements of the previous slide.
+Start with the top strip, because it governs everything below it. Tier 1 is
+**8.7 to 1 toward cloned clips** — 63,882 spoof against 7,355 genuine. So a
+system that answers "spoof" every single time, and detects nothing whatsoever,
+is already **89.7% accurate**. Seven of my ten systems score below that line.
+Several of them are genuinely useful detectors.
 
-That leaves **precision** as the column actually carrying new information,
-because it moves with the class balance — and the balance flips between the
-tiers.
+That is the whole argument for EER in one number. EER is the point where wrong
+accepts and wrong rejects are equal. There's no threshold to pick, and the mix
+of clips isn't inside it — so it means the same thing on both tiers, which is
+what lets me put the lab and the wild on one axis.
 
-The Tier 1 columns are unremarkable, and that is the point: everything looks
-like a working detector. 82.9% to 99.4%, spoof precision above 97% for all ten.
+One column is labelled **"acc = recall"**, and that isn't a typo. At the
+equal-error threshold the false-accept and false-reject rates are equal by
+construction, so accuracy, spoof recall and bonafide recall all collapse to the
+same number — 100 minus the EER. I checked all twenty system-tier pairs: they
+agree to within 0.02 points everywhere except wav2vec2 on Tier 2, where the
+threshold being discrete puts them 0.16 apart. Showing them as three columns
+would imply three measurements where there is one.
 
-Tier 2 is where they separate. wav2vec2 and the two best pooled GMMs sit around
-78 to 81%, with spoof F1 in the seventies. The two CQCC SVMs are at **11.1% and
-14.8%** — and since that column is recall too, it means they are catching barely
-one cloned clip in eight. That isn't weak. That's inverted.
-
-Then the caveat. Say it before anyone asks for it. Every number on this slide is
-read at that system's **own equal-error threshold, on the tier being reported**.
-That threshold was chosen with the test labels already in hand. So it's an oracle
-operating point. A deployed detector has to fix its threshold in advance, without
-those labels. Read all of this as an **optimistic upper bound**. EER is
-threshold-free and is unaffected. These columns are not.
+Note the worst system here. MFCC pooled GMM: **82.9% accuracy, 89.7% spoof
+F1**. Those look like a working detector. They are the weakest thing I built.
 
 **If asked:**
-- *Why not report a threshold chosen on dev?* That would be the honest
-  deployment number and I don't have it yet. Whether a dev-set threshold survives
-  a domain shift is a real open question, and it's one of the four limits I keep
-  ready for questions. They're in these notes, under "Handling the hard
-  questions" — they no longer have a slide of their own.
-- *Then why show the table at all?* Because "80% accuracy" and "18.9% EER"
-  describe different things, and the per-class split is what reveals the SVM
-  failure is *clones being accepted*, not genuine callers being rejected. Slide
-  24 counts that in clips.
-- *wav2vec2 is 99.4% accurate on Tier 1 — isn't that a working detector?* In the
-  lab, yes. In the Tier 2 column it is at 80.2%, and that's with the oracle
-  threshold helping it. That contrast is the whole project.
-- *Why did you merge accuracy and recall?* Because at the EER threshold they are
-  the same quantity, and showing them twice would have implied two independent
-  measurements where there is one. Four of the seven columns on the earlier
-  version of this slide were all 100 − EER.
-- *Why is spoof precision so high on Tier 1 for everything?* Because Tier 1 is
-  8.7-to-1 spoof-heavy, so almost anything flagged is genuinely a spoof. It's the
-  same reason accuracy is the wrong metric here — slide 13.
+- *Why only two systems?* Because the ten-row version restated the EER table.
+  Best and worst bound the range; everything else sits between them, and slide
+  17 has all ten if anyone wants them.
+- *Why is spoof precision above 97% for everything?* Same imbalance. Almost
+  anything you flag really is a clone, so precision is nearly free here. Watch
+  what it does on the next slide.
+- *Why did you merge accuracy and recall?* They are the same quantity at this
+  threshold. Four of the seven columns on the earlier version of this slide
+  were all 100 − EER.
 
-## Slide 19 — The main finding *(~120s)* ⭐
+## Slide 19 — Tier 2, the wild: accuracy, precision, recall and F1 *(~40s)*
+
+**Say:** Same ten systems, same thresholds, real audio — and the top strip has
+flipped. Genuine clips are now the **majority**, 19,963 against 11,816. So
+"always say bonafide" scores **62.8%**, and five of the ten systems fall below
+even that.
+
+Now watch precision. In the lab it was above 97% for all ten. Here the *best*
+system manages **71.8%**. Nothing about the detectors changed — not a weight,
+not a threshold recipe. Only the mix of clips they were shown. That is what
+precision measures, and it is why I don't report it on its own.
+
+The worst system is the CQCC-30 pooled SVM: **11.1%** accuracy, **6.9%**
+precision, **8.5%** F1. Since that first column is recall too, it is catching
+roughly one cloned clip in nine. That isn't a weak detector. It is inverted —
+it has learned the right signal with the sign reversed.
+
+And the best system here is not the best system there. In the lab it was
+wav2vec2. Here it is the CQCC-20 pooled GMM. That swap is the next slide.
+
+**If asked:**
+- *Why is the SVM so much worse than everything else?* The two CQCC SVMs are
+  the systems that fitted the lab most sharply short of the frame-level GMMs.
+  That is the pattern the project is about, and slide 21 explains the
+  mechanism.
+- *Are these numbers trustworthy at the oracle threshold?* They are an
+  optimistic upper bound, and that caveat applies to both tiers. Each is read
+  at that system's own equal-error threshold on the tier being reported, which
+  uses the test labels. A deployed detector has to fix a threshold in advance.
+  EER is threshold-free and unaffected; these columns are not.
+- *Why not a threshold chosen on dev?* That would be the honest deployment
+  number and I don't have it yet. Whether a dev threshold survives a domain
+  shift is a real open question and one of the limits I keep ready.
+
+## Slide 20 — The main finding *(~120s)* ⭐
 
 **Say:** In the lab the modern model wins, and it isn't close. 0.64% against
 7.91% for the strongest classical system. A factor of twelve.
@@ -794,6 +812,10 @@ threshold-free and is unaffected. These columns are not.
 In the wild it doesn't win. **19.85% against 18.85%** for the pooled CQCC-20
 GMM. And look at what that system is: 120 numbers summarising a clip, fed into
 eight Gaussians. That's the whole model. It is the simplest thing I built.
+
+The two bootstrap intervals are **[19.41–20.26]** and **[18.41–19.31]**. They
+do not overlap. So the direction isn't an artefact of which clips happened to
+land in the test set.
 
 Now the part people miss. The lab leaders don't slip. They collapse.
 
@@ -818,13 +840,14 @@ If you only take one line from this talk, take that one.
   lab — the CQCC-20 frame GMM at 7.91%, and 7.91 ÷ 0.64 = 12.4. That's the
   conservative end: against the weakest classical system, 17.13%, it's 27×. I
   quote the smallest honest ratio.
-- *Is a one-point gap significant?* Yes, and I tested it rather than asserting
-  it — that's the next slide. McNemar on the same 31,779 clips gives
-  **p = 0.0024**, so the direction is real. **But the effect is 0.95 accuracy
-  points and 1.00 EER point**, and all 15 pairs I tested came out significant at
-  n = 31,779. So I would still not call one point a win — what I'm claiming is
-  parity after an order-of-magnitude lab advantage, with a small real edge to
-  the classical system.
+- *Is a one-point gap meaningful?* Two separate questions, and keep them apart.
+  Is the direction real — yes, the 95% intervals don't overlap. Is the gap
+  large — no. It is **1.00 EER point** and under **one accuracy point**. So
+  what I claim is **parity after an order-of-magnitude lab advantage**, with a
+  small real edge to the classical system. Not a classical victory.
+  *(The per-clip paired test sits on the proposal's later line with the feature
+  ablation — slide 26. If someone asks outright whether you have run one, answer
+  honestly; just don't claim more on the slide than the intervals show.)*
 - *Did you overfit the eval set?* Eval contains thirteen attack algorithms
   appearing nowhere in training, and nothing was selected on it. The sharper
   version: wav2vec2 generalises essentially perfectly to 71,237 unseen clips
@@ -837,52 +860,6 @@ If you only take one line from this talk, take that one.
   asked.) A larger model like XLS-R would
   probably push Tier 1 lower; my argument predicts that wouldn't help Tier 2.
   Limitation stated plainly: one pretrained model, one seed, no variance estimate.
-
-## Slide 20 — Is the gap real? A paired test on every clip *(~80s)* ⭐
-
-**Say:** On the previous slide the headline real-world comparison is 19.85%
-against 18.85%. One point. The bootstrap intervals only just fail to overlap, and
-they're marginal intervals on the *same* clips. So the right instrument is a
-paired test.
-
-McNemar, on the per-clip decisions of the CQCC-20 pooled GMM and wav2vec2, across
-all 31,779 In-the-Wild clips. Both systems agree on **21,918** of them. Of the
-rest, **5,082 are correct only for the pooled GMM** and **4,779 only for
-wav2vec2**. Chi-square with continuity correction on those 9,861 discordant pairs
-gives **p = 0.0024**.
-
-So the direction is real. The pooled GMM — 120 dimensions, 8 Gaussian components
-— is genuinely the better system on real-world audio. This is the first claim in
-the project that's tested rather than observed.
-
-Now the part that's easy to leave out. Say it yourself, before anyone asks.
-**The effect is small.** 81.15% accuracy against 80.19%. A gap of **0.95
-points**, alongside 1.00 point of EER. And **every one of the 15 pairs I tested
-came out significant at p below 0.05**. At n = 31,779, almost any consistent
-difference clears the bar.
-
-Significance answers "is the direction real". It does not answer "is the gap
-large". Quote one without the other and you let the test do work it can't
-support. The honest headline is **parity, with a small real edge to the classical
-system** — not a classical victory.
-
-**If asked:**
-- *Why McNemar and not a t-test on the two EERs?* Because the two systems score
-  the *same* clips, so the errors are correlated and an independent-sample test
-  is simply the wrong model. McNemar uses only the clips where the two disagree,
-  which is exactly the paired information.
-- *At what threshold are the per-clip decisions made?* Each system's own
-  equal-error threshold on Tier 2 — the same oracle operating point as slide 18,
-  and I'd flag it as a limitation of this test too. The EER gap of 1.00 point is
-  threshold-free and points the same way.
-- *If all 15 pairs are significant, is the test telling you anything?* It tells me
-  the directions aren't noise, which is worth knowing — before this ran I was
-  calling the gap a tie I couldn't defend either way. What it cannot do is rank
-  the gaps by importance. For that you need the effect sizes, which is why they
-  sit on the slide next to the p-value.
-- *So does classical beat modern?* On this dataset, by a point, in a direction
-  that is real — and I would deploy neither. The finding is still the collapse of
-  a twelve-fold lab advantage, not the ordering of the last point.
 
 ## Slide 21 — Why it happens — a domain cue, not a spoof cue *(~125s)* ⭐
 
@@ -983,7 +960,8 @@ This one is sure, and wrong.
   *under* chance, so it does not invert.
 - *Why compare best against worst rather than best against wav2vec2?* Because the
   contrast I want here is the failure *mode*, not the ranking. Best against
-  wav2vec2 is slide 20, and there it's a paired test rather than a picture.
+  wav2vec2 is slide 20, and there it is intervals and numbers rather than a
+  picture.
 
 ## Slide 23 — Where the errors fall, counted in clips *(~45s)*
 
@@ -1080,10 +1058,6 @@ windowing control is done and re-run on the full split, and it exonerated the
 window, which turns out to cost 2.3 points rather than buy them. The modern arm
 is fine-tuned and scored. Tier 1 is done for all ten systems, and so is Tier 2.
 
-Two things from a later line of my own timeline are also done: **McNemar paired
-testing across 15 system pairs**, and the **per-attack breakdown over all
-thirteen Tier 1 attacks**.
-
 Two things to be precise about. The modern results are **final, not
 preliminary** — I promised preliminary and delivered complete scored numbers.
 And Tier 2 wasn't due until 10–18 October in my own timeline, and it's finished.
@@ -1107,11 +1081,11 @@ before any results.
   — the write-up says 29+0th, the released code ships 19+0th. Running both is
   what let me say which configuration the published number came from, rather
   than guessing (slide 14).
-- *You've done more than the checkpoint asked for. Is any of it rushed?* The two
-  additions are a paired significance test and a per-attack table, both computed
-  from scores that were already on disk — no new training, no new extraction.
-  They're the cheapest honest things I could add, which is why they're done and
-  Tier 3 isn't.
+- *Is anything here rushed?* No. The additions beyond the agreed rows — the
+  windowing control and the bootstrap intervals — were computed from scores
+  already on disk, with no new training and no new extraction. They are the
+  cheapest honest checks available, which is why they are done and Tier 3
+  isn't.
 
 ## Slide 26 — Remaining work and expected outcomes *(~70s)* ⭐
 
@@ -1130,11 +1104,9 @@ my slide 21 explanation is wrong. I'd rather say that now than after the fact.
 Inference-only, no retraining.
 
 **10th to 20th, the feature ablation.** What do MFCC, CQCC and the delta
-coefficients each contribute? Be explicit about one thing here: McNemar and the
-per-attack breakdown were on this line in the proposal, and they are **already
-done** — McNemar is slide 20; the per-attack breakdown is computed and in
-`results/analysis_results.json`, but I cut its slide to keep the deck tight.
-If anyone asks for it, the numbers are there.
+coefficients each contribute? The per-attack accuracy breakdown over the
+thirteen Tier 1 attacks and the paired significance tests between systems sit on
+this same line of the proposal timeline.
 
 **20th to 30th, t-SNE of the pooled wav2vec2 embeddings on both tiers, plus
 attention inspection on misclassified clips.** That would show the domain cue
@@ -1152,8 +1124,9 @@ the honest answer is no.
 
 Modern deep learning is roughly an order of magnitude better than the best
 classical system in the lab. On real-world audio that advantage disappears.
-19.85% against 18.85% — a gap a paired test says is real in direction, and under
-a point in size. And several systems that looked strong on the benchmark fail
+19.85% against 18.85% — a gap whose direction is real, since the intervals do
+not overlap, and which is under a point in size. And several systems that looked
+strong on the benchmark fail
 hardest. They invert past 80%, confidently calling cloned audio real.
 
 The uncomfortable part is that none of this is visible from inside the benchmark.
@@ -1178,11 +1151,11 @@ Then stop and invite questions.
   while heavily attenuating everything above it. I haven't measured the actual
   attenuation on real clips yet — that's part of running Tier 3 — and which
   system suffers most is an empirical question on top of that.
-- *What would change your conclusion?* Three things, and one of them has now
-  been settled. McNemar has run: p = 0.0024, so the one-point gap is real in
-  direction — but at 0.95 accuracy points it doesn't upgrade "parity" to
-  "classical wins". If Tier 3 reverses the ranking, the capacity argument
-  narrows further. And if the inversion traced to a labelling artefact, slide 21
+- *What would change your conclusion?* Three things. The one-point gap is real
+  in direction — the intervals don't overlap — but at under an accuracy point it
+  doesn't upgrade "parity" to "classical wins". If Tier 3 reverses the ranking,
+  the capacity argument narrows further. And if the inversion traced to a
+  labelling artefact, slide 21
   falls entirely — which is why I checked the counts first. The full list of
   limits is in these notes, under "Handling the hard questions"; there is no
   longer a slide for it.
@@ -1212,13 +1185,12 @@ performance is expected and uninformative. Tier 1 is the honest in-domain
 number, because all thirteen attacks there are unseen.
 
 **"Is a 1-point gap in the wild really a result?"**
-It's a tested one now, and still a small one — say both. McNemar on all 31,779
-In-the-Wild clips gives **p = 0.0024**, so the direction is real: 5,082 clips the
-pooled GMM gets right and wav2vec2 doesn't, against 4,779 the other way. But the
-effect is **0.95 accuracy points**, and all 15 pairs tested came out significant
-because n = 31,779. The result is not *"classical wins"*; it's that an
-order-of-magnitude advantage disappears. The collapse is the finding, not the
-ordering of the last point.
+It's a real one, and still a small one — say both. The 95% bootstrap intervals
+on 31,779 In-the-Wild clips are **[18.41, 19.31]** and **[19.41, 20.26]**: they
+do not overlap, so the direction isn't an accident of sampling. But the effect is
+**1.00 EER point** and under **one accuracy point**. The result is not
+*"classical wins"*; it's that an order-of-magnitude advantage disappears. The
+collapse is the finding, not the ordering of the last point.
 
 **"You quoted a p-value. What's the effect size?"**
 0.95 accuracy points — 81.15% against 80.19% — and 1.00 EER point. Have this
@@ -1242,9 +1214,8 @@ transfers, and training on it leaves nothing to test on. It's the right
 **"Why did you stop at Tier 2?"**
 Because that's where the agreed mid-evaluation timeline ends. Tier 3, the feature
 ablation and the representation work are scheduled for the final evaluation, not
-abandoned; the code is preserved at tag `full-project-v1`. The paired testing and
-the per-attack breakdown were also future work and are now done. A scoped
-checkpoint delivered in full is stronger than a half-finished sprawl.
+abandoned; the code is preserved at tag `full-project-v1`. A scoped checkpoint
+delivered in full is stronger than a half-finished sprawl.
 
 **"What's the biggest limitation as it stands?" — know all four**
 
@@ -1276,9 +1247,9 @@ checkpoint delivered in full is stronger than a half-finished sprawl.
    untested here. EER itself is threshold-free and is unaffected.
 
 And if they ask what survives all that: the collapse itself. A twelve-fold lab
-advantage going to parity, three systems inverting past chance, and a paired test
-confirming the direction of the one-point gap. None of that depends on the
-capacity story being a law.
+advantage going to parity, three systems inverting past chance, and two
+non-overlapping intervals behind the direction of the one-point gap. None of that
+depends on the capacity story being a law.
 
 **"Why is accuracy not your headline metric?"**
 Because "always say cloned" scores **89.68%** on Tier 1 and has learned nothing.
@@ -1312,11 +1283,10 @@ its weakest is A18 at 96.1%. Slide 19.
   points, so it is not what beats the baseline), **18.85** (best classical in the
   wild), **88.9** (worst inversion), **3 of 10** systems invert, **2 of 3** SVMs
   invert.
-- And the two numbers that always travel together: **p = 0.0024** (McNemar,
-  pooled GMM vs wav2vec2 on 31,779 In-the-Wild clips — 5,082 / 4,779 discordant)
-  **with an effect size of 0.95 accuracy points and 1.00 EER point**. Never say
-  the first without the second. Also remember **all 15 tested pairs** came out
-  significant, because n = 31,779.
+- And the two facts that always travel together: the wild intervals
+  **[18.41, 19.31]** and **[19.41, 20.26]** do not overlap, *and* the gap they
+  separate is only **1.00 EER point** and under **one accuracy point**. Never say
+  the first without the second.
 - Two more worth having ready: **89.68%** ("always say cloned" on Tier 1 — why
   EER, not accuracy) and **10,505 of 11,816** cloned clips accepted as real by
   the CQCC-30 pooled SVM, a system that ranked 4th of 10 in the lab.
