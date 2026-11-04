@@ -429,20 +429,22 @@ implementation was broken when it wasn't. Pooled component counts were swept 1 t
 settled it. I'd rather show the decisions than let them look like defaults I
 inherited.
 
-Don't read all nine. Pick two and move on.
+Four rows. Don't read them all. Pick two and move on.
 
 The first one I'd pick is the constant-Q row. That one isn't a preference at
 all. A plain constant-Q filter at the lowest frequency is 8.8 seconds long. My
 clips are four seconds. So it can't be evaluated, full stop.
 
-The second is the padding row. It's the one that's easiest to get wrong without
-noticing. Padding short clips with silence would have handed the model a cue
-that tracks clip length — a cue my own pipeline manufactured.
+The second is the clip-length row, because that is the one that went against me.
+I had assumed the fixed four-second window was helping. Run as a control over
+all 71,237 clips, native-length audio reaches **6.69%** against **8.97%**
+windowed — so the window costs about 2.3 points rather than buying them. I kept
+the window anyway, because every system has to see the same input, and I report
+the control.
 
-If anyone wants a third, the threading row is the honest engineering one.
-Sixteen workers, each spawning its own thread pool, oversubscribing twenty
-cores, at sixteen clips a second. Pinning one thread per worker before numpy is
-imported took it to eighty-five.
+If anyone wants a third, the filterbank row is the cleanest comparison in the
+project: same classifier, same audio, only the filterbank changes — CQCC-20 at
+7.91% against MFCC at 13.57%.
 
 **If asked:**
 - *Isn't "both kept" just indecision?* No — the proposal asks for two
@@ -458,6 +460,13 @@ imported took it to eighty-five.
 - *Why not try more classifiers?* Scope. The proposal frames this as one
   classical family against one modern one; adding a third changes the question
   rather than answering it. Slide 10 is where that choice is argued.
+- *Why diagonal covariance on the GMM?* The DCT has already decorrelated the
+  filterbank energies, so the off-diagonal terms buy little. Full covariance
+  would be about 2.1 M parameters per model against 46,000, and it goes
+  singular on sparsely-occupied components.
+- *Two other decisions aren't on this table* — padding is argued on slides 7
+  and 15, and the threading fix is on slide 25. Point there rather than
+  re-opening them here.
 
 ## Slide 12 — Hyperparameters: what was chosen, and what it cost *(~40s)*
 

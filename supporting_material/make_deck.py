@@ -471,9 +471,9 @@ def build():
             accent=ORANGE, size=12)
 
     tb(s, Inches(.7), Inches(5.75), Inches(11.9), Inches(.8),
-       "γ is in the reference implementation; the paper does not make it "
-       "explicit. Reading the code beat re-deriving from the paper — and "
-       "that is the lesson, not the constant.",
+       "γ widens the low-frequency filters a little. That makes them short "
+       "enough to fit inside a 4-second clip, while the high filters, where "
+       "f/Q is already large, are left as they were.",
        size=13.5, color=INK2)
 
     # 10 ── why these classifiers ------------------------------------------
@@ -505,11 +505,10 @@ def build():
             "·  The proposal specifies pooled mean/std clip vectors: 120-d "
             "for MFCC and CQCC-20, 180-d for CQCC-30. That is the binding "
             "configuration.\n"
-            "·  The official recipe is frame-level with 512 components — and "
-            "512 components cannot be fitted to 2,580 bonafide pooled "
-            "vectors. Only the\n   frame-level arm can reproduce the "
-            "published number, so running the pooled version alone would "
-            "have looked like a failed validation.\n"
+            "·  The official recipe is frame-level with 512 components. Only "
+            "the frame-level arm can reproduce the published number, so "
+            "running the pooled\n   version alone would have looked like a "
+            "failed validation.\n"
             "·  Pooled component counts were swept 1–32 on the dev split and "
             "chosen there: 8 for CQCC-20 and MFCC, 16 for CQCC-30.",
             accent=GREEN, size=12.5)
@@ -533,16 +532,10 @@ def build():
          "Both kept —\nthe contrast is\nthe experiment"],
         ["Clip representation",
          "Mean/std pooled per clip, and frame-level",
-         "512 components cannot be fitted to 2,580 pooled vectors, so only "
-         "frame-level reproduces the published figure. Pooled is what the "
-         "proposal specifies.",
+         "The proposal asks for pooled clip vectors. The published baseline "
+         "is frame-level, so only the frame-level arm can check our numbers "
+         "against it.",
          "Both kept"],
-        ["GMM covariance",
-         "Diagonal; full-covariance costed out",
-         "The DCT already decorrelates the filterbank energies. Full "
-         "covariance is ~2.1 M parameters per model against 46,000, and goes "
-         "singular on sparsely-occupied components.",
-         "Diagonal"],
         ["Clip length",
          "Fixed 4-second window, and native-length audio",
          f"Controlled directly: native length reaches "
@@ -553,11 +546,6 @@ def build():
          "4 s, and the\ncontrol reported"],
     ], col_w=[Inches(2.2), Inches(3.1), Inches(4.9), Inches(1.9)],
        size=12, head_size=12, left_cols=(0, 1, 2, 3))
-    tb(s, Inches(.6), Inches(6.55), Inches(12.1), Inches(.5),
-       "Where a row says “both kept”, that is the experiment rather than "
-       "indecision — the proposal asks for two classical configurations, and "
-       "only one of them can validate against a published number.",
-       size=12, color=INK2)
 
     # 12 ── hyperparameters, chosen on dev ---------------------------------
     hp_path = RESULTS / "hyperparam_sweep.json"
