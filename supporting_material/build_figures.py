@@ -445,7 +445,9 @@ def fig_hyperparams():
     ax.set_xticks(ks); ax.set_xticklabels([str(k) for k in ks])
     ax.set_xlabel("GMM components (pooled)", fontsize=10, color=INK2)
     ax.set_ylabel("dev EER (%)", fontsize=10, color=INK2)
-    ax.set_title("Chosen on dev, not on any test tier", fontsize=11, color=INK)
+    ax.set_title("Pooled GMM search — full train, full dev\n"
+                 "chosen on dev, not on any test tier",
+                 fontsize=11, color=INK)
     ax.grid(color=GRID, lw=.8); ax.set_axisbelow(True)
     for sp in ("top", "right"):
         ax.spines[sp].set_visible(False)
@@ -455,8 +457,17 @@ def fig_hyperparams():
                 ha="right", fontsize=8.5, color=MUTED)
 
     # --- right: SVM grid for the proposal's feature ---------------------
+    # These cells are SEARCH scores, not the final model's dev EER. Each is
+    # fit on a 5,580-clip stratified subsample and scored on 6,000 dev clips,
+    # because a full-train RBF fit at all nine points would dominate the
+    # runtime of the whole classical arm. The winner is then refit on all
+    # 25,380 train clips and scored on all 24,844 dev clips -- that refit is
+    # what the slide's table reports, and it is a different number (0.67 here
+    # against 0.59 refit). Labelled explicitly: the two were once shown side
+    # by side with the same "dev EER" caption and read as a contradiction.
     ax = axes[1]
     pts = d["pooled_svm"]["cqcc20"]["points"]
+    sel = d["pooled_svm"]["cqcc20"]["best"]
     Cs = sorted({p["C"] for p in pts})
     Gs = [str(g) for g in ("scale", "0.001", "0.01")]
     M = np.array([[next(p["dev_eer"] for p in pts
@@ -464,23 +475,35 @@ def fig_hyperparams():
                    for g in Gs] for c in Cs])
     im = ax.imshow(M, cmap="Blues_r", aspect="auto")
     best = min(M.flatten())
+    n_tied = int(np.sum(np.abs(M - best) < 1e-9))
     for i in range(len(Cs)):
         for j in range(len(Gs)):
             tie = abs(M[i, j] - best) < 1e-9
             ax.text(j, i, f"{M[i, j]:.2f}", ha="center", va="center",
                     fontsize=10, fontweight="bold" if tie else "normal",
                     color=CRIT if tie else INK)
+    # ring the cell actually selected -- with n_tied cells equal, the scan
+    # order (C ascending, then gamma) settles it, which takes the smallest C
+    # among the tied: the least complex of the equally good models.
+    si = Cs.index(sel["C"]); sj = Gs.index(str(sel["gamma"]))
+    ax.add_patch(plt.Rectangle((sj - .5, si - .5), 1, 1, fill=False,
+                               edgecolor=CRIT, lw=2.6, zorder=6))
     ax.set_xticks(range(len(Gs))); ax.set_xticklabels(Gs, fontsize=9)
     ax.set_yticks(range(len(Cs)))
     ax.set_yticklabels([f"C={c:g}" for c in Cs], fontsize=9)
     ax.set_xlabel("gamma", fontsize=10, color=INK2)
-    ax.set_title("RBF SVM grid, CQCC-20 — dev EER (%)", fontsize=11, color=INK)
+    ax.set_title("Step 1 — RBF SVM search, CQCC-20\n"
+                 "selection score (%) on a subsample",
+                 fontsize=11, color=INK)
     ax.tick_params(colors=MUTED, length=0)
     for sp in ax.spines.values():
         sp.set_visible(False)
-    ax.annotate("red = tied best (4 cells)", xy=(0.5, -0.26),
-                xycoords="axes fraction", ha="center", fontsize=8.5,
-                color=MUTED)
+    ax.annotate(f"red = tied best, {n_tied} cells   ·   box = selected "
+                f"(C={sel['C']:g}, gamma={sel['gamma']}, smallest C of the tied)\n"
+                f"fit on 5,580 train clips, scored on 6,000 dev clips — "
+                f"not the final dev EER",
+                xy=(0.5, -0.30), xycoords="axes fraction", ha="center",
+                fontsize=8.3, color=MUTED)
 
     fig.tight_layout()
     fig.savefig(FIGS / "hyperparams.png", dpi=170, facecolor=SURFACE,

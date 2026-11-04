@@ -356,13 +356,30 @@ control exists.</p>
 <p>All on the <strong>dev</strong> split, which holds the same six attacks as training, so it
 can choose but must never be reported. Pooled GMM components swept over
 {1,2,4,8,16,32} → 8 for MFCC and CQCC-20, 16 for CQCC-30. SVM over C ∈ {1,10,
-100} × γ ∈ {scale, 1e-3, 1e-2} → C=10/scale for both CQCC, C=1/0.01 for MFCC.
-512 for frame-level GMMs is not tuned at all — it is the baseline's spec.</p>
-<h3>38. Is the choice sensitive?</h3>
-<p>No, and that is worth saying. The CQCC GMM curves fall steeply to about four
-components then flatten — 8 versus 32 is a tenth of a point. <strong>Four of the nine
-SVM grid cells tie exactly.</strong> No reported result balances on a knife-edge
-hyperparameter.</p>
+100} × γ ∈ {scale, 1e-3, 1e-2} → <strong>C=10/γ=scale for both CQCC SVMs, C=1/γ=0.01
+for MFCC</strong>. 512 for frame-level GMMs is not tuned at all — it is the
+baseline's spec.</p>
+<h3>38. Why does the SVM grid show 0.67% when the table says 0.59%?</h3>
+<p>Because they are two different steps, not a disagreement.</p>
+<p><strong>Step 1, search.</strong> Each of the nine grid cells is fit on a 5,580-clip
+stratified subsample of train and scored on 6,000 dev clips. An RBF SVM is
+roughly quadratic in training size, so nine full-train fits would have cost
+more than the rest of the classical arm put together. These scores exist only
+to <em>rank</em> the nine candidates.</p>
+<p><strong>Step 2, refit.</strong> The winning (C, γ) is retrained on all 25,380 training
+clips and scored on all 24,844 dev clips. For CQCC-20 that gives <strong>0.59%</strong>;
+CQCC-30 gives 0.50%; MFCC gives 10.94%. Those are the numbers in the table
+and the ones to quote.</p>
+<p>The refit sees about 4.5× the training data, so it lands below the grid score.
+The pooled GMM sweep needs no subsample, which is why its curve and the table
+agree to the digit while the SVM's do not. Either way the <em>selection</em> is
+unchanged: C=10, γ=scale.</p>
+<p><strong>And is the choice sensitive?</strong> No, which is the reassuring part. The CQCC GMM
+curves fall steeply to about four components then flatten — 8 versus 32 is a
+tenth of a point. In the <strong>CQCC-20</strong> SVM grid 4 of 9 cells tie exactly; CQCC-30
+ties 3. With several settings equally good, no reported result can depend on
+picking the right one. The scan runs C ascending, so the tie resolves to the
+smallest C among the tied cells — the least complex of the equally good models.</p>
 <hr />
 <h2>Part 7 — The modern model</h2>
 <h3>39. What is the modern arm?</h3>

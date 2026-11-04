@@ -553,11 +553,11 @@ def build():
     if hp:
         s = blank(prs)
         header(s, "Hyperparameters — what was chosen, and what it cost",
-               "Every choice made on the ASVspoof dev split. Tier 1 and "
-               "Tier 2 were each scored once, after the choosing was done.")
-        pic(s, "hyperparams.png", Inches(.55), Inches(1.5), w=Inches(8.1))
-        table(s, Inches(8.95), Inches(1.6), Inches(3.75), Inches(2.6), [
-            ["System", "Chosen", "dev EER"],
+               "Two steps. Step 1 ranks the candidates on dev. Step 2 refits "
+               "the winner on full train and scores it on full dev.")
+        pic(s, "hyperparams.png", Inches(.55), Inches(1.45), w=Inches(8.1))
+        table(s, Inches(8.95), Inches(1.5), Inches(3.75), Inches(2.75), [
+            ["System", "Selected", "Step 2\ndev EER"],
             ["MFCC pooled GMM", "k = 8", "15.39%"],
             ["CQCC-20 pooled GMM", "k = 8", "3.41%"],
             ["CQCC-30 pooled GMM", "k = 16", "1.22%"],
@@ -568,17 +568,25 @@ def build():
             ["wav2vec2-base", "lr 1e-5, epoch 2", "—"],
         ], col_w=[Inches(1.85), Inches(1.15), Inches(.75)], size=10.5,
            head_size=10.5, left_cols=(0, 1))
-        callout(s, Inches(.55), Inches(4.65), Inches(12.1), Inches(1.6),
-                "Both searches are flat near the optimum — which is the "
-                "honest reading, and the reassuring one\n"
-                "The CQCC GMM curves fall steeply to about 4 components and "
-                "then level off; 8 versus 32 is a tenth of a point. Four "
-                "cells of the SVM grid tie exactly.\n"
-                "So no reported result balances on a knife-edge choice. "
-                "512 components for the frame-level GMMs is not tuned at "
-                "all — it is the published baseline's own specification, "
-                "fixed so the validation stays like-for-like.",
-                accent=GREEN, size=12.5)
+        callout(s, Inches(8.95), Inches(4.45), Inches(3.75), Inches(1.95),
+                "Why the grid says 0.67 and the table says 0.59\n"
+                "They are different steps, not a disagreement. The grid "
+                "score is a subsample fit used only to rank the nine cells. "
+                "The table is the winner refit on all 25,380 train clips and "
+                "scored on all 24,844 dev clips — 4.5× the training data, so "
+                "it lands lower.",
+                accent=BLUE, size=11)
+        callout(s, Inches(.55), Inches(5.35), Inches(8.1), Inches(1.05),
+                "Both searches are flat near the optimum — the honest "
+                "reading, and the reassuring one\n"
+                "The CQCC GMM curves fall steeply to about 4 components then "
+                "level off: 8 against 32 is a tenth of a point. In the "
+                "CQCC-20 SVM grid 4 of 9 cells tie exactly; CQCC-30 ties 3. "
+                "So no reported result balances on a knife-edge. The "
+                "frame-level 512 is not tuned at all — it is the published "
+                "baseline's own specification. Both test tiers were scored "
+                "once, after all of this was settled.",
+                accent=GREEN, size=11)
 
     # 13 ── why EER -------------------------------------------------------
     s = blank(prs); header(s, "Why EER, and not accuracy")

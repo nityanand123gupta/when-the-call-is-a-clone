@@ -476,10 +476,26 @@ number means the fit worked, and nothing more. The point of dev is to choose,
 not to report. Tier 1 and Tier 2 were each scored exactly once per system, after
 all the choosing was finished.
 
-Left: the pooled GMM component sweep. The CQCC curves fall steeply to about four
-components, then flatten. The ringed points are what dev selected. Eight against
-thirty-two is about a tenth of a point. Right: the SVM grid, where four of the
-nine cells tie exactly at the best value.
+There are two steps here, and keeping them apart matters.
+
+**Step 1 — search.** Left: the pooled GMM component sweep, fit on full train and
+scored on full dev. The CQCC curves fall steeply to about four components, then
+flatten; the ringed points are what dev selected. Eight against thirty-two is
+about a tenth of a point. Right: the CQCC-20 SVM grid, where four of the nine
+cells tie exactly. For the SVM, each cell is fit on a 5,580-clip subsample and
+scored on 6,000 dev clips — a full-train RBF fit at all nine points would have
+dominated the runtime of the whole classical arm. These cells are only used to
+*rank* the nine candidates.
+
+**Step 2 — refit.** The winner is retrained on all 25,380 training clips and
+scored on all 24,844 dev clips. That is the "Step 2 dev EER" column in the
+table, and it is the number I'd quote.
+
+So the grid shows 0.67 and the table shows 0.59 for the same system. Those are
+two different steps, not a disagreement — the refit sees about four and a half
+times the training data, so it lands lower. The selected hyperparameters are
+identical either way: **C = 10, gamma = scale** for both CQCC SVMs, and
+**C = 1, gamma = 0.01** for MFCC.
 
 I'm showing the flatness on purpose. It means **no result in this talk balances
 on a knife-edge hyperparameter choice.** Pick the neighbouring value and the
@@ -499,6 +515,16 @@ fixed so the validation on the next slides stays like-for-like.
 - *Why is dev EER so much better than Tier 1?* Dev shares the six training
   attacks; Tier 1 has thirteen unseen ones. The gap between those two columns
   is the first sign of how much of the performance is attack-specific.
+- *Why subsample for the SVM grid but not the GMM?* An RBF SVM is roughly
+  quadratic in the number of training clips, so nine full-train fits would
+  have cost more than the rest of the classical arm put together. The GMM
+  sweep is cheap enough to run on everything, which is why its curve and the
+  table agree exactly and the SVM's do not.
+- *Four cells tie — doesn't that make the choice arbitrary?* The tie is the
+  reassuring part: four equally good settings means the result does not
+  depend on picking the right one. The scan runs C ascending, so it takes the
+  smallest C among the tied cells — the least complex of the equally good
+  models. The grid is boxed on that cell.
 
 ## Slide 13 — Why EER, and not accuracy *(~40s)*
 
