@@ -1,0 +1,185 @@
+===============================================================================
+ COMMANDS — voice_deepfake_detection
+ Nityanand Gupta (2024101147) · CS7.403 SMAI Monsoon 2026
+ Run everything from the ENDSEM folder unless a line says otherwise.
+===============================================================================
+
+-------------------------------------------------------------------------------
+ 0.  ONE-TIME SETUP
+-------------------------------------------------------------------------------
+
+  cd C:/Users/p/Desktop/ENDSEM/voice_deepfake_detection
+  pip install -r requirements.txt
+
+  # PyTorch with CUDA is NOT in requirements.txt (the CPU wheel would be
+  # installed instead). Install it separately if you have a GPU:
+  pip install torch --index-url https://download.pytorch.org/whl/cu121
+
+  # Only needed to rebuild the deck / notes / report, not to run the science:
+  pip install -r ../supporting_material/requirements.txt
+
+
+-------------------------------------------------------------------------------
+ 1.  RUN ALL FIVE NOTEBOOKS   <-- what you asked for
+-------------------------------------------------------------------------------
+
+  cd C:/Users/p/Desktop/ENDSEM
+  python supporting_material/execute_notebooks.py
+
+  Runs all five in order, in their own kernel, and WRITES THE OUTPUTS BACK
+  into the .ipynb files so the repo can be read without running anything.
+
+  Order:  01_setup_and_data  ->  02_feature_extraction  ->  03_classical_models
+          ->  04_wav2vec2_finetuning  ->  05_results_and_analysis
+
+  Just some of them (match on the number prefix):
+
+      python supporting_material/execute_notebooks.py 03
+      python supporting_material/execute_notebooks.py 03 04 05
+
+  Notes:
+    - Everything expensive is already cached, so a re-run is MINUTES, not hours.
+      Delete the cache and it becomes ~1h45m.
+    - Per-cell timeout is 7200 s (2 h) — the wav2vec2 cell needs it.
+    - On failure it still writes the partial output, then prints the failing
+      cell, so you can see where it stopped.
+    - Exit code 0 only if every notebook passed.
+
+  To open them by hand instead:
+
+      cd C:/Users/p/Desktop/ENDSEM/voice_deepfake_detection
+      jupyter lab notebooks/
+
+
+-------------------------------------------------------------------------------
+ 2.  RUN THE PIPELINE WITHOUT NOTEBOOKS
+-------------------------------------------------------------------------------
+
+  cd C:/Users/p/Desktop/ENDSEM/voice_deepfake_detection
+
+  python run_all.py --list        # show the stages and what is already cached
+  python run_all.py               # run everything, skipping anything cached
+
+  Stages:
+      verify      environment, datasets, mirror vs official protocol
+      extract     MFCC / CQCC-20 / CQCC-30, pooled + frame-level   [cached]
+      classical   pooled GMM + SVM, and the frame-level GMM baseline [cached]
+      wav2vec2    fine-tune, then score Tier 1 and Tier 2          [cached]
+      report      build the HTML results report
+
+  Each stage runs as its own subprocess. From scratch: ~1h45m on an
+  RTX 5060 8 GB / 20 cores / 16 GB RAM, writing ~18 GB of cached features.
+
+  Datasets download automatically — no access request needed.
+
+
+-------------------------------------------------------------------------------
+ 3.  RUN ONE PIECE AT A TIME
+-------------------------------------------------------------------------------
+
+  cd C:/Users/p/Desktop/ENDSEM/voice_deepfake_detection/src
+
+  python verify_data.py           # datasets present and readable
+  python verify_mirror.py         # mirror checked clip-by-clip vs protocols
+  python features.py              # extract MFCC / CQCC features
+  python classical.py             # pooled GMM + SVM + frame-level GMM
+  python wav2vec2.py              # fine-tune and score the modern arm
+  python hyperparams.py           # re-run the GMM/SVM sweeps, keeping all points
+  python windowing_control.py     # the 4 s window vs native-length control
+  python analysis.py              # per-attack breakdown + paired tests
+
+  Self-tests — each of these runs standalone and checks itself:
+
+  python cqcc.py                  # CQCC plan, timing, and the fused-matrix check
+  python gmm.py                   # recovers a known 3-cluster synthetic mixture
+  python metrics.py               # EER sanity checks
+
+
+-------------------------------------------------------------------------------
+ 4.  REBUILD THE PRESENTATION MATERIAL
+-------------------------------------------------------------------------------
+
+  cd C:/Users/p/Desktop/ENDSEM
+
+  python supporting_material/build_figures.py     # regenerate all 10 PNGs
+  python supporting_material/make_deck.py         # build the 26-slide .pptx
+  python supporting_material/pptx_to_pdf.py       # .pptx -> pdf/
+  python supporting_material/render_docs.py       # notes/theory/viva -> html+pdf
+  python supporting_material/make_report.py       # the HTML results report
+  python supporting_material/build_notebooks.py   # regenerate the .ipynb files
+
+  Figures first, then the deck — make_deck.py reads the PNGs.
+
+  Render just one document:
+
+      python supporting_material/render_docs.py PRESENTATION_NOTES
+      python supporting_material/render_docs.py VIVA_QUESTIONS THEORY_GUIDE
+
+  Full refresh of everything presentational, in order:
+
+      python supporting_material/build_figures.py && \
+      python supporting_material/make_deck.py && \
+      python supporting_material/pptx_to_pdf.py && \
+      python supporting_material/render_docs.py
+
+
+-------------------------------------------------------------------------------
+ 5.  CHECKS WORTH RUNNING BEFORE YOU PRESENT
+-------------------------------------------------------------------------------
+
+  Slide count and PDF page count agree:
+
+      python -c "from pptx import Presentation; import pymupdf; \
+      print(len(Presentation('supporting_material/mid_eval_presentation.pptx').slides.__iter__.__self__._sldIdLst), \
+      pymupdf.open('supporting_material/pdf/mid_eval_presentation.pdf').page_count)"
+
+  Speaker notes still line up with the deck (should print 26 / 26 / 0):
+
+      python -c "
+      import re,pathlib; from pptx import Presentation
+      p=Presentation('supporting_material/mid_eval_presentation.pptx')
+      d=[[sh.text_frame.text.split(chr(10))[0] for sh in s.shapes if sh.has_text_frame and sh.text_frame.text.strip()][0] for s in p.slides]
+      n=re.findall(r'^## Slide (\d+) . (.+?)(?: \*|$)', pathlib.Path('supporting_material/PRESENTATION_NOTES.md').read_text(encoding='utf-8'), re.M)
+      bad=sum(1 for (i,t),x in zip(n,d) if re.sub(r'[^a-z0-9]','',t.lower())[:18]!=re.sub(r'[^a-z0-9]','',x.lower())[:18])
+      print(len(n),'/',len(d),'/',bad)"
+
+  Total speaking time from the per-slide timings:
+
+      python -c "
+      import re,pathlib
+      s=[int(x) for x in re.findall(r'\*\(~(\d+)s\)\*', pathlib.Path('supporting_material/PRESENTATION_NOTES.md').read_text(encoding='utf-8'))]
+      print(f'{len(s)} slides, {sum(s)//60}m{sum(s)%60:02d}s')"
+
+
+-------------------------------------------------------------------------------
+ 6.  GIT
+-------------------------------------------------------------------------------
+
+  cd C:/Users/p/Desktop/ENDSEM
+  git status
+  git log --oneline -10
+  git push origin main
+
+  Only voice_deepfake_detection/ is pushed to the remote.
+  supporting_material/ stays local.
+
+
+===============================================================================
+ WHERE THINGS LIVE
+===============================================================================
+
+  voice_deepfake_detection/
+      src/                  all the code
+      notebooks/            the five notebooks
+      results/              *.json  and the saved per-clip score arrays
+      checkpoints/          trained models (362 MB)
+      data/                 datasets + feature cache (44 GB, not in git)
+      run_all.py            the pipeline driver
+      README.md             the project's own documentation
+
+  supporting_material/      deck, notes, figures, viva prep (local only)
+      mid_eval_presentation.pptx
+      PRESENTATION_NOTES.md · VIVA_QUESTIONS.md · THEORY_GUIDE.md
+      figures/  pdf/
+
+===============================================================================
