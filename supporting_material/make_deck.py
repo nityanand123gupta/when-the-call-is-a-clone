@@ -437,41 +437,44 @@ def build():
        size=13, color=INK2, space=4)
 
     # 9 ── the gamma offset ------------------------------------------------
-    s = blank(prs); header(s, "CQCC is not a constant-Q transform")
-    tb(s, Inches(.7), Inches(1.15), Inches(11.9), Inches(.9),
-       "Constant Q means Q = centre frequency ÷ bandwidth is held fixed, so "
-       "a filter's length is Q · fs / f. At the standard configuration — 96 "
-       "bins per octave, lowest frequency 15.6 Hz — Q ≈ 138, and the lowest "
-       "filter needs about 141,000 samples.", size=14.5, color=INK2)
-    table(s, Inches(.7), Inches(2.1), Inches(11.9), Inches(1.4), [
-        ["Lowest filter", "Length", "Usable on a 4-second clip?"],
-        ["Plain constant-Q  (γ = 0)", "8.8 s",
-         "No — longer than the clip. The transform is undefined, not merely "
-         "slow."],
-        ["Variable-Q, γ ≈ 3.3 Hz  (what the official code does)", "0.29 s",
-         "Yes"],
-    ], col_w=[Inches(4.6), Inches(1.5), Inches(5.8)], size=13,
-       head_size=12.5, left_cols=(2,))
-    callout(s, Inches(.7), Inches(3.75), Inches(11.9), Inches(1.75),
-            "bandwidth  =  f / Q  +  γ\n"
-            "At high frequencies f/Q dominates and the behaviour is "
-            "constant-Q as intended. At low frequencies γ dominates: it puts "
-            "a floor under the bandwidth,\nand therefore a ceiling on the "
-            "filter length. An 8.8-second filter becomes 0.29 seconds, and "
-            "the feature becomes computable on short audio at all.",
-            accent=BLUE, size=13.5)
-    tb(s, Inches(.7), Inches(5.72), Inches(11.9), Inches(1.4),
-       "This is load-bearing, not a detail. Without γ there is no CQCC on "
-       "4-second clips and nothing in the classical arm runs. It was found "
-       "by reading the reference\nimplementation — the paper does not make "
-       "it explicit. The second non-obvious step is the same kind of thing: "
-       "the transform's bins are geometric and the DCT\nassumes uniform "
-       "spacing, so the log-power spectrum is spline-resampled onto a linear "
-       "axis first. Skip that and the output is not CQCC.\n"
-       "Both of those steps are linear, so they fuse into one precomputed "
-       "matrix: output identical to 1e-14, and measured ~20x faster "
-       "(68.1 ms → 3.3 ms per clip).",
-       size=13, color=INK2, space=3)
+    s = blank(prs)
+    header(s, "CQCC is not a constant-Q transform",
+           "Constant-Q holds Q = frequency ÷ bandwidth fixed. Do that, and "
+           "the lowest filter is longer than the clip.")
+    # The whole argument is six lines of arithmetic, so show the arithmetic.
+    table(s, Inches(.7), Inches(1.75), Inches(7.5), Inches(3.2), [
+        ["Step", "Formula", "Value"],
+        ["Bins per octave", "B  (official config)", "96"],
+        ["Lowest frequency", "fmin = fs / 2 / 2⁹", "15.625 Hz"],
+        ["Bin spacing", "α = 2^(1/B) − 1", "0.00725"],
+        ["Quality factor", "Q = 1 / α", "138"],
+        ["Plain constant-Q filter", "L = Q · fs / f", "141,311 samples"],
+        ["  → in seconds", "141,311 / 16,000", "8.83 s   ✗"],
+        ["Bandwidth offset", "γ = 228.7 (2^(1/B) − 2^(−1/B))", "3.30 Hz"],
+        ["Variable-Q filter", "L = Q · fs / (f + Q·γ)", "4,684 samples"],
+        ["  → in seconds", "4,684 / 16,000", "0.29 s   ✓"],
+    ], col_w=[Inches(2.5), Inches(3.3), Inches(1.7)], size=11.5,
+       head_size=11.5, left_cols=(0, 1))
+
+    callout(s, Inches(8.5), Inches(1.75), Inches(4.1), Inches(2.15),
+            "bandwidth  =  f / Q  +  γ\n\n"
+            "High frequencies: f/Q dominates, so it behaves as constant-Q, "
+            "as intended.\n\n"
+            "Low frequencies: γ dominates. It puts a floor under the "
+            "bandwidth — and so a ceiling on the filter length.",
+            accent=BLUE, size=12)
+    callout(s, Inches(8.5), Inches(4.05), Inches(4.1), Inches(1.5),
+            "Clips are 4 seconds\n\n"
+            "8.83 s does not fit. 0.29 s does.\n"
+            "Without γ there is no CQCC here at all, and the classical arm "
+            "does not run.",
+            accent=ORANGE, size=12)
+
+    tb(s, Inches(.7), Inches(5.75), Inches(11.9), Inches(.8),
+       "γ is in the reference implementation; the paper does not make it "
+       "explicit. Reading the code beat re-deriving from the paper — and "
+       "that is the lesson, not the constant.",
+       size=13.5, color=INK2)
 
     # 10 ── why these classifiers ------------------------------------------
     s = blank(prs); header(s, "Why these classifiers")
