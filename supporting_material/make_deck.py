@@ -355,33 +355,28 @@ def build():
     s = blank(prs); header(s, "Preprocessing and the exact recipe",
                            "One shared path in, then the only thing that "
                            "differs between systems is the filterbank")
-    table(s, Inches(.7), Inches(1.6), Inches(5.75), Inches(2.5), [
+    table(s, Inches(.7), Inches(1.55), Inches(11.9), Inches(2.4), [
         ["Shared preprocessing", "Why"],
         ["Decode to mono float32", "One representation for both sources"],
         ["Resample to 16 kHz", "ASVspoof native rate"],
-        ["Fix to exactly 4.0 s\n(64,000 samples)", "Identical input to both arms"],
+        ["Fix to exactly 4.0 s (64,000 samples)",
+         "Identical input to both arms"],
         ["Short clips: repeat-pad", "Silence padding is itself a learnable cue"],
-        ["Long clips: random crop\n(train) / centre crop (eval)",
-         "Augmentation, then reproducible scores"],
-    ], col_w=[Inches(2.75), Inches(3.0)], size=11.5, head_size=11.5,
+        ["Long clips: random crop (train) / centre crop (eval)",
+         "Augmentation in training, reproducible scores at evaluation"],
+    ], col_w=[Inches(5.3), Inches(6.6)], size=12.5, head_size=12.5,
        left_cols=(0, 1))
-
-    callout(s, Inches(6.75), Inches(1.6), Inches(5.85), Inches(2.5),
-            "What is deliberately NOT done\n"
-            "No pre-emphasis. No voice-activity detection. No loudness or "
-            "channel normalisation (no CMVN).\n\n"
-            "This project is about recording conditions. Normalising them "
-            "away would erase the exact cue it set out to study — and any "
-            "transform is a confound unless both arms get it identically.",
-            accent=ORANGE, size=12.5)
 
     table(s, Inches(.7), Inches(4.35), Inches(11.9), Inches(2.3), [
         ["", "MFCC", "CQCC-20", "CQCC-30", "wav2vec2-base"],
         ["Transform", "STFT → mel filterbank",
          "Variable-Q transform", "Variable-Q transform",
          "none — raw waveform"],
-        ["Window / hop", "25 ms / 10 ms", "— / 16 ms", "— / 16 ms",
-         "— / 20 ms (CNN stride)"],
+        # The dash used to sit in the CQCC cells because there is no single
+        # window: constant-Q forces one per bin. The range says that, and
+        # says something, where the dash just looked like missing data.
+        ["Window / hop", "25 ms / 10 ms", "16–293 ms / 16 ms",
+         "16–293 ms / 16 ms", "learned / 20 ms stride"],
         ["Filterbank", "70 mel channels, 20 Hz–8 kHz",
          "96 bins per octave, 9 octaves", "96 bins per octave, 9 octaves",
          "learned convolutional front end"],
@@ -392,6 +387,12 @@ def build():
          "180  (mean+std)", "768  (mean-pooled)"],
     ], col_w=[Inches(2.7), Inches(2.4), Inches(2.3), Inches(2.3),
               Inches(2.2)], size=11, head_size=11.5, left_cols=(0,))
+    tb(s, Inches(.7), Inches(6.75), Inches(11.9), Inches(.45),
+       "CQCC has no single window: holding Q constant makes the window "
+       "length depend on frequency, so it runs from 293 ms at the lowest "
+       "bin to 16 ms at the top — an 18× spread. The hop is fixed, which is "
+       "what keeps the frame grid regular.",
+       size=11.5, color=INK2)
 
     # 8 ── why these features ---------------------------------------------
     s = blank(prs); header(s, "Why these features — hearing vs. artifacts")
