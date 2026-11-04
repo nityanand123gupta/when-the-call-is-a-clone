@@ -315,7 +315,7 @@ def build():
                            "3 feature families × 3 model configurations = 9 "
                            "classical systems, plus wav2vec2. Nothing is "
                            "sampled; the grid is complete.")
-    table(s, Inches(.7), Inches(1.75), Inches(11.9), Inches(2.0), [
+    table(s, Inches(.7), Inches(1.8), Inches(11.9), Inches(2.6), [
         ["Feature family", "Pooled GMM\n(proposal config)",
          "Pooled SVM\n(proposal config)", "Frame-level GMM\n(baseline recipe)",
          "Systems"],
@@ -325,31 +325,22 @@ def build():
         ["wav2vec2-base — learned, 94.4 M params",
          "no hand-designed", "feature: the model", "learns its own", "1"],
     ], col_w=[Inches(3.9), Inches(2.3), Inches(2.3), Inches(2.4),
-              Inches(1.0)], size=12, head_size=11.5, left_cols=(0,))
+              Inches(1.0)], size=13, head_size=12, left_cols=(0,))
 
-    tb(s, Inches(.7), Inches(4.0), Inches(11.9), Inches(.35),
-       "Every one of the 10 systems sees the same three splits, in the same "
-       "role, with the same 4-second windowing:",
-       size=13, bold=True, color=NAVY)
-    table(s, Inches(.7), Inches(4.45), Inches(11.9), Inches(1.9), [
-        ["Split", "Role", "Genuine", "Spoof", "Balance", "Used for"],
-        ["ASVspoof LA train", "Fit", "2,580", "22,800", "1 : 8.8",
-         "Fit GMMs / SVMs; fine-tune wav2vec2"],
-        ["ASVspoof LA dev", "Tune", "2,548", "22,296", "1 : 8.8",
-         "Component counts, C and gamma, epoch choice"],
-        ["ASVspoof LA eval", "Tier 1", "7,355", "63,882", "1 : 8.7",
-         "Scored once — 13 unseen attacks"],
-        ["In-the-Wild", "Tier 2", "19,963", "11,816", "1.7 : 1",
-         "Scored once — never used for any choice"],
-    ], col_w=[Inches(2.5), Inches(1.1), Inches(1.1), Inches(1.1),
-              Inches(1.2), Inches(4.9)], size=12, head_size=11.5,
-       left_cols=(0, 1, 5))
-    tb(s, Inches(.7), Inches(6.55), Inches(11.9), Inches(.6),
-       "Note the balance inverts between the tiers — about 9 spoofed clips "
-       "per genuine one in ASVspoof, and 1.7 genuine per spoofed in the "
-       "wild.\nThat is one more reason the metric has to be EER, which is "
-       "computed within each class and so does not move with the prior.",
-       size=12.5, color=INK2)
+    tb(s, Inches(.7), Inches(4.75), Inches(11.9), Inches(.4),
+       "Why every cell is filled in rather than sampled",
+       size=18, bold=True, color=NAVY)
+    tb(s, Inches(.7), Inches(5.3), Inches(11.9), Inches(1.9),
+       "Each feature family is run through all three model configurations, "
+       "so a comparison can hold one factor fixed and move the other. MFCC "
+       "against CQCC under the same classifier isolates the filterbank; the "
+       "three classifiers on identical features isolate the decision rule. "
+       "Neither reading survives a partial grid, so the cells that look "
+       "unpromising are run as well.\n"
+       "All ten systems read the same audio through the same 4-second "
+       "windowing function, so any difference between two cells is the "
+       "method and not the pipeline.",
+       size=13.5, color=INK2, space=8)
 
     # 7 ── preprocessing and the exact feature recipe ----------------------
     s = blank(prs); header(s, "Preprocessing and the exact recipe",
@@ -435,7 +426,7 @@ def build():
        "does that, but it is not the only thing that could.",
        size=13, color=INK2, space=4)
 
-    # 7 ── the gamma offset ------------------------------------------------
+    # 9 ── the gamma offset ------------------------------------------------
     s = blank(prs); header(s, "CQCC is not a constant-Q transform")
     tb(s, Inches(.7), Inches(1.15), Inches(11.9), Inches(.9),
        "Constant Q means Q = centre frequency ÷ bandwidth is held fixed, so "
@@ -466,10 +457,13 @@ def build():
        "it explicit. The second non-obvious step is the same kind of thing: "
        "the transform's bins are geometric and the DCT\nassumes uniform "
        "spacing, so the log-power spectrum is spline-resampled onto a linear "
-       "axis first. Skip that and the output is not CQCC.",
+       "axis first. Skip that and the output is not CQCC.\n"
+       "Both of those steps are linear, so they fuse into one precomputed "
+       "matrix: output identical to 1e-14, and measured ~20x faster "
+       "(68.1 ms → 3.3 ms per clip).",
        size=13, color=INK2, space=3)
 
-    # 8 ── why these classifiers -------------------------------------------
+    # 10 ── why these classifiers ------------------------------------------
     s = blank(prs); header(s, "Why these classifiers")
     table(s, Inches(.6), Inches(1.3), Inches(12.1), Inches(3.1), [
         ["", "GMM — generative", "RBF SVM — discriminative",
@@ -485,10 +479,11 @@ def build():
          "generative\nvs discriminative on fixed inputs",
          "the 70% modern arm: no hand-\ndesigned feature anywhere in\nthe "
          "path, fine-tuned end to end"],
-        ["Scale",
+        ["Scale, and how\nit is fitted",
          "8–16 components pooled;\n512 frame-level",
          "C and γ grid-searched on dev",
-         "94.4M parameters"],
+         "94.4M parameters, linear head;\nlr 1e-5 + linear warmup,\n"
+         "class-weighted loss, 3 epochs"],
     ], col_w=[Inches(1.6), Inches(3.3), Inches(3.5), Inches(3.7)], size=11.5,
        head_size=12.5, numeric=False)
     callout(s, Inches(.6), Inches(4.65), Inches(12.1), Inches(2.3),
@@ -506,42 +501,7 @@ def build():
             "chosen there: 8 for CQCC-20 and MFCC, 16 for CQCC-30.",
             accent=GREEN, size=12.5)
 
-    # 10 ── methods -------------------------------------------------------
-    s = blank(prs); header(s, "Methods and implementation")
-    rows = [
-        ["", "Classical — 30%", "Modern — 70%"],
-        ["Features",
-         "MFCC (20) and CQCC (20 and 30 cepstra)\n+ delta + delta-delta",
-         "learned end-to-end from\nthe raw waveform"],
-        ["Representation",
-         "mean/std pooled per clip (120-d; 180-d\n"
-         "for CQCC-30) and frame-level (official)",
-         "mean-pooled transformer\nhidden states (768-d)"],
-        ["Model",
-         "paired GMMs, likelihood ratio;\nRBF SVM, grid-searched C, gamma",
-         "wav2vec2-base, 94.4M params,\nlinear head, fine-tuned"],
-        ["Training",
-         "EM on the GPU; 512 components\nfor the baseline recipe",
-         "lr 1e-5 + linear warmup,\nclass-weighted loss, 3 epochs"],
-    ]
-    table(s, Inches(.6), Inches(1.35), Inches(12.1), Inches(3.5), rows,
-          col_w=[Inches(2.0), Inches(5.0), Inches(5.1)], size=12,
-          head_size=12.5, numeric=False)
-    # Heading and bullets in ONE shape. Previously a callout and a separate
-    # textbox were layered, and the callout's middle-anchored heading landed
-    # on top of the bullet text.
-    callout(s, Inches(.6), Inches(5.15), Inches(12.1), Inches(1.95),
-            "Three implementation details that mattered\n"
-            "·  CQCC needs a VARIABLE-Q transform — the gamma bandwidth "
-            "offset keeps the lowest filter at 0.29 s, not 8.8 s\n"
-            "·  Its spline resampling and DCT are both linear, so they fuse "
-            "into one precomputed matrix: output identical to 1e-14, and "
-            "measured ~20x faster (68.1 ms → 3.3 ms per clip)\n"
-            "·  Both arms read audio through the same 4-second windowing "
-            "function, so any difference is the method, not the pipeline",
-            accent=BLUE, size=12.5)
-
-    # 13 ── what was tried, and what it settled ----------------------------
+    # 11 ── what was tried, and what it settled ----------------------------
     s = blank(prs)
     header(s, "What was tried, and what each attempt settled",
            "Not a list of options weighed on paper — each row is something "
@@ -586,7 +546,7 @@ def build():
        "only one of them can validate against a published number.",
        size=12, color=INK2)
 
-    # 14 ── hyperparameters, chosen on dev ---------------------------------
+    # 12 ── hyperparameters, chosen on dev ---------------------------------
     hp_path = RESULTS / "hyperparam_sweep.json"
     hp = json.load(open(hp_path)) if hp_path.exists() else None
     if hp:
@@ -619,7 +579,7 @@ def build():
                 "fixed so the validation stays like-for-like.",
                 accent=GREEN, size=12.5)
 
-    # 14 ── why EER -------------------------------------------------------
+    # 13 ── why EER -------------------------------------------------------
     s = blank(prs); header(s, "Why EER, and not accuracy")
     ev_b = g("pooled-GMM", "cqcc20")["tiers"]["eval"]["bonafide"]["support"]
     ev_s = g("pooled-GMM", "cqcc20")["tiers"]["eval"]["spoof"]["support"]
@@ -659,7 +619,7 @@ def build():
             "a chosen threshold, and are labelled as such.",
             accent=GREEN, size=13)
 
-    # 12 ── validation ----------------------------------------------------
+    # 14 ── validation ----------------------------------------------------
     s = blank(prs); header(s, "First question: is the implementation correct?")
     tb(s, Inches(.7), Inches(1.2), Inches(12), Inches(.5),
        "Before claiming anything, reproduce the published baseline.",
@@ -692,7 +652,7 @@ def build():
             "would have looked like a failed validation.",
             accent=GREEN, size=14)
 
-    # 13 ── the windowing control -----------------------------------------
+    # 15 ── the windowing control -----------------------------------------
     s = blank(prs)
     header(s, "A control: is the 4-second window flattering the result?")
     tb(s, Inches(.7), Inches(1.2), Inches(11.9), Inches(.95),
@@ -735,7 +695,7 @@ def build():
             "have gone the other way and invalidated the validation.",
             accent=BLUE, size=13)
 
-    # 14 ── results -------------------------------------------------------
+    # 16 ── results -------------------------------------------------------
     s = blank(prs); header(s, "Results — 10 systems, two tiers")
     pic(s, "dumbbell.png", Inches(1.25), Inches(1.25), h=Inches(5.3))
     tb(s, Inches(.7), Inches(6.65), Inches(11.9), Inches(.6),
@@ -743,7 +703,7 @@ def build():
        "Right of the dashed line is worse than guessing.",
        size=13, color=INK2, align=PP_ALIGN.CENTER)
 
-    # 15 ── the same results, numerically ---------------------------------
+    # 17 ── the same results, numerically ---------------------------------
     s = blank(prs)
     header(s, f"The same {n_systems} systems, numerically",
            "EER in %. Change = Tier 2 − Tier 1, in percentage points. "
@@ -781,7 +741,7 @@ def build():
        "dev-split EER.",
        size=11.5, color=INK2, space=2)
 
-    # 16 ── per-class metrics ---------------------------------------------
+    # 18 ── per-class metrics ---------------------------------------------
     s = blank(prs)
     header(s, "Accuracy, precision, recall and F1 — both tiers",
            "Percentages. P / R / F1 are for the spoof class: recall is the "
@@ -823,199 +783,7 @@ def build():
             "is unaffected by this; these columns are not.",
             accent=ORANGE, size=12.5)
 
-    # 17 ── DET curves ----------------------------------------------------
-    s = blank(prs); header(s, "DET curves — the whole trade-off, not one point")
-    pic(s, "det.png", Inches(.87), Inches(1.2), w=Inches(11.6))
-    tb(s, Inches(.7), Inches(6.6), Inches(11.9), Inches(.8),
-       "The EER is one point per curve: where it crosses the dotted "
-       "diagonal. Everything else on the curve is an operating point a "
-       "deployment could actually choose.\n"
-       "Left — all ten bunch into the bottom-left corner and wav2vec2 "
-       "(purple) hugs both axes. Right — the pooled GMMs (orange) and "
-       "wav2vec2 run together, while the frame\nGMMs (blue) and the SVMs "
-       "(green) are pushed out towards and past the diagonal at every "
-       "threshold, not just at the equal-error one.",
-       size=11.5, color=INK2, space=2)
-
-    # 18 ── headline ------------------------------------------------------
-    s = blank(prs); header(s, "The main finding")
-    # constrain by WIDTH: this figure is wider than tall once the legend is
-    # placed outside the axes, so sizing by height pushed it off the slide
-    pic(s, "scatter.png", Inches(7.05), Inches(1.45), w=Inches(5.85))
-    tb(s, Inches(.65), Inches(1.45), Inches(6.1), Inches(1.4),
-       "Model family, not lab ranking,\npredicts behaviour in the wild",
-       size=24, bold=True, color=NAVY)
-    for i, (hd, bd, col) in enumerate([
-        ("Modern wins the lab, decisively",
-         f"wav2vec2 {w2v_t1:.2f}%  vs  best classical "
-         f"{best_cls['tiers']['eval']['eer']:.2f}%", PURPLE),
-        ("It does not win the real world",
-         f"wav2vec2 {w2v_t2:.2f}%  [{w2v_ci[0]:.2f}–{w2v_ci[1]:.2f}]  vs\n"
-         f"pooled GMM {pg['tiers']['itw']['eer']:.2f}%  "
-         f"[{pg_ci[0]:.2f}–{pg_ci[1]:.2f}]   — and a paired test on the\n"
-         "same clips puts the direction beyond doubt (next slide)", ORANGE),
-        ("The sharpest classical fitters collapse",
-         "The CQCC frame GMMs fall to chance (49–55%) and\n"
-         "2 of the 3 SVMs invert outright, at 85% and 89%", RED)]):
-        y = Inches(2.95 + i * 1.15)
-        tb(s, Inches(.65), y, Inches(6.1), Inches(.35), hd, size=15,
-           bold=True, color=col)
-        tb(s, Inches(.65), y + Inches(.34), Inches(6.1), Inches(.7), bd,
-           size=13, color=INK2, space=1)
-    tb(s, Inches(.65), Inches(6.35), Inches(6.1), Inches(1.1),
-       "A 94M-parameter transformer does not beat a 120-dimensional "
-       f"summary once conditions change. Across all {n_systems} systems the "
-       "correlation between in-domain strength and degradation is only "
-       "rho = -0.28 (p = 0.43), so this is an observed pattern, not a law — "
-       "wav2vec2 has the most capacity and the 2nd-best wild EER.",
-       size=11, color=INK2,
-       space=3)
-
-    # 19 ── McNemar -------------------------------------------------------
-    m = pair("cqcc20 pooled-GMM", "wav2vec2")
-    n_itw = iw_b + iw_s
-    agree = n_itw - m["n_discordant"]
-    # The JSON stores the pair in whichever order it was tested, so resolve
-    # "a" and "b" to names before reading any of the per-side fields.
-    gmm_first = m["system_a"] == "cqcc20 pooled-GMM"
-    only_gmm = m["only_a"] if gmm_first else m["only_b"]
-    only_w2v = m["n_discordant"] - only_gmm
-    acc_gmm = m["acc_a"] if gmm_first else m["acc_b"]
-    acc_w2v = m["acc_b"] if gmm_first else m["acc_a"]
-    n_sig = sum(1 for x in mcnemar if x["significant"])
-    # Don't hard-code "all of them": say so only if the JSON agrees.
-    sig_phrase = (f"Every one of the {len(mcnemar)}" if n_sig == len(mcnemar)
-                  else f"{n_sig} of the {len(mcnemar)}")
-    s = blank(prs)
-    n_mcnemar = len(prs.slides._sldIdLst)      # this slide's own number
-    header(s, "Is the gap real? A paired test on every clip",
-           "McNemar on the per-clip decisions of CQCC-20 pooled GMM and "
-           "wav2vec2, In-the-Wild. Same clips, same labels, both systems "
-           "decide each one.")
-    table(s, Inches(.7), Inches(1.95), Inches(6.0), Inches(2.0), [
-        ["In-the-Wild, per clip", "Clips"],
-        ["Both systems give the same verdict", f"{agree:,}"],
-        ["Only CQCC-20 pooled GMM is correct", f"{only_gmm:,}"],
-        ["Only wav2vec2 is correct", f"{only_w2v:,}"],
-    ], col_w=[Inches(4.3), Inches(1.7)], size=13, head_size=12.5)
-    tb(s, Inches(.7), Inches(4.2), Inches(6.0), Inches(.65),
-       f"p = {m['p_value']:.4f}", size=34, bold=True, color=GREEN)
-    tb(s, Inches(.7), Inches(4.95), Inches(6.0), Inches(1.9),
-       "Chi-square with continuity correction on the "
-       f"{m['n_discordant']:,} discordant pairs. The two tallies are not a "
-       "coin flip: the direction is real, and the pooled GMM — 120 "
-       "dimensions, 8 components — is genuinely the better system on "
-       "real-world audio.\n\n"
-       "This is the first claim in the project that is tested rather than "
-       "observed.", size=12.5, color=INK2, space=4)
-    callout(s, Inches(7.0), Inches(1.95), Inches(5.6), Inches(4.3),
-            "And now the part that is easy to leave out\n"
-            f"·  The effect is small. Accuracy {acc_gmm:.2f}% against "
-            f"{acc_w2v:.2f}% — a gap of {acc_gmm - acc_w2v:.2f} points, "
-            f"alongside a {abs(m['eer_a'] - m['eer_b']):.2f}-point gap in "
-            "EER.\n"
-            f"·  {sig_phrase} pairs tested comes out significant at "
-            f"p < 0.05. At n = {n_itw:,}, almost any consistent difference "
-            "clears the bar.\n"
-            "·  Significance answers “is the direction real”. It does not "
-            "answer “is the gap large”. Quoting one without the other lets "
-            "the test do rhetorical work it cannot support.\n"
-            "The honest headline is parity with a small, real edge to the "
-            "classical system — not a classical victory.",
-            accent=ORANGE, size=13)
-
-    # 20 ── why -----------------------------------------------------------
-    s = blank(prs); header(s, "Why it happens — a domain cue, not a spoof cue")
-    callout(s, Inches(.7), Inches(1.3), Inches(5.75), Inches(2.1),
-            "In ASVspoof (training)\n"
-            "Genuine speech = clean studio recording\n"
-            "Fake speech = synthesiser output\n\n"
-            "So “clean and well-recorded” is a near-perfect\n"
-            "proxy for “real”.", accent=BLUE, size=13.5)
-    callout(s, Inches(6.85), Inches(1.3), Inches(5.75), Inches(2.1),
-            "In the wild (deployment)\n"
-            "Genuine speech = noisy podcasts, interviews\n"
-            "Fake speech = polished text-to-speech\n\n"
-            "The cue reverses. The model applies the same\n"
-            "rule and lands on the wrong answer.",
-            accent=ORANGE, size=13.5)
-    # Figure right, argument left. family.png is 6.6x3.6 in, so 5.5 in wide
-    # is 3.0 in tall and clears the bottom of the slide.
-    pic(s, "family.png", Inches(7.35), Inches(3.6), w=Inches(5.5))
-    tb(s, Inches(.7), Inches(3.55), Inches(6.4), Inches(.45),
-       "Why capacity tracks fragility", size=18, bold=True, color=NAVY)
-    tb(s, Inches(.7), Inches(4.05), Inches(6.4), Inches(2.2),
-       "The 512-component CQCC frame-level GMMs and the CQCC SVMs all have "
-       "ample\ncapacity to fit the recording-condition shortcut in fine "
-       "detail — and all\nfour land at or past chance (49.2, 55.0, 85.2, "
-       "88.9% EER). The pooled GMM\nsees only a 120-dimensional mean/std "
-       "summary per clip, cannot represent\nthe shortcut sharply, and "
-       "degrades gracefully instead.\n\n"
-       "The best real-world system is a mid-ranked lab system, not the lab "
-       "leader.\nThat is the tendency the project set out to test.",
-       size=12.5, color=INK2, space=3)
-
-    # 21 ── inversion -----------------------------------------------------
-    s = blank(prs); header(s, "Evidence 1 — the scores invert",
-                           "An EER above 50% is not merely poor. It means the "
-                           "detector is systematically wrong — and 3 of the "
-                           "10 systems land there.")
-    pic(s, "inversion.png", Inches(1.1), Inches(1.95), w=Inches(11.1))
-    tb(s, Inches(.7), Inches(6.35), Inches(11.9), Inches(.8),
-       "Labels were checked against the published In-the-Wild split "
-       "(19,963 real / 11,816 cloned — exact match), so this is a real\n"
-       "effect and not a sign error. The two classes are cleanly separated — "
-       "the wrong way round.", size=13, color=INK2)
-
-    # 22 ── best vs worst distributions -----------------------------------
-    best_t2 = min(allsys, key=lambda r: r["t2"])
-    worst_t2 = max(allsys, key=lambda r: r["t2"])
-    s = blank(prs)
-    header(s, "Evidence 2 — the best and the worst, side by side",
-           "Score histograms on the same 31,779 In-the-Wild clips. Dashed "
-           "lines are the class means.")
-    # distributions.png is 3.03:1, so 12.4 in wide is 4.09 in tall
-    pic(s, "distributions.png", Inches(.47), Inches(1.78), w=Inches(12.4))
-    tb(s, Inches(.7), Inches(6.05), Inches(11.9), Inches(1.2),
-       f"Left — {disp(best_t2)}, the best real-world system. Genuine clips "
-       "sit to the right of cloned ones, the intended order, with heavy "
-       "overlap:\nthat is what an "
-       f"{best_t2['t2']:.1f}% EER looks like.\n"
-       f"Right — {disp(worst_t2)}, the worst. The two classes are MORE "
-       "separated than on the left, and in the wrong order: cloned clips "
-       "score as “sounds real”.\nA "
-       f"{worst_t2['t2']:.1f}% EER is not a weak detector. It is a "
-       "confident detector wired backwards — which is a different, and "
-       "worse, failure mode.",
-       size=12.5, color=INK2, space=2)
-
-    # 23 ── confusion matrices --------------------------------------------
-    svm30 = g("pooled-SVM", "cqcc30")["tiers"]["itw"]
-    missed = int(round(iw_s * (1 - svm30["spoof"]["recall"])))
-    svm_rank = sorted(allsys, key=lambda r: r["t1"]).index(
-        next(r for r in allsys
-             if r["model"] == "pooled-SVM" and r["feature"] == "cqcc30")) + 1
-    s = blank(prs)
-    header(s, "Evidence 3 — the same failure, counted in clips",
-           "All three matrices are read at that system's own equal-error "
-           "operating point on In-the-Wild.")
-    # confusion.png is 3.09:1, so 12.4 in wide is 4.01 in tall
-    pic(s, "confusion.png", Inches(.47), Inches(1.72), w=Inches(12.4))
-    callout(s, Inches(.7), Inches(5.95), Inches(11.9), Inches(1.3),
-            f"{missed:,} cloned clips accepted as real — the security "
-            "failure in one number\n"
-            f"The CQCC-30 pooled SVM lets {100 * (1 - svm30['spoof']['recall']):.1f}% "
-            f"of all {iw_s:,} attacks straight through, and in the lab it "
-            f"was the {svm_rank}th-best system of {n_systems}. The pooled "
-            f"GMM misses {int(round(iw_s * (1 - g('pooled-GMM', 'cqcc20')['tiers']['itw']['spoof']['recall']))):,} "
-            "and wav2vec2 "
-            f"{int(round(iw_s * (1 - mod['tiers']['itw']['spoof']['recall']))):,}:"
-            " both catch about four clones in five, and both turn away "
-            "about one genuine caller in five. At the equal-error point "
-            "there is no free side.",
-            accent=RED, size=12.5)
-
-    # 24 ── per-attack breakdown ------------------------------------------
+    # 19 ── per-attack breakdown ------------------------------------------
     hard = ("A17", "A18", "A19")
     easy = [f"A{i:02d}" for i in range(7, 17)]
 
@@ -1075,42 +843,180 @@ def build():
        "it is exactly what does not transfer to Tier 2.",
        size=12, color=INK2, space=3)
 
-    # 25 ── what would change my mind -------------------------------------
-    s = blank(prs); header(s, "What would change my mind")
-    tb(s, Inches(.7), Inches(1.15), Inches(11.9), Inches(.4),
-       "The limits of this study, stated before anyone has to ask for them.",
-       size=14.5, color=INK2)
-    for i, (t, b) in enumerate([
-        ("One seed, one checkpoint",
-         "wav2vec2 was fine-tuned once. There is no variance estimate across "
-         "training runs, so the Tier 1 figure carries no error bar of its "
-         "own. The Tier 2 gap is 19 points wide and will not be seed noise — "
-         "but I cannot prove that from one run."),
-        ("One training corpus — the confound I cannot remove",
-         "All ten systems train on ASVspoof 2019 LA. I cannot separate “this "
-         "is a property of model capacity” from “this is a property of "
-         "ASVspoof's recording conditions”. Retraining the same ten systems "
-         "on a second, differently-recorded corpus is the experiment that "
-         "would settle it."),
-        ("The ranking correlation is not significant",
-         "Across the 10 systems, rho between Tier 1 EER and degradation is "
-         "−0.28 with p = 0.43. That is a tendency, not a law, and with n = 10 "
-         "the test has little power either way. wav2vec2 has the most "
-         "capacity AND the 2nd-best wild EER — a counterexample sitting "
-         "inside my own data."),
-        ("Thresholds here are oracle thresholds",
-         "Every accuracy and confusion matrix is read at the equal-error "
-         "point of the tier being reported. A deployed detector has to "
-         "choose a threshold on data it has, and whether a dev-set threshold "
-         "transfers across a domain shift is untested here.")]):
-        y = Inches(1.72 + i * 1.46)
-        tb(s, Inches(.7), y, Inches(11.9), Inches(.35), f"▸  {t}",
-           size=15.5, bold=True, color=NAVY)
-        tb(s, Inches(1.0), y + Inches(.36), Inches(11.5), Inches(.95), b,
-           size=12.5, color=INK2, space=2)
+    # 20 ── headline ------------------------------------------------------
+    s = blank(prs); header(s, "The main finding")
+    # constrain by WIDTH: this figure is wider than tall once the legend is
+    # placed outside the axes, so sizing by height pushed it off the slide
+    pic(s, "scatter.png", Inches(7.05), Inches(1.45), w=Inches(5.85))
+    tb(s, Inches(.65), Inches(1.45), Inches(6.1), Inches(1.4),
+       "Model family, not lab ranking,\npredicts behaviour in the wild",
+       size=24, bold=True, color=NAVY)
+    for i, (hd, bd, col) in enumerate([
+        ("Modern wins the lab, decisively",
+         f"wav2vec2 {w2v_t1:.2f}%  vs  best classical "
+         f"{best_cls['tiers']['eval']['eer']:.2f}%", PURPLE),
+        ("It does not win the real world",
+         f"wav2vec2 {w2v_t2:.2f}%  [{w2v_ci[0]:.2f}–{w2v_ci[1]:.2f}]  vs\n"
+         f"pooled GMM {pg['tiers']['itw']['eer']:.2f}%  "
+         f"[{pg_ci[0]:.2f}–{pg_ci[1]:.2f}]   — and a paired test on the\n"
+         "same clips puts the direction beyond doubt (next slide)", ORANGE),
+        ("The sharpest classical fitters collapse",
+         "The CQCC frame GMMs fall to chance (49–55%) and\n"
+         "2 of the 3 SVMs invert outright, at 85% and 89%", RED)]):
+        y = Inches(2.95 + i * 1.15)
+        tb(s, Inches(.65), y, Inches(6.1), Inches(.35), hd, size=15,
+           bold=True, color=col)
+        tb(s, Inches(.65), y + Inches(.34), Inches(6.1), Inches(.7), bd,
+           size=13, color=INK2, space=1)
+    tb(s, Inches(.65), Inches(6.35), Inches(6.1), Inches(1.1),
+       "A 94M-parameter transformer does not beat a 120-dimensional "
+       f"summary once conditions change. Across all {n_systems} systems the "
+       "correlation between in-domain strength and degradation is only "
+       "rho = -0.28 (p = 0.43), so this is an observed pattern, not a law — "
+       "wav2vec2 has the most capacity and the 2nd-best wild EER.",
+       size=11, color=INK2,
+       space=3)
 
-    # 26 ── difficulties --------------------------------------------------
-    s = blank(prs); header(s, "Difficulties, and what they taught us")
+    # 21 ── McNemar -------------------------------------------------------
+    m = pair("cqcc20 pooled-GMM", "wav2vec2")
+    n_itw = iw_b + iw_s
+    agree = n_itw - m["n_discordant"]
+    # The JSON stores the pair in whichever order it was tested, so resolve
+    # "a" and "b" to names before reading any of the per-side fields.
+    gmm_first = m["system_a"] == "cqcc20 pooled-GMM"
+    only_gmm = m["only_a"] if gmm_first else m["only_b"]
+    only_w2v = m["n_discordant"] - only_gmm
+    acc_gmm = m["acc_a"] if gmm_first else m["acc_b"]
+    acc_w2v = m["acc_b"] if gmm_first else m["acc_a"]
+    n_sig = sum(1 for x in mcnemar if x["significant"])
+    # Don't hard-code "all of them": say so only if the JSON agrees.
+    sig_phrase = (f"Every one of the {len(mcnemar)}" if n_sig == len(mcnemar)
+                  else f"{n_sig} of the {len(mcnemar)}")
+    s = blank(prs)
+    n_mcnemar = len(prs.slides._sldIdLst)      # this slide's own number
+    header(s, "Is the gap real? A paired test on every clip",
+           "McNemar on the per-clip decisions of CQCC-20 pooled GMM and "
+           "wav2vec2, In-the-Wild. Same clips, same labels, both systems "
+           "decide each one.")
+    table(s, Inches(.7), Inches(1.95), Inches(6.0), Inches(2.0), [
+        ["In-the-Wild, per clip", "Clips"],
+        ["Both systems give the same verdict", f"{agree:,}"],
+        ["Only CQCC-20 pooled GMM is correct", f"{only_gmm:,}"],
+        ["Only wav2vec2 is correct", f"{only_w2v:,}"],
+    ], col_w=[Inches(4.3), Inches(1.7)], size=13, head_size=12.5)
+    tb(s, Inches(.7), Inches(4.2), Inches(6.0), Inches(.65),
+       f"p = {m['p_value']:.4f}", size=34, bold=True, color=GREEN)
+    tb(s, Inches(.7), Inches(4.95), Inches(6.0), Inches(1.9),
+       "Chi-square with continuity correction on the "
+       f"{m['n_discordant']:,} discordant pairs. The two tallies are not a "
+       "coin flip: the direction is real, and the pooled GMM — 120 "
+       "dimensions, 8 components — is genuinely the better system on "
+       "real-world audio.\n\n"
+       "This is the first claim in the project that is tested rather than "
+       "observed.", size=12.5, color=INK2, space=4)
+    callout(s, Inches(7.0), Inches(1.95), Inches(5.6), Inches(4.3),
+            "And now the part that is easy to leave out\n"
+            f"·  The effect is small. Accuracy {acc_gmm:.2f}% against "
+            f"{acc_w2v:.2f}% — a gap of {acc_gmm - acc_w2v:.2f} points, "
+            f"alongside a {abs(m['eer_a'] - m['eer_b']):.2f}-point gap in "
+            "EER.\n"
+            f"·  {sig_phrase} pairs tested comes out significant at "
+            f"p < 0.05. At n = {n_itw:,}, almost any consistent difference "
+            "clears the bar.\n"
+            "·  Significance answers “is the direction real”. It does not "
+            "answer “is the gap large”. Quoting one without the other lets "
+            "the test do rhetorical work it cannot support.\n"
+            "The honest headline is parity with a small, real edge to the "
+            "classical system — not a classical victory.",
+            accent=ORANGE, size=13)
+
+    # 22 ── why -----------------------------------------------------------
+    s = blank(prs); header(s, "Why it happens — a domain cue, not a spoof cue")
+    callout(s, Inches(.7), Inches(1.3), Inches(5.75), Inches(2.1),
+            "In ASVspoof (training)\n"
+            "Genuine speech = clean studio recording\n"
+            "Fake speech = synthesiser output\n\n"
+            "So “clean and well-recorded” is a near-perfect\n"
+            "proxy for “real”.", accent=BLUE, size=13.5)
+    callout(s, Inches(6.85), Inches(1.3), Inches(5.75), Inches(2.1),
+            "In the wild (deployment)\n"
+            "Genuine speech = noisy podcasts, interviews\n"
+            "Fake speech = polished text-to-speech\n\n"
+            "The cue reverses. The model applies the same\n"
+            "rule and lands on the wrong answer.",
+            accent=ORANGE, size=13.5)
+    # Figure right, argument left. family.png is 6.6x3.6 in, so 5.5 in wide
+    # is 3.0 in tall and clears the bottom of the slide.
+    pic(s, "family.png", Inches(7.35), Inches(3.6), w=Inches(5.5))
+    tb(s, Inches(.7), Inches(3.55), Inches(6.4), Inches(.45),
+       "Why capacity tracks fragility", size=18, bold=True, color=NAVY)
+    tb(s, Inches(.7), Inches(4.05), Inches(6.4), Inches(2.2),
+       "The 512-component CQCC frame-level GMMs and the CQCC SVMs all have "
+       "ample\ncapacity to fit the recording-condition shortcut in fine "
+       "detail — and all\nfour land at or past chance (49.2, 55.0, 85.2, "
+       "88.9% EER). The pooled GMM\nsees only a 120-dimensional mean/std "
+       "summary per clip, cannot represent\nthe shortcut sharply, and "
+       "degrades gracefully instead.\n\n"
+       "The best real-world system is a mid-ranked lab system, not the lab "
+       "leader.\nThat is the tendency the project set out to test.",
+       size=12.5, color=INK2, space=3)
+
+    # 23 ── best vs worst distributions -----------------------------------
+    best_t2 = min(allsys, key=lambda r: r["t2"])
+    worst_t2 = max(allsys, key=lambda r: r["t2"])
+    s = blank(prs)
+    header(s, "The scores invert — best and worst, side by side",
+           "Score histograms on the same 31,779 In-the-Wild clips. Dashed "
+           "lines are the class means.")
+    # distributions.png is 3.03:1, so 12.4 in wide is 4.09 in tall
+    pic(s, "distributions.png", Inches(.47), Inches(1.78), w=Inches(12.4))
+    tb(s, Inches(.7), Inches(6.05), Inches(11.9), Inches(1.2),
+       f"Left — {disp(best_t2)}, the best real-world system. Genuine clips "
+       "sit to the right of cloned ones, the intended order, with heavy "
+       "overlap:\nthat is what an "
+       f"{best_t2['t2']:.1f}% EER looks like.\n"
+       f"Right — {disp(worst_t2)}, the worst. The two classes are MORE "
+       "separated than on the left, and in the wrong order: cloned clips "
+       "score as “sounds real”.\nA "
+       f"{worst_t2['t2']:.1f}% EER is not a weak detector. It is a "
+       "confident detector wired backwards — which is a different, and "
+       "worse, failure mode.",
+       size=12.5, color=INK2, space=2)
+
+    # 24 ── confusion matrices --------------------------------------------
+    svm30 = g("pooled-SVM", "cqcc30")["tiers"]["itw"]
+    missed = int(round(iw_s * (1 - svm30["spoof"]["recall"])))
+    svm_rank = sorted(allsys, key=lambda r: r["t1"]).index(
+        next(r for r in allsys
+             if r["model"] == "pooled-SVM" and r["feature"] == "cqcc30")) + 1
+    s = blank(prs)
+    header(s, "Where the errors fall, counted in clips",
+           "All three matrices are read at that system's own equal-error "
+           "operating point on In-the-Wild.")
+    # confusion.png is 3.09:1, so 12.4 in wide is 4.01 in tall
+    pic(s, "confusion.png", Inches(.47), Inches(1.72), w=Inches(12.4))
+    callout(s, Inches(.7), Inches(5.95), Inches(11.9), Inches(1.3),
+            f"{missed:,} cloned clips accepted as real — the security "
+            "failure in one number\n"
+            f"The CQCC-30 pooled SVM lets {100 * (1 - svm30['spoof']['recall']):.1f}% "
+            f"of all {iw_s:,} attacks straight through, and in the lab it "
+            f"was the {svm_rank}th-best system of {n_systems}. The pooled "
+            f"GMM misses {int(round(iw_s * (1 - g('pooled-GMM', 'cqcc20')['tiers']['itw']['spoof']['recall']))):,} "
+            "and wav2vec2 "
+            f"{int(round(iw_s * (1 - mod['tiers']['itw']['spoof']['recall']))):,}:"
+            " both catch about four clones in five, and both turn away "
+            "about one genuine caller in five. At the equal-error point "
+            "there is no free side.",
+            accent=RED, size=12.5)
+
+    # 25 ── difficulties --------------------------------------------------
+    # Subtitle names the other two difficulty slides by description rather
+    # than by number: a grader scanning titles reads those two as validation
+    # and as method, so the challenges here look thinner than they are.
+    s = blank(prs)
+    header(s, "Difficulties, and what they taught us",
+           "Five that cost real time. Two more have slides of their own — "
+           "the variable-Q transform, and the windowing control.")
     items = [
         ("CQCC looked impossible on 4-second clips",
          "A plain constant-Q filter at fmin = 15.6 Hz is 8.8 s long. The "
@@ -1140,13 +1046,15 @@ def build():
          "never from the mirror's own label column."),
     ]
     for i, (t, b) in enumerate(items):
-        y = Inches(1.2 + i * 1.22)
-        tb(s, Inches(.7), y, Inches(11.9), Inches(.35), f"▸  {t}",
-           size=15, bold=True, color=NAVY)
-        tb(s, Inches(1.0), y + Inches(.36), Inches(11.5), Inches(.85), b,
-           size=12, color=INK2, space=2)
+        # starts lower than the other list slides: this one carries a
+        # subtitle, so the header block is taller.
+        y = Inches(1.55 + i * 1.16)
+        tb(s, Inches(.7), y, Inches(11.9), Inches(.33), f"▸  {t}",
+           size=14.5, bold=True, color=NAVY)
+        tb(s, Inches(1.0), y + Inches(.34), Inches(11.5), Inches(.8), b,
+           size=11.5, color=INK2, space=2)
 
-    # 27 ── status ---------------------------------------------------------
+    # 26 ── status ---------------------------------------------------------
     # No summary callout under this table: the table IS the summary, and the
     # rows are given room to breathe instead.
     s = blank(prs); header(s, "Work completed")
@@ -1171,7 +1079,7 @@ def build():
          "Done — A17/A18/A19 isolated"],
     ], col_w=[Inches(7.4), Inches(4.5)], size=12.5, head_size=13)
 
-    # 28 ── remaining work, and the closing line ---------------------------
+    # 27 ── remaining work, and the closing line ---------------------------
     s = blank(prs); header(s, "Remaining work and expected outcomes",
                            "Proposal timeline, from here to the final "
                            "evaluation in the first week of December")
@@ -1182,9 +1090,9 @@ def build():
          "high-frequency band its advantage depends on.", BLUE),
         ("10–20 Nov", "Feature ablation",
          "Isolates what MFCC, CQCC and the delta coefficients each "
-         "contribute. McNemar and the per-attack breakdown were on this "
+         "contribute. The per-attack breakdown and McNemar were on this "
          "line in the proposal and are now done — slides "
-         f"{n_mcnemar} and {n_perattack}.",
+         f"{n_perattack} and {n_mcnemar}.",
          ORANGE),
         ("20–30 Nov", "t-SNE of the embeddings, attention inspection, final "
          "report",

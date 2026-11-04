@@ -1,13 +1,15 @@
 # Presentation Notes — what to say, slide by slide
 
-**Deck:** `mid_eval_presentation.pptx` — 31 slides, 31 pages in the PDF.
-**Target:** a 30-minute slot — about 24 minutes of speaking, leaving 5 to 6 minutes for questions. The per-slide timings below sum to **24m15s**, which sits inside that
-target with a margin for pauses.
+**Deck:** `mid_eval_presentation.pptx` — 27 slides, 27 pages in the PDF.
+**Target:** a 30-minute slot. About 24 minutes of speaking, leaving 5 to 6
+minutes for questions. The per-slide timings below add up to **24m15s**. That
+sits inside the target with room for pauses. Four slides were cut from the deck.
+Their time has been given back to the four slides that carry the argument.
 
-If you get cut short, **slides 15, 17, 21 and 23 are the ones that must survive** —
-validation, results, the finding, and the explanation. Slide 22, the paired test,
-is the first thing to add back after those four. Everything else is framing you
-can compress or skip.
+If you get cut short, **slides 14, 16, 20 and 22 are the ones that must
+survive** — validation, results, the finding, and the explanation. Slide 21, the
+paired test, is the first thing to add back after those four. Everything else is
+framing. Compress it or skip it.
 
 ---
 
@@ -15,19 +17,21 @@ can compress or skip.
 
 | What was asked | Where it lands |
 |---|---|
-| Work completed so far | Slides 5–6 (data, design), 15–27 (every result), **30** |
-| Algorithms, models, techniques, implementation | Slides **7–14** — preprocessing, features, CQCC, classifiers, alternatives, methods, hyperparameters, metric |
-| Challenges faced and how they were addressed | Slide 16 (the windowing control, and the bug in it), slide **29** (the four engineering ones + the data download) |
-| Remaining work, future plans, expected outcomes | Slide 28 (limits), slide **31** (the timeline) |
+| Work completed so far | Slides **14–24** — the validation, the control, and every result — plus **26**, the checkpoint promise against what is actually done |
+| Algorithms, models, techniques, implementation | Slides **6–13** — design, preprocessing, features, CQCC, classifiers, what was tried, hyperparameters, metric |
+| Challenges faced and how they were addressed | Slide **9** (CQCC needs a variable-Q transform), slide **11** (the decision log), slide **15** (the windowing control, and the bug in it), slide **25** (the four engineering ones, plus the data download) |
+| Remaining work, future plans, expected outcomes | Slide **27** — the timeline and the close |
 
-If the examiner works down that list, you can point at a slide for each.
+If the examiner works down that list, you can point at a slide for each. The
+challenges row genuinely spans four slides, and slide 25 carries a subtitle that
+says so.
 
 ---
 
 ## The one sentence to land
 
-> *Modern ML is roughly an order of magnitude better in the lab and no better
-> than the simplest classical baseline in the wild — because the benchmark lets
+> *Modern ML is about an order of magnitude better in the lab. In the wild it is
+> no better than the simplest classical baseline. The reason: the benchmark lets
 > both learn "clean recording = genuine", and that cue reverses in the real
 > world.*
 
@@ -38,21 +42,21 @@ Everything else is support for that.
 ## ⚠ Read this before you rehearse — two claims need care
 
 **Never quote the McNemar p-value without the effect size.** The paired test on
-slide 19 gives p = 0.0024, and that is a real result: on In-the-Wild the CQCC-20
-pooled GMM genuinely beats wav2vec2. But the effect is **0.95 accuracy points
-(81.15% vs 80.19%) and 1.00 EER point**, and **all 15 tested pairs came out
-significant** because n = 31,779 — at that sample size almost any consistent
-difference clears p < 0.05. Significance answers *"is the direction real"*, not
-*"is the gap large"*. Say both numbers in the same breath, every time. The
-honest headline is **parity with a small, real edge to the classical system** —
-not a classical victory.
+slide 21 gives p = 0.0024. That is a real result. On In-the-Wild the CQCC-20
+pooled GMM really does beat wav2vec2. But the effect is **0.95 accuracy points
+(81.15% vs 80.19%) and 1.00 EER point**. And **all 15 tested pairs came out
+significant**, because n = 31,779. At that sample size almost any consistent
+difference clears p < 0.05. Significance tells you *the direction is real*. It
+does not tell you *the gap is large*. Say both numbers in the same breath, every
+time. The honest headline is **parity, with a small real edge to the classical
+system** — not a classical victory.
 
 ---
 
 ## ⚠ And the capacity claim is a tendency, not a law
 
 **"In-domain strength predicts out-of-domain fragility" is weaker than it
-sounds — do not state it as a law.** I tested it on your own 10 systems:
+sounds. Do not state it as a law.** I tested it on your own 10 systems:
 
 | Test | Result |
 |---|---|
@@ -67,9 +71,9 @@ far the most capacity (94.4 M parameters) and ranks 2nd of 10 in the wild.**
 
 What you *can* defend: **model family predicts wild-domain behaviour far better
 than in-domain rank does.** Mean Tier 2 EER — pooled-GMM 24.90%, frame-GMM
-46.58%, pooled-SVM 74.02%. The sharp in-domain fitters among the *classical*
-systems collapse hardest; the blunt 120-number summary is the most robust thing
-you built. State it as an observed pattern with a named exception, not a law.
+46.58%, pooled-SVM 74.02%. Among the *classical* systems, the sharp in-domain
+fitters collapse hardest. The blunt 120-number summary is the most robust thing
+you built. Say it as a pattern you observed, with a named exception. Not a law.
 
 *(The "12× better in the lab" figure is fine as stated: 7.91 ÷ 0.64 = 12.4,
 against the best classical Tier 1 system. Say it plainly.)*
