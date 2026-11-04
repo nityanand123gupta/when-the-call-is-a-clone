@@ -69,7 +69,24 @@ def gmm_sweep(kind, T):
 
 
 def svm_grid(kind, T, grid_n=6000):
-    """Dev EER at every (C, gamma) point, on the same subsample as classical.py."""
+    """SELECTION score at every (C, gamma) point — not the final dev EER.
+
+    This reproduces step 1 of classical.pooled_svm only: each cell is fit on a
+    5,580-clip stratified subsample (capped by the 2,580 bonafide clips) and
+    scored on 6,000 of the 24,844 dev clips, because an RBF SVM is roughly
+    quadratic in training size and nine full-train fits would cost more than
+    the rest of the classical arm together.
+
+    classical.py then does step 2, which this function does NOT: it refits the
+    winner on all 25,380 train clips and scores it on all of dev. That refit is
+    the `dev_eer` in classical_results.json, and it is lower -- 0.59% against
+    0.67% here for CQCC-20 -- because it sees ~4.5x the training data.
+
+    Both numbers are correct and they are different quantities. They were once
+    shown side by side on one slide under a single "dev EER" heading and read
+    as a contradiction. The pooled GMM sweep needs no subsample, which is why
+    its points reproduce classical_results.json exactly and these do not.
+    """
     Xtr = load_pooled("asv", "train", kind)
     Xdev = load_pooled("asv", "dev", kind)
     ytr, ydev = T["train"]["labels"], T["dev"]["labels"]

@@ -247,9 +247,14 @@ to watch it recover a known synthetic mixture.
 **`metrics.py`** — **EER** implemented exactly as the official ASVspoof package
 does, so our numbers are directly comparable to published ones; that
 comparability is the whole point. Plus **bootstrap confidence intervals** on
-every Tier 2 result. McNemar's paired test is *not* implemented — it is
-scheduled for the final evaluation. Run the file directly for its EER sanity
-checks.
+every Tier 2 result, and **McNemar's paired test** for comparing two systems on
+the same clips. Run the file directly for its EER sanity checks.
+
+The per-attack breakdown and the paired tests belong to a later line of the
+proposal timeline and are not part of this checkpoint's reported results. The
+code for both is here and `src/analysis.py` writes them to
+`results/analysis_results.json`, but the mid-evaluation deck reports only
+rows 1–5.
 
 ### The pipeline (verbs, in order)
 
