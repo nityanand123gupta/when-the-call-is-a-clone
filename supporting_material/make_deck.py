@@ -174,7 +174,8 @@ def build():
     ana = json.load(open(RESULTS / "analysis_results.json"))
     win = json.load(open(RESULTS / "fulllength_check_cqcc30.json"))
     mcnemar = ana["mcnemar_itw"]
-    per_attack = ana["per_attack_eval"]
+    # ana["per_attack_eval"] is still computed and still in the results file;
+    # the slide that displayed it was cut, so nothing here reads it.
 
     def g(model, feat):
         return next(r for r in cls if r["model"] == model
@@ -184,11 +185,6 @@ def build():
         """The McNemar record for a pair, in whichever order it was stored."""
         return next(m for m in mcnemar
                     if {m["system_a"], m["system_b"]} == {a, b})
-
-    def akey(r):
-        """The key this system is filed under in analysis_results.json."""
-        return ("wav2vec2" if r["model"] == "wav2vec2"
-                else f"{r['feature']} {r['model']}")
 
     w2v_t1 = mod["tiers"]["eval"]["eer"]
     w2v_t2 = mod["tiers"]["itw"]["eer"]
@@ -753,25 +749,27 @@ def build():
     # 18 ── per-class metrics ---------------------------------------------
     s = blank(prs)
     header(s, "Accuracy, precision, recall and F1 — both tiers",
-           "Percentages. P / R / F1 are for the spoof class: recall is the "
-           "share of cloned clips actually caught.")
-    prows = [["System", "Tier 1\nacc", "Tier 1\nspoof P", "Tier 1\nspoof R",
-              "Tier 2\nacc", "Tier 2\nspoof P", "Tier 2\nspoof R",
-              "Tier 2\nspoof F1"]]
+           "Percentages, spoof class. At the equal-error threshold accuracy "
+           "and recall are the same number, so they share a column.")
+    # At the EER threshold FAR = FRR, so accuracy, spoof recall and bonafide
+    # recall are all the same number -- 100 - EER. Verified across all 20
+    # system/tier pairs: max deviation 0.155 pp (wav2vec2 Tier 2), everything
+    # else within 0.02. Showing them as separate columns made four of seven
+    # columns restatements of the EER table. One column, named for all three.
+    prows = [["System", "Tier 1\nacc = recall", "Tier 1\nspoof P",
+              "Tier 2\nacc = recall", "Tier 2\nspoof P", "Tier 2\nspoof F1"]]
     for r in allsys:
         prows.append([
             disp(r),
             f"{100 * r['ev']['accuracy']:.1f}",
             f"{100 * r['ev']['spoof']['precision']:.1f}",
-            f"{100 * r['ev']['spoof']['recall']:.1f}",
             f"{100 * r['iw']['accuracy']:.1f}",
             f"{100 * r['iw']['spoof']['precision']:.1f}",
-            f"{100 * r['iw']['spoof']['recall']:.1f}",
             f"{100 * r['iw']['spoof']['f1']:.1f}"])
-    shp = table(s, Inches(.6), Inches(1.72), Inches(12.1), Inches(3.9),
+    shp = table(s, Inches(1.15), Inches(1.72), Inches(11.0), Inches(3.9),
                 prows,
-                col_w=[Inches(3.0)] + [Inches(1.3)] * 7, size=11.5,
-                head_size=10.5)
+                col_w=[Inches(3.2)] + [Inches(1.56)] * 5, size=12,
+                head_size=11)
     # Same red tint as the EER table, so the inverted systems are the same
     # three rows in both places.
     for i, r in enumerate(allsys, start=1):
@@ -783,74 +781,16 @@ def build():
             for para in cell.text_frame.paragraphs:
                 for run in para.runs:
                     run.font.color.rgb = RED
-    callout(s, Inches(.6), Inches(5.85), Inches(12.1), Inches(1.35),
+    callout(s, Inches(1.15), Inches(5.85), Inches(11.0), Inches(1.35),
             "Read every number above as an optimistic upper bound\n"
-            "Each one is taken at that system's OWN equal-error threshold on "
-            "the tier being reported — a threshold chosen with the test "
-            "labels already in hand.\nA deployed detector has to fix its "
-            "threshold in advance, without them. EER is threshold-free and "
-            "is unaffected by this; these columns are not.",
+            "Each is taken at that system's OWN equal-error threshold on the "
+            "tier being reported — a threshold chosen with the test labels "
+            "already in hand.\nA deployed detector must fix its threshold in "
+            "advance, without them. EER is threshold-free and unaffected; "
+            "these columns are not. Precision is the column that carries new "
+            "information: it moves with the class balance, which flips "
+            "between the tiers.",
             accent=ORANGE, size=12.5)
-
-    # 19 ── per-attack breakdown ------------------------------------------
-    hard = ("A17", "A18", "A19")
-    easy = [f"A{i:02d}" for i in range(7, 17)]
-
-    def worst_easy(key):
-        d = per_attack[key]
-        return min((100 * d[a]["accuracy"], a) for a in easy)
-
-    arows = [["System", "Tier 1\nEER", "A17", "A18", "A19",
-              "Worst of\nA07–A16", "Bonafide"]]
-    for r in allsys:
-        d = per_attack[akey(r)]
-        lo, lo_a = worst_easy(akey(r))
-        arows.append([disp(r), f"{r['t1']:.2f}"]
-                     + [f"{100 * d[a]['accuracy']:.1f}" for a in hard]
-                     + [f"{lo:.1f}  ({lo_a})",
-                        f"{100 * d['bonafide']['accuracy']:.1f}"])
-    n_collapse = sum(
-        1 for r in allsys
-        if r["model"] != "wav2vec2"
-        and min([100 * per_attack[akey(r)][a]["accuracy"] for a in hard]
-                + [worst_easy(akey(r))[0]]) < 50)
-    w2v_worst = min((100 * per_attack["wav2vec2"][a]["accuracy"], a)
-                    for a in easy + list(hard))
-    s = blank(prs)
-    n_perattack = len(prs.slides._sldIdLst)    # this slide's own number
-    header(s, "What a single EER hides — accuracy per attack",
-           "Share of each attack's clips correctly rejected, Tier 1. "
-           "Red where the system is worse than a coin flip on that attack.")
-    shp = table(s, Inches(.6), Inches(1.75), Inches(12.1), Inches(3.9),
-                arows,
-                col_w=[Inches(3.0), Inches(1.3), Inches(1.3), Inches(1.3),
-                       Inches(1.3), Inches(2.2), Inches(1.7)], size=11.5,
-                head_size=10.5)
-    for i, r in enumerate(allsys, start=1):
-        d = per_attack[akey(r)]
-        vals = [None, None] + [100 * d[a]["accuracy"] for a in hard] \
-            + [worst_easy(akey(r))[0], 100 * d["bonafide"]["accuracy"]]
-        for c, v in enumerate(vals):
-            if v is None or v >= 50:
-                continue
-            cell = shp.cell(i, c)
-            cell.fill.solid(); cell.fill.fore_color.rgb = PALERED
-            for para in cell.text_frame.paragraphs:
-                for run in para.runs:
-                    run.font.color.rgb = RED
-                    run.font.bold = True
-    tb(s, Inches(.6), Inches(5.85), Inches(12.1), Inches(1.4),
-       "A17, A18 and A19 are voice-conversion attacks whose output is "
-       "waveform-filtered rather than vocoded, so there is far less "
-       "synthesis signature left to detect.\n"
-       f"{n_collapse} of the {len(cls)} classical systems fall below 50% on "
-       "at least one attack — on that attack specifically, the detector is "
-       "worse than guessing, and the pooled EER never says so.\n"
-       f"wav2vec2 is the only system that stays above "
-       f"{w2v_worst[0]:.0f}% on all thirteen; its weakest is "
-       f"{w2v_worst[1]} at {w2v_worst[0]:.1f}%. That robustness is real, and "
-       "it is exactly what does not transfer to Tier 2.",
-       size=12, color=INK2, space=3)
 
     # 20 ── headline ------------------------------------------------------
     s = blank(prs); header(s, "The main finding")
@@ -1100,8 +1040,8 @@ def build():
         ("10–20 Nov", "Feature ablation",
          "Isolates what MFCC, CQCC and the delta coefficients each "
          "contribute. The per-attack breakdown and McNemar were on this "
-         "line in the proposal and are now done — slides "
-         f"{n_perattack} and {n_mcnemar}.",
+         f"line in the proposal and are both done — McNemar on slide "
+         f"{n_mcnemar}, per-attack in the results file.",
          ORANGE),
         ("20–30 Nov", "t-SNE of the embeddings, attention inspection, final "
          "report",

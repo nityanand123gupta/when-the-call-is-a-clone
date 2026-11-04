@@ -56,13 +56,13 @@ blockquote p { margin: 0; }
 hr { border: none; border-top: 1px solid #d8d8d8; margin: 14pt 0; }
 strong { color: #10233d; }
 </style></head><body><h1>Presentation Notes — what to say, slide by slide</h1>
-<p><strong>Deck:</strong> <code>mid_eval_presentation.pptx</code> — 27 slides, 27 pages in the PDF.
-<strong>Target:</strong> a 30-minute slot. About 24 minutes of speaking, leaving 5 to 6
-minutes for questions. The per-slide timings below add up to <strong>24m15s</strong>. That
-sits inside the target with room for pauses. Four slides were cut from the deck.
-Their time has been given back to the four slides that carry the argument.</p>
-<p>If you get cut short, <strong>slides 14, 16, 20 and 22 are the ones that must
-survive</strong> — validation, results, the finding, and the explanation. Slide 21, the
+<p><strong>Deck:</strong> <code>mid_eval_presentation.pptx</code> — 26 slides, 26 pages in the PDF.
+<strong>Target:</strong> a 30-minute slot. About 23 minutes of speaking, leaving 6 to 7
+minutes for questions. The per-slide timings below add up to <strong>23m15s</strong>. That
+sits inside the target with room for pauses. Five slides were cut from the deck.
+Their time has been given back to the slides that carry the argument.</p>
+<p>If you get cut short, <strong>slides 14, 16, 19 and 21 are the ones that must
+survive</strong> — validation, results, the finding, and the explanation. Slide 20, the
 paired test, is the first thing to add back after those four. Everything else is
 framing. Compress it or skip it.</p>
 <hr />
@@ -94,7 +94,7 @@ framing. Compress it or skip it.</p>
 </tbody>
 </table>
 <p>If the examiner works down that list, you can point at a slide for each. The
-challenges row genuinely spans four slides, and slide 25 carries a subtitle that
+challenges row genuinely spans four slides, and slide 24 carries a subtitle that
 says so.</p>
 <hr />
 <h2>The one sentence to land</h2>
@@ -108,7 +108,7 @@ world.</em></p>
 <hr />
 <h2>⚠ Read this before you rehearse — two claims need care</h2>
 <p><strong>Never quote the McNemar p-value without the effect size.</strong> The paired test on
-slide 21 gives p = 0.0024. That is a real result. On In-the-Wild the CQCC-20
+slide 20 gives p = 0.0024. That is a real result. On In-the-Wild the CQCC-20
 pooled GMM really does beat wav2vec2. But the effect is <strong>0.95 accuracy points
 (81.15% vs 80.19%) and 1.00 EER point</strong>. And <strong>all 15 tested pairs came out
 significant</strong>, because n = 31,779. At that sample size almost any consistent
@@ -275,7 +275,7 @@ In-the-Wild runs the other way — 19,963 genuine against 11,816 spoofed, roughl
 1.7 to 1.</strong> The balance doesn't just differ. It inverts. Any metric that depends
 on the class prior would be measuring a different thing on each tier. EER is
 computed within each class separately, so it isn't affected. That's slide 13.</p>
-<p>Don't make the mirror-verification point here — it has its own item on slide 25,
+<p>Don't make the mirror-verification point here — it has its own item on slide 24,
 where the download problem is the subject. If someone asks about data integrity
 now, give the short version below and say the detail is coming.</p>
 <p><strong>If asked:</strong></p>
@@ -375,7 +375,7 @@ at evaluation so a score is reproducible.</p>
 <p>Then the part I want to defend on purpose: <strong>what I do not do.</strong> No
 pre-emphasis, no voice-activity detection, no loudness or channel
 normalisation. That looks like an omission. It's a choice. This project is about
-recording conditions. That's the whole hypothesis on slide 22. If I normalise the
+recording conditions. That's the whole hypothesis on slide 21. If I normalise the
 channel away, I erase the exact thing I'm trying to measure. And any transform is
 a confound unless both arms get it identically.</p>
 <p>The bottom table is the recipe. Point at one thing: only one row really differs,
@@ -480,7 +480,7 @@ CQCC.</p>
 <li>
 <p><em>How did you find it?</em> By reading the reference implementation once the maths
   refused to work. The paper says what the method is; the code carries the thing
-  that makes it run. That's the lesson on slide 25.</p>
+  that makes it run. That's the lesson on slide 24.</p>
 </li>
 <li>
 <p><em>Does gamma change the feature's character?</em> At high frequencies essentially
@@ -591,7 +591,7 @@ project: same classifier, same audio, only the filterbank changes — CQCC-20 at
 </li>
 <li>
 <p><em>Two other decisions aren't on this table</em> — padding is argued on slides 7
-  and 15, and the threading fix is on slide 25. Point there rather than
+  and 15, and the threading fix is on slide 24. Point there rather than
   re-opening them here.</p>
 </li>
 </ul>
@@ -692,7 +692,7 @@ labelled as such.</p>
 <li>
 <p><em>Isn't EER itself an oracle threshold?</em> The EER is a property of the score
   ranking, not of an operating point you choose, so no. The accuracy and
-  confusion numbers on slides 18 and 24 <em>are</em> oracle, and I say so on both.</p>
+  confusion numbers on slides 18 and 23 <em>are</em> oracle, and I say so on both.</p>
 </li>
 <li>
 <p><em>Does 89.68% appear in your results anywhere?</em> No — it's the majority-class
@@ -702,7 +702,7 @@ labelled as such.</p>
 </li>
 <li>
 <p><em>So why report accuracy at all?</em> Because an examiner is entitled to ask where
-  the errors land, and EER won't say. The answer is slides 18 and 24, with the
+  the errors land, and EER won't say. The answer is slides 18 and 23, with the
   oracle-threshold caveat attached.</p>
 </li>
 </ul>
@@ -873,21 +873,29 @@ Dev-versus-Tier-2 contrast, and move on.</p>
 <p><em>Is 18.85 vs 19.85 a real difference?</em> The intervals are [18.41, 19.31] and
   [19.41, 20.26]; they fail to overlap by about a tenth of a point. But both
   are marginal intervals on the same clips, so the right instrument is a paired
-  test — and I ran it. McNemar, slide 21, gives p = 0.0024: the direction is
+  test — and I ran it. McNemar, slide 20, gives p = 0.0024: the direction is
   real. The effect is 0.95 accuracy points. Say both halves together.</p>
 </li>
 </ul>
 <h2>Slide 18 — Accuracy, precision, recall and F1 — both tiers <em>(~40s)</em></h2>
 <p><strong>Say:</strong> An EER tells you how well a system <em>ranks</em> clips. It doesn't tell you
 where the errors land, and that's a fair thing to be asked. So here it is.</p>
-<p>Precision, recall and F1 are for the spoof class. Recall is the share of cloned
-clips actually caught. The Tier 1 columns are unremarkable, and that is the
-point: everything looks like a working detector. 82.9% to 99.4% accuracy, spoof
-precision above 97% for all ten.</p>
+<p>One column is labelled "acc = recall", and if anyone queries it, that is not a
+typo. At the equal-error threshold the false-accept and false-reject rates are
+equal by construction, so accuracy, spoof recall and bonafide recall all collapse
+to the same number — 100 minus the EER. They were three separate columns until I
+checked; all three agreed to within 0.02 points on every system except wav2vec2
+on Tier 2, where the discreteness of the threshold puts them 0.16 apart. So the
+honest thing is one column, not three restatements of the previous slide.</p>
+<p>That leaves <strong>precision</strong> as the column actually carrying new information,
+because it moves with the class balance — and the balance flips between the
+tiers.</p>
+<p>The Tier 1 columns are unremarkable, and that is the point: everything looks
+like a working detector. 82.9% to 99.4%, spoof precision above 97% for all ten.</p>
 <p>Tier 2 is where they separate. wav2vec2 and the two best pooled GMMs sit around
-78 to 81% accuracy, with spoof F1 in the seventies. The two CQCC SVMs are at
-<strong>11.1% and 14.8% accuracy</strong>, with spoof recall in single and low double digits.
-That isn't weak. That's inverted.</p>
+78 to 81%, with spoof F1 in the seventies. The two CQCC SVMs are at <strong>11.1% and
+14.8%</strong> — and since that column is recall too, it means they are catching barely
+one cloned clip in eight. That isn't weak. That's inverted.</p>
 <p>Then the caveat. Say it before anyone asks for it. Every number on this slide is
 read at that system's <strong>own equal-error threshold, on the tier being reported</strong>.
 That threshold was chosen with the test labels already in hand. So it's an oracle
@@ -911,8 +919,14 @@ threshold-free and is unaffected. These columns are not.</p>
 </li>
 <li>
 <p><em>wav2vec2 is 99.4% accurate on Tier 1 — isn't that a working detector?</em> In the
-  lab, yes. Four columns to the right it is at 80.2%, and that's with the oracle
+  lab, yes. In the Tier 2 column it is at 80.2%, and that's with the oracle
   threshold helping it. That contrast is the whole project.</p>
+</li>
+<li>
+<p><em>Why did you merge accuracy and recall?</em> Because at the EER threshold they are
+  the same quantity, and showing them twice would have implied two independent
+  measurements where there is one. Four of the seven columns on the earlier
+  version of this slide were all 100 − EER.</p>
 </li>
 <li>
 <p><em>Why is spoof precision so high on Tier 1 for everything?</em> Because Tier 1 is
@@ -920,54 +934,7 @@ threshold-free and is unaffected. These columns are not.</p>
   same reason accuracy is the wrong metric here — slide 13.</p>
 </li>
 </ul>
-<h2>Slide 19 — What a single EER hides — accuracy per attack <em>(~60s)</em></h2>
-<p><strong>Say:</strong> Tier 1 has thirteen attack algorithms, and a single EER averages over
-all of them. This slide breaks it out. Each cell is the share of that attack's
-clips correctly rejected. Red marks wherever a system is worse than a coin flip
-on that attack.</p>
-<p>The headline: <strong>7 of the 9 classical systems fall below 50% on at least one
-attack.</strong> On that attack the detector is worse than guessing, and the pooled EER
-never says so.</p>
-<p>The worst cases are concentrated. On <strong>A17</strong>: CQCC-30 pooled SVM at 24.4%, MFCC
-pooled SVM 26.8%, CQCC-30 pooled GMM 30.7%, CQCC-20 pooled GMM 36.9%. On
-<strong>A19</strong>: MFCC pooled GMM at 27.3%. Those are systems whose overall Tier 1 numbers
-look like ordinary working detectors.</p>
-<p>A17, A18 and A19 are the <strong>voice-conversion attacks</strong>. They're different in kind.
-The output is waveform-filtered rather than vocoded, so there's far less
-synthesis signature left to detect. That's a property of the attack, not a bug in
-my systems. But it is exactly what an averaged number hides.</p>
-<p>Then the contrast. <strong>wav2vec2 stays above 96% on all thirteen.</strong> Its weakest is
-A18, at 96.1%. It's the only system robust across every attack. That robustness
-is real — and it's exactly what does not transfer to Tier 2, where the same model
-sits at 19.85%.</p>
-<p><strong>If asked:</strong></p>
-<ul>
-<li>
-<p><em>Why are the voice-conversion attacks hard?</em> Because they transform a real
-  recording rather than synthesising from scratch, so much of the waveform is
-  genuine human speech that has been filtered. There's less vocoder fingerprint
-  in the high band for CQCC to find — which is consistent with the feature
-  argument on slide 8.</p>
-</li>
-<li>
-<p><em>Does this contradict your main finding?</em> No, it sharpens it. wav2vec2 is
-  genuinely more robust <em>inside</em> the benchmark, across all thirteen unseen
-  algorithms. The finding is that in-benchmark robustness doesn't buy
-  out-of-benchmark robustness, and this is the strongest version of the
-  in-benchmark half.</p>
-</li>
-<li>
-<p><em>Why no per-attack breakdown for Tier 2?</em> In-the-Wild doesn't come with attack
-  labels — nobody catalogued the tools. That's the point of the dataset, and also
-  a limit on what I can analyse there.</p>
-</li>
-<li>
-<p><em>Shouldn't you have trained on A17-like attacks?</em> I couldn't — training
-  contains only A01 to A06, by design. Adding them would stop Tier 1 being an
-  unseen-attack test, which is the thing that makes it worth reporting.</p>
-</li>
-</ul>
-<h2>Slide 20 — The main finding <em>(~120s)</em> ⭐</h2>
+<h2>Slide 19 — The main finding <em>(~120s)</em> ⭐</h2>
 <p><strong>Say:</strong> In the lab the modern model wins, and it isn't close. 0.64% against
 7.91% for the strongest classical system. A factor of twelve.</p>
 <p>In the wild it doesn't win. <strong>19.85% against 18.85%</strong> for the pooled CQCC-20
@@ -1020,7 +987,7 @@ thing I built, as soon as the audio stops being lab audio.</p>
   Limitation stated plainly: one pretrained model, one seed, no variance estimate.</p>
 </li>
 </ul>
-<h2>Slide 21 — Is the gap real? A paired test on every clip <em>(~80s)</em> ⭐</h2>
+<h2>Slide 20 — Is the gap real? A paired test on every clip <em>(~80s)</em> ⭐</h2>
 <p><strong>Say:</strong> On the previous slide the headline real-world comparison is 19.85%
 against 18.85%. One point. The bootstrap intervals only just fail to overlap, and
 they're marginal intervals on the <em>same</em> clips. So the right instrument is a
@@ -1069,7 +1036,7 @@ system</strong> — not a classical victory.</p>
   a twelve-fold lab advantage, not the ordering of the last point.</p>
 </li>
 </ul>
-<h2>Slide 22 — Why it happens — a domain cue, not a spoof cue <em>(~125s)</em> ⭐</h2>
+<h2>Slide 21 — Why it happens — a domain cue, not a spoof cue <em>(~125s)</em> ⭐</h2>
 <p><strong>Say:</strong> My explanation is shortcut learning. Take it in two halves.</p>
 <p>First, what the benchmark teaches. In ASVspoof, genuine speech is clean studio
 recording. Spoofed speech is synthesiser output. So "clean and well-recorded" is
@@ -1132,7 +1099,7 @@ wav2vec2 is the counterexample sitting in my own table.</p>
   haven't shown that works; it's the stated next direction, not a result.</p>
 </li>
 </ul>
-<h2>Slide 23 — The scores invert — best and worst, side by side <em>(~40s)</em></h2>
+<h2>Slide 22 — The scores invert — best and worst, side by side <em>(~40s)</em></h2>
 <p><strong>Say:</strong> The same 31,779 In-the-Wild clips. Two systems. Score histograms, with
 the class means dashed.</p>
 <p>On the left, the CQCC-20 pooled GMM — the <em>best</em> real-world system. Genuine clips
@@ -1176,10 +1143,10 @@ This one is sure, and wrong.</p>
 <li>
 <p><em>Why compare best against worst rather than best against wav2vec2?</em> Because the
   contrast I want here is the failure <em>mode</em>, not the ranking. Best against
-  wav2vec2 is slide 21, and there it's a paired test rather than a picture.</p>
+  wav2vec2 is slide 20, and there it's a paired test rather than a picture.</p>
 </li>
 </ul>
-<h2>Slide 24 — Where the errors fall, counted in clips <em>(~45s)</em></h2>
+<h2>Slide 23 — Where the errors fall, counted in clips <em>(~45s)</em></h2>
 <p><strong>Say:</strong> Histograms show shape. This is the same thing counted in clips, which is
 what a security reviewer would ask for. Three confusion matrices on In-the-Wild,
 each read at that system's own equal-error operating point.</p>
@@ -1214,10 +1181,10 @@ point there is no free side; you only choose which error you'd rather make.</p>
 </li>
 <li>
 <p><em>Why these three systems?</em> Best in the wild, worst in the wild, and the modern
-  arm. It's the same three-way contrast as slides 18 and 21, counted in clips.</p>
+  arm. It's the same three-way contrast as slides 18 and 20, counted in clips.</p>
 </li>
 </ul>
-<h2>Slide 25 — Difficulties, and what they taught us <em>(~40s)</em></h2>
+<h2>Slide 24 — Difficulties, and what they taught us <em>(~40s)</em></h2>
 <p><strong>Say:</strong> Five on the slide. The subtitle points at two more that already have
 slides of their own — the variable-Q transform on slide 9, and the windowing
 control on slide 15. So challenges run across four slides in total, not one.</p>
@@ -1268,7 +1235,7 @@ by streaming from parquet in blocks instead of loading whole splits.</p>
   me bad audio. It can never silently give me bad ground truth.</p>
 </li>
 </ul>
-<h2>Slide 26 — Work completed <em>(~40s)</em> ⭐</h2>
+<h2>Slide 25 — Work completed <em>(~40s)</em> ⭐</h2>
 <p><strong>Say:</strong> The checkpoint promise, against what's actually done. The promise for
 mid-eval was a working, baseline-validated classical model, plus <em>preliminary</em>
 in-domain modern results. No cross-domain claims were promised.</p>
@@ -1317,7 +1284,7 @@ before any results.</p>
   Tier 3 isn't.</p>
 </li>
 </ul>
-<h2>Slide 27 — Remaining work and expected outcomes <em>(~70s)</em> ⭐</h2>
+<h2>Slide 26 — Remaining work and expected outcomes <em>(~70s)</em> ⭐</h2>
 <p><strong>Name the next step yourself</strong> rather than waiting to be asked. This slide
 carries the timeline <em>and</em> the closing line, so don't rush off it.</p>
 <p><strong>Say:</strong> Three things remain. They're the second half of my own proposal
@@ -1327,12 +1294,14 @@ band-limiting to 300–3400 Hz, applied to the same In-the-Wild clips. So the
 channel is the only variable between Tier 2 and Tier 3. The prediction I'll be
 held to: CQCC suffers most, because its advantage is detecting artifacts in the
 high band and the channel deletes that band. If CQCC survives the codec intact,
-my slide 22 explanation is wrong. I'd rather say that now than after the fact.
+my slide 21 explanation is wrong. I'd rather say that now than after the fact.
 Inference-only, no retraining.</p>
 <p><strong>10th to 20th, the feature ablation.</strong> What do MFCC, CQCC and the delta
 coefficients each contribute? Be explicit about one thing here: McNemar and the
 per-attack breakdown were on this line in the proposal, and they are <strong>already
-done</strong> — McNemar is slide 21, the per-attack table is slide 19.</p>
+done</strong> — McNemar is slide 20; the per-attack breakdown is computed and in
+<code>results/analysis_results.json</code>, but I cut its slide to keep the deck tight.
+If anyone asks for it, the numbers are there.</p>
 <p><strong>20th to 30th, t-SNE of the pooled wav2vec2 embeddings on both tiers, plus
 attention inspection on misclassified clips.</strong> That would show the domain cue
 directly in the model's own representation, not just in a score.</p>
@@ -1377,7 +1346,7 @@ audio. That's the tier I run next.</p>
   been settled. McNemar has run: p = 0.0024, so the one-point gap is real in
   direction — but at 0.95 accuracy points it doesn't upgrade "parity" to
   "classical wins". If Tier 3 reverses the ranking, the capacity argument
-  narrows further. And if the inversion traced to a labelling artefact, slide 22
+  narrows further. And if the inversion traced to a labelling artefact, slide 21
   falls entirely — which is why I checked the counts first. The full list of
   limits is in these notes, under "Handling the hard questions"; there is no
   longer a slide for it.</p>
