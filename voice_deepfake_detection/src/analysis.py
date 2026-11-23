@@ -156,8 +156,32 @@ def main():
         print(f"  {sysname:>22s}  worst attack {worst[0]} "
               f"at {100*worst[1]['accuracy']:5.1f}%")
 
+    # ---- Tier 3 ---------------------------------------------------------
+    # Same clips as Tier 2 with only the channel changed, so the paired test
+    # is the right instrument here too: it asks whether the ordering survives
+    # the phone line, not merely whether the EERs moved.
+    pairs_tel = []
+    have_tel = all(score_path(mo, f, "itwtel").exists()
+                   for mo, f, _, _ in systems)
+    if have_tel:
+        print()
+        print("=" * 72)
+        print("McNemar — paired per-clip decisions on In-the-Wild + telephony")
+        print("=" * 72)
+        pairs_tel = run_mcnemar(systems, itw.labels, "itwtel")
+        for r in pairs_tel:
+            mark = "SIGNIFICANT" if r["significant"] else "not significant"
+            print(f"  {r['system_a']:>22s} vs {r['system_b']:<22s}"
+                  f" p = {r['p_value']:.3g}   {mark}")
+            print(f"    {'':22s}    discordant {r['n_discordant']:,} "
+                  f"({r['only_a']:,} / {r['only_b']:,})  better: {r['better']}")
+    else:
+        print("\n(no Tier 3 score arrays yet — skipping the telephony test)")
+
     out = RESULTS / "analysis_results.json"
-    json.dump({"mcnemar_itw": pairs, "per_attack_eval": per},
+    json.dump({"mcnemar_itw": pairs,
+               "mcnemar_itwtel": pairs_tel,
+               "per_attack_eval": per},
               open(out, "w"), indent=2)
     print(f"\nwrote {out}")
 
