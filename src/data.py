@@ -245,6 +245,30 @@ class InTheWild:
                 f"({len(self) - n_sp} bonafide / {n_sp} spoof)")
 
 
+class InTheWildTelephony(InTheWild):
+    """Tier 3 — the same In-the-Wild clips, pushed through a phone line.
+
+    Deliberately the *same clips* as Tier 2, so the only thing that changes
+    between the two tiers is the channel. Any drop from Tier 2 to Tier 3 is
+    therefore attributable to the telephony simulation and nothing else:
+    same speakers, same cloning tools, same recordings.
+
+    The codec is applied on read rather than written to disk as a second copy
+    of the dataset, which would cost another 8 GB for no benefit.
+    """
+
+    apply_codec = True          # extract_split checks this flag
+
+    def read(self, i):
+        from telephony import apply_telephony
+        return apply_telephony(super().read(i))
+
+    def summary(self):
+        n_sp = int((self.labels == SPOOF).sum())
+        return (f"in-the-wild + telephony: {len(self)} clips "
+                f"({len(self) - n_sp} bonafide / {n_sp} spoof)")
+
+
 if __name__ == "__main__":
     import time
     for sp in ("train", "dev"):

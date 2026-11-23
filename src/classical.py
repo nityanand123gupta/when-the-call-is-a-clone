@@ -66,6 +66,9 @@ def tiers():
     itw = InTheWild()
     out["itw"] = dict(dataset="itw", split="all", labels=itw.labels,
                       attacks=itw.attacks, keys=itw.keys)
+    # Tier 3 reuses Tier 2's clips and labels; only the channel differs.
+    out["itwtel"] = dict(dataset="itwtel", split="all", labels=itw.labels,
+                         attacks=itw.attacks, keys=itw.keys)
     return out
 
 
@@ -143,12 +146,12 @@ def pooled_gmm(kind, T, results):
 
     out = dict(model="pooled-GMM", feature=kind, n_components=k,
                dev_eer=dev_eer, tiers={})
-    for tier in ("eval", "itw"):
+    for tier in ("eval", "itw", "itwtel"):
         X = scaler.transform(load_pooled(T[tier]["dataset"],
                                          T[tier]["split"], kind))
         sc = gb.score_samples(X) - gs.score_samples(X)
         out["tiers"][tier] = summarise(f"{tier}", sc, T[tier]["labels"],
-                                       boot=(tier == "itw"))
+                                       boot=(tier != "eval"))
         np.save(RESULTS / f"scores_pooledgmm_{kind}_{tier}.npy", sc)
     free_gpu(gb, gs)
     results.append(out)
@@ -198,12 +201,12 @@ def pooled_svm(kind, T, results, grid_n=6000):
     dev_eer, _ = eer_pct(-model.decision_function(Xdev_s), ydev)
     out = dict(model="pooled-SVM", feature=kind, C=C, gamma=str(gamma),
                dev_eer=dev_eer, tiers={})
-    for tier in ("eval", "itw"):
+    for tier in ("eval", "itw", "itwtel"):
         X = scaler.transform(load_pooled(T[tier]["dataset"],
                                          T[tier]["split"], kind))
         sc = -model.decision_function(X)
         out["tiers"][tier] = summarise(f"{tier}", sc, T[tier]["labels"],
-                                       boot=(tier == "itw"))
+                                       boot=(tier != "eval"))
         np.save(RESULTS / f"scores_pooledsvm_{kind}_{tier}.npy", sc)
     results.append(out)
     return out
@@ -263,22 +266,39 @@ def _score_frames(gb, gs, dataset, split, kind, frames_per_batch=48_000):
     return out
 
 
-def frame_gmm(kind, T, results, n_components=FRAME_K):
+def frame_gmm(kind, T, results, n_components=FRAME_K, refit=False):
     print(f"    [frame GMM] {n_components} components, official recipe")
     ytr = T["train"]["labels"]
 
-    models = {}
-    for cls, name in ((BONAFIDE, "bonafide"), (SPOOF, "spoof")):
-        X = _collect_frames(kind, ytr, cls)
-        t = time.time()
-        g = DiagGMM(n_components, n_iter=100, tol=1e-4, seed=SEED).fit(X)
-        print(f"      {name:9s} {X.shape[0]:>9,} frames x {X.shape[1]}d  "
-              f"{g.n_iter_run_:3d} EM iters in {time.time()-t:5.1f}s", flush=True)
-        models[cls] = g
-        del X
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
-    gb, gs = models[BONAFIDE], models[SPOOF]
+    # Fitting 512 components over millions of frames is the single most
+    # expensive step in the classical arm. The fit is seeded and
+    # deterministic, so when a checkpoint is already on disk, loading it
+    # gives the same model -- and, more usefully, guarantees that adding a
+    # tier cannot perturb the Tier 1 and Tier 2 numbers already reported.
+    # Pass refit=True to force a fresh fit.
+    ckpt = CHECKPOINTS / f"framegmm_{kind}.npz"
+    if ckpt.exists() and not refit:
+        st = np.load(ckpt)
+        gb = DiagGMM(n_components, seed=SEED).load(
+            {k: st[f"bona_{k}"] for k in ("means", "vars", "log_weights")})
+        gs = DiagGMM(n_components, seed=SEED).load(
+            {k: st[f"spoof_{k}"] for k in ("means", "vars", "log_weights")})
+        print(f"      reusing {ckpt.name} "
+              f"({gb.k} components, {gb.means_.shape[1]}d) — not refitting")
+    else:
+        models = {}
+        for cls, name in ((BONAFIDE, "bonafide"), (SPOOF, "spoof")):
+            X = _collect_frames(kind, ytr, cls)
+            t = time.time()
+            g = DiagGMM(n_components, n_iter=100, tol=1e-4, seed=SEED).fit(X)
+            print(f"      {name:9s} {X.shape[0]:>9,} frames x {X.shape[1]}d  "
+                  f"{g.n_iter_run_:3d} EM iters in {time.time()-t:5.1f}s",
+                  flush=True)
+            models[cls] = g
+            del X
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+        gb, gs = models[BONAFIDE], models[SPOOF]
 
     dev_scores = _score_frames(gb, gs, "asv", "dev", kind)
     dev_eer, _ = eer_pct(dev_scores, T["dev"]["labels"])
@@ -286,10 +306,10 @@ def frame_gmm(kind, T, results, n_components=FRAME_K):
 
     out = dict(model="frame-GMM", feature=kind, n_components=n_components,
                dev_eer=dev_eer, published_eer=PUBLISHED.get(kind), tiers={})
-    for tier in ("eval", "itw"):
+    for tier in ("eval", "itw", "itwtel"):
         sc = _score_frames(gb, gs, T[tier]["dataset"], T[tier]["split"], kind)
         out["tiers"][tier] = summarise(f"{tier}", sc, T[tier]["labels"],
-                                       boot=(tier == "itw"))
+                                       boot=(tier != "eval"))
         np.save(RESULTS / f"scores_framegmm_{kind}_{tier}.npy", sc)
 
     pub = PUBLISHED.get(kind)
@@ -297,9 +317,10 @@ def frame_gmm(kind, T, results, n_components=FRAME_K):
         got = out["tiers"]["eval"]["eer"]
         print(f"      vs published {pub}% -> delta {got-pub:+.2f} pp")
         out["delta_vs_published"] = got - pub
-    np.savez(CHECKPOINTS / f"framegmm_{kind}.npz",
-             **{f"bona_{k}": v for k, v in gb.state().items()},
-             **{f"spoof_{k}": v for k, v in gs.state().items()})
+    if not ckpt.exists() or refit:
+        np.savez(ckpt,
+                 **{f"bona_{k}": v for k, v in gb.state().items()},
+                 **{f"spoof_{k}": v for k, v in gs.state().items()})
     free_gpu(gb, gs)
     results.append(out)
     return out

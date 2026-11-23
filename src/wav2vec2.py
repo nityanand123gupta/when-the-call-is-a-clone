@@ -31,7 +31,8 @@ import torch.nn as nn
 from torch.utils.data import Dataset, DataLoader
 
 from config import CHECKPOINTS, RESULTS, SEED, BONAFIDE, SPOOF
-from data import ASVspoofSplit, InTheWild, decode, fix_length
+from data import (ASVspoofSplit, InTheWild, InTheWildTelephony,
+                  decode, fix_length)
 from metrics import compute_eer, classification_report_at, bootstrap_eer_ci
 
 warnings.filterwarnings("ignore")
@@ -57,9 +58,12 @@ class ClipDataset(Dataset):
         return len(self.labels)
 
     def __getitem__(self, i):
-        # Go through the source's own read() rather than branching on the
-        # dataset type here, so any dataset that transforms audio as it reads
-        # works without this class needing to know about it.
+        # Always go through the source's own read(). An earlier version
+        # branched on hasattr(source, "paths") and called read_file directly,
+        # which silently bypassed InTheWildTelephony.read() -- so Tier 3 was
+        # scored on un-degraded audio and returned exactly the Tier 2 number.
+        # Do not reintroduce that branch: a dataset that transforms audio as
+        # it reads must keep working without this class knowing about it.
         wav = fix_length(self.source.read(i), train=self.train, rng=self.rng)
         return torch.from_numpy(wav), int(self.labels[i])
 
@@ -70,10 +74,19 @@ class ClipDataset(Dataset):
 class Wav2Vec2Detector(nn.Module):
     """wav2vec2-base encoder + mean pooling + linear head."""
 
-    def __init__(self, model_name=MODEL_NAME, freeze_extractor=True):
+    def __init__(self, model_name=MODEL_NAME, freeze_extractor=True,
+                 attn_implementation=None):
         super().__init__()
         from transformers import Wav2Vec2Model
-        self.encoder = Wav2Vec2Model.from_pretrained(model_name)
+        # transformers defaults to the SDPA attention kernel, which is faster
+        # but returns no attention weights -- output_attentions=True comes
+        # back as an empty tuple. attention.py passes "eager" so the weights
+        # exist to inspect. Left as None everywhere else, so training and
+        # scoring keep the fast path and nothing about the reported numbers
+        # depends on this argument.
+        kw = ({} if attn_implementation is None
+              else {"attn_implementation": attn_implementation})
+        self.encoder = Wav2Vec2Model.from_pretrained(model_name, **kw)
         if freeze_extractor:
             # The raw-waveform CNN front end is standard practice to freeze:
             # it learns generic low-level filters and fine-tuning it on 25k
@@ -354,6 +367,15 @@ def main():
         np.save(RESULTS / "scores_w2v2_itw.npy", sc)
         del itw
 
+    if "itwtel" in want:
+        print("\nTier 3 — In-the-Wild through a simulated phone line")
+        itwtel = InTheWildTelephony()
+        sc = evaluate(model, itwtel, device, args.eval_batch, amp,
+                      desc="itw+tel")
+        results["tiers"]["itwtel"] = summarise("itw+telephony", sc,
+                                               itwtel.labels, boot=True)
+        np.save(RESULTS / "scores_w2v2_itwtel.npy", sc)
+        del itwtel
 
     with open(RESULTS / "modern_results.json", "w") as f:
         json.dump(results, f, indent=2)

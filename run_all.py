@@ -44,7 +44,8 @@ def features_cached():
     # inside the classical stage.
     need = [CACHE / f"{ds}_{sp}_{k}_{rep}.npy"
             for ds, sp in (("asv", "train"), ("asv", "dev"),
-                           ("asv", "eval"), ("itw", "all"))
+                           ("asv", "eval"), ("itw", "all"),
+                           ("itwtel", "all"))
             for k in FEATURES
             for rep in ("pooled", "frames")]
     return all(p.exists() for p in need)
@@ -55,10 +56,22 @@ def classical_done():
     if not p.exists():
         return False
     import json
-    have = {(r["model"], r["feature"]) for r in json.load(open(p))}
-    return all((m, k) in have
-               for k in FEATURES
-               for m in ("pooled-GMM", "pooled-SVM", "frame-GMM"))
+    rows = json.load(open(p))
+    have = {(r["model"], r["feature"]) for r in rows}
+    # All three tiers must be present too, or a project scored only to Tier 2
+    # would report itself as finished.
+    tiered = all(set(r["tiers"]) >= {"eval", "itw", "itwtel"} for r in rows)
+    return tiered and all((m, k) in have
+                          for k in FEATURES
+                          for m in ("pooled-GMM", "pooled-SVM", "frame-GMM"))
+
+
+def modern_done():
+    p = RESULTS / "modern_results.json"
+    if not p.exists():
+        return False
+    import json
+    return set(json.load(open(p))["tiers"]) >= {"eval", "itw", "itwtel"}
 
 
 # (name, description, [commands], skip-predicate)
@@ -79,12 +92,27 @@ STAGES = [
      classical_done),
 
 
-    ("wav2vec2", "Fine-tune wav2vec2-base, then score Tier 1 and Tier 2",
+    ("wav2vec2", "Fine-tune wav2vec2-base, then score all three tiers",
      [[PY, "-u", str(SRC / "wav2vec2.py"), "--epochs", "3",
-       "--batch-size", "16", "--accum", "2"]],
-     lambda: (RESULTS / "modern_results.json").exists()),
+       "--batch-size", "16", "--accum", "2",
+       "--tiers", "eval,itw,itwtel"]],
+     modern_done),
 
+    ("analysis", "Per-attack breakdown and McNemar paired tests",
+     [[PY, "-u", str(SRC / "analysis.py")]],
+     lambda: (RESULTS / "analysis_results.json").exists()),
 
+    ("ablation", "Feature ablation — what each block of the vector contributes",
+     [[PY, "-u", str(SRC / "ablation.py")]],
+     lambda: (RESULTS / "ablation_results.json").exists()),
+
+    ("embeddings", "t-SNE of the wav2vec2 embeddings on all three tiers",
+     [[PY, "-u", str(SRC / "tsne_embeddings.py")]],
+     lambda: (RESULTS / "tsne_embeddings.png").exists()),
+
+    ("attention", "Attention patterns on correctly and incorrectly classified clips",
+     [[PY, "-u", str(SRC / "attention.py")]],
+     lambda: (RESULTS / "attention_results.json").exists()),
 
     ("report", "Build the HTML results report",
      [[PY, "-u", str(ROOT.parent / "supporting_material" / "make_report.py")]],
