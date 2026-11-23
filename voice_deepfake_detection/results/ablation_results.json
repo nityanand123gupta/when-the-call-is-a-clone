@@ -1,0 +1,46 @@
+{
+  "pooled_gmm": {
+    "cqcc20": {
+      "full (static + d1 + d2, mean + std)": {
+        "dims": 120,
+        "eval": 12.274994997894124,
+        "itw": 18.848598961904845
+      },
+      "static only": {
+        "dims": 40,
+        "eval": 14.683605443423463,
+        "itw": 23.399380382142983
+      },
+      "static + d1": {
+        "dims": 80,
+        "eval": 12.481064626909944,
+        "itw": 31.492230455387833
+      },
+      "deltas only (no static)": {
+        "dims": 80,
+        "eval": 20.99139269588467,
+        "itw": 26.014348192768676
+      },
+      "mean only (no std)": {
+        "dims": 60,
+        "eval": 15.70221319214678,
+        "itw": 36.94912644926628
+      },
+      "std only (no mean)": {
+        "dims": 60,
+        "eval": 22.33595492419945,
+        "itw": 24.112993219921307
+      }
+    }
+  },
+  "notes": {
+    "classifier": "pooled GMM, likelihood-ratio score",
+    "k": "held at the value selected on dev in the main run",
+    "why_fixed_k": "re-tuning per ablation would confound feature contribution with component count; a weak-looking block might do better with its own k",
+    "layout": "[mean(static)|mean(d1)|mean(d2)|std(static)|std(d1)|std(d2)]",
+    "tiers": {
+      "eval": "Tier 1",
+      "itw": "Tier 2"
+    }
+  }
+}

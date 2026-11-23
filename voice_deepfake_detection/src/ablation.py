@@ -46,7 +46,7 @@ import numpy as np                                             # noqa: E402
 from sklearn.preprocessing import StandardScaler               # noqa: E402
 
 from config import RESULTS, SEED, BONAFIDE, SPOOF              # noqa: E402
-from features import load_pooled, SPECS                        # noqa: E402
+from features import load_pooled, pooled_path, SPECS           # noqa: E402
 from gmm import DiagGMM                                        # noqa: E402
 from classical import tiers, eer_pct, free_gpu                 # noqa: E402
 
@@ -171,19 +171,35 @@ def report(res):
 
 
 def main():
+    global TIERS
     ap = argparse.ArgumentParser()
     ap.add_argument("--kind", choices=KINDS, help="just one family")
+    ap.add_argument("--tiers", default=",".join(TIERS),
+                    help="comma-separated subset of eval,itw,itwtel")
     a = ap.parse_args()
 
     warnings.filterwarnings("ignore")
     T = tiers()
-    missing = [t for t in TIERS if t not in T]
-    if missing:
-        raise SystemExit(f"tiers missing: {missing}")
+
+    # Only run tiers whose pooled cache actually exists. Asking for a tier
+    # that was never extracted should say so, not fail partway through the
+    # first fit with a FileNotFoundError.
+    want = [t.strip() for t in a.tiers.split(",") if t.strip()]
+    kinds = [a.kind] if a.kind else list(KINDS)
+    ready = [t for t in want if t in T
+             and all(pooled_path(T[t]["dataset"], T[t]["split"], k).exists()
+                     for k in kinds)]
+    skipped = [t for t in want if t not in ready]
+    if skipped:
+        print(f"skipping {skipped} — no pooled cache yet "
+              f"(run features.py --extract)")
+    if not ready:
+        raise SystemExit("no tiers available to ablate")
+    TIERS = tuple(ready)
 
     res = {}
     t0 = time.time()
-    for kind in ([a.kind] if a.kind else KINDS):
+    for kind in kinds:
         run_kind(kind, T, res)
     report(res)
 

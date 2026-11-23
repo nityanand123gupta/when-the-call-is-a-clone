@@ -209,10 +209,13 @@ def main():
     full = load("fulllength_check_cqcc30.json")
     today = datetime.date.today().isoformat()
 
+    # Tier 3 is read if the run produced it and left as None otherwise, so the
+    # report works both for a two-tier checkpoint and the full three-tier
+    # project without being told which it is looking at.
     rows = [dict(model=r["model"], feature=r["feature"],
                  dev=r["dev_eer"], eval=r["tiers"]["eval"]["eer"],
                  itw=r["tiers"]["itw"]["eer"],
-                 tel=None)
+                 tel=r["tiers"].get("itwtel", {}).get("eer"))
             for r in classical]
     if modern:
         hist = modern.get("history") or []
@@ -228,7 +231,7 @@ def main():
         rows.append(dict(model="wav2vec2", feature="wav2vec2", dev=dev,
                          eval=modern["tiers"]["eval"]["eer"],
                          itw=modern["tiers"]["itw"]["eer"],
-                         tel=None))
+                         tel=modern["tiers"].get("itwtel", {}).get("eer")))
         MODEL_COLOR["wav2vec2"] = "#4a3aa7"
         MODEL_LABEL["wav2vec2"] = "wav2vec2-base (modern, 70%)"
 
@@ -254,7 +257,7 @@ def main():
         f"<tr><td>{MODEL_LABEL.get(r['model'], r['model'])}</td>"
         f"<td>{r['feature']}</td><td class=n>{r['dev']:.2f}%</td>"
         f"<td class=n>{r['eval']:.2f}%</td>"
-        f"{_cell(r['itw'])}</tr>"
+        f"{_cell(r['itw'])}{_cell(r['tel'])}</tr>"
         for r in sorted(rows, key=lambda r: (order.get(r["model"], 9),
                                              r["feature"])))
 
@@ -365,6 +368,7 @@ A01&ndash;A06) and is then evaluated unmodified on both tiers.</p>
 <table><thead><tr><th>System</th><th>Feature</th><th>Dev</th>
 <th>Tier 1<br><span style="font-weight:400;color:#898781">lab</span></th>
 <th>Tier 2<br><span style="font-weight:400;color:#898781">real world</span></th>
+<th>Tier 3<br><span style="font-weight:400;color:#898781">phone line</span></th>
 </tr></thead><tbody>{main_rows}</tbody></table>
 <p class=note>Red marks an EER above 50% &mdash; the detector is not merely
 poor there, it is <strong>systematically inverted</strong>, calling cloned
