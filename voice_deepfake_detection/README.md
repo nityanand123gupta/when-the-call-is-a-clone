@@ -42,7 +42,7 @@ Three things fall out of this:
    Those intervals only just fail to overlap, and they are marginal intervals
    on the same clips rather than a paired test — so the honest reading is
    **parity**, not a classical win. A paired test on the per-clip decisions
-   (McNemar) is scheduled for the final evaluation.
+   belongs to a later line of the proposal timeline and is not reported here.
 3. **Model family, not lab ranking, predicts behaviour in the wild.** The
    sharpest classical fitters collapse hardest: the two CQCC frame-level GMMs
    fall to chance at 49–55% and two of the three SVMs *invert* at 85–89%, calling
@@ -319,8 +319,9 @@ warmup, class-weighted loss for the 9:1 imbalance.
 **Metrics** — Equal Error Rate computed with the *official* ASVspoof
 algorithm (not scikit-learn's ROC) so the numbers are comparable to published
 work; plus per-class precision/recall/F1 and bootstrap confidence intervals
-on every Tier 2 result. McNemar's paired test is scheduled for the final
-evaluation and is deliberately not claimed here.
+on every Tier 2 result. McNemar's paired test is implemented in `metrics.py`,
+but it belongs to a later line of the proposal timeline, so nothing in this
+checkpoint's reported results rests on it.
 
 ## Scope and what is still to come
 

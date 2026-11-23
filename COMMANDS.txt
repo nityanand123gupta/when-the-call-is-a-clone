@@ -160,8 +160,9 @@
   git log --oneline -10
   git push origin main
 
-  Only voice_deepfake_detection/ is pushed to the remote.
-  supporting_material/ stays local.
+  Remote: github.com/nityanand123gupta/when-the-call-is-a-clone
+  Both top-level folders are tracked. What is NOT pushed (see .gitignore):
+  data/, checkpoints/, the *.npy score arrays, and the vendored CQCC source.
 
 
 ===============================================================================
