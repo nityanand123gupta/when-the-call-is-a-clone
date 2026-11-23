@@ -44,12 +44,16 @@ SHORT = {"frame-GMM": "Frame-level GMM", "pooled-GMM": "Pooled GMM",
 def load():
     cls = json.load(open(RESULTS / "classical_results.json"))
     mod = json.load(open(RESULTS / "modern_results.json"))
+    # t3 is None for a run that stopped at Tier 2, so every figure can ask for
+    # it and simply skip the panel when it is absent.
     rows = [dict(model=r["model"], feature=r["feature"],
-                 t1=r["tiers"]["eval"]["eer"], t2=r["tiers"]["itw"]["eer"])
+                 t1=r["tiers"]["eval"]["eer"], t2=r["tiers"]["itw"]["eer"],
+                 t3=r["tiers"].get("itwtel", {}).get("eer"))
             for r in cls]
     rows.append(dict(model="wav2vec2", feature="wav2vec2",
                      t1=mod["tiers"]["eval"]["eer"],
-                     t2=mod["tiers"]["itw"]["eer"]))
+                     t2=mod["tiers"]["itw"]["eer"],
+                     t3=mod["tiers"].get("itwtel", {}).get("eer")))
     return cls, mod, rows
 
 
@@ -551,6 +555,108 @@ def fig_pipeline():
     plt.close(fig)
 
 
+def fig_three_tiers(rows):
+    """EER across all three tiers, one line per system.
+
+    The point of the project is the *trajectory*, not any single tier, so this
+    plots the trajectory directly: lab, then real-world audio, then the same
+    real-world audio through a phone line. Systems are drawn in the figures'
+    usual family colours so this reads against the other panels.
+    """
+    have = [r for r in rows if r.get("t3") is not None]
+    if not have:
+        return None
+    d = sorted(have, key=lambda r: r["t3"])
+    fig, ax = plt.subplots(figsize=(11.2, 5.8))
+    ax.axhline(50, color=CRIT, ls="--", lw=1.6)
+    ax.text(2.02, 51.2, "50% = random guessing", color=CRIT, fontsize=9)
+
+    x = [0, 1, 2]
+    for r in d:
+        c = COLOR.get(r["model"], MUTED)
+        y = [r["t1"], r["t2"], r["t3"]]
+        ax.plot(x, y, "-o", color=c, lw=1.9, ms=6, alpha=.9)
+        ax.annotate(f" {name_of(r)}", (2, r["t3"]), fontsize=8.5,
+                    color=c, va="center")
+    ax.set_xticks(x)
+    ax.set_xticklabels(["Tier 1\nlab benchmark",
+                        "Tier 2\nreal-world audio",
+                        "Tier 3\n+ telephone channel"], fontsize=10)
+    ax.set_xlim(-0.15, 2.95)
+    ax.set_ylabel("Equal Error Rate (%)", fontsize=10, color=INK2)
+    ax.set_title("Every system, across all three tiers", fontsize=12,
+                 color=INK)
+    ax.grid(axis="y", color=GRID, lw=.8); ax.set_axisbelow(True)
+    for sp in ("top", "right"):
+        ax.spines[sp].set_visible(False)
+    ax.tick_params(colors=MUTED, labelsize=9)
+    fig.tight_layout()
+    fig.savefig(FIGS / "three_tiers.png", dpi=170, facecolor=SURFACE,
+                bbox_inches="tight")
+    plt.close(fig)
+    return True
+
+
+def fig_ablation():
+    """What each block of the pooled vector is worth, per tier.
+
+    Drawn as the COST of removing a block rather than the raw EER, because the
+    interesting quantity is the contribution, and because the cost separates
+    the tiers in a way the raw numbers do not.
+    """
+    p = RESULTS / "ablation_results.json"
+    if not p.exists():
+        return None
+    d = json.load(open(p))["pooled_gmm"]
+    kinds = [k for k in ("mfcc", "cqcc20", "cqcc30") if k in d]
+    if not kinds:
+        return None
+
+    tier_keys, tier_lab = [], []
+    for k, lab in (("eval", "Tier 1 lab"), ("itw", "Tier 2 wild"),
+                   ("itwtel", "Tier 3 phone")):
+        if all(k in next(iter(d[kind].values())) for kind in kinds):
+            tier_keys.append(k); tier_lab.append(lab)
+    cols = {"eval": S1, "itw": S2, "itwtel": S4}
+
+    fig, axes = plt.subplots(1, len(kinds), figsize=(5.6 * len(kinds), 5.0),
+                             squeeze=False, sharey=True)
+    for ci, kind in enumerate(kinds):
+        ax = axes[0][ci]
+        rows_ = d[kind]
+        full_name = next(n for n in rows_ if n.startswith("full"))
+        full = rows_[full_name]
+        others = [n for n in rows_ if n != full_name]
+        ypos = np.arange(len(others))
+        h = 0.8 / len(tier_keys)
+        for ti, tk in enumerate(tier_keys):
+            vals = [rows_[n][tk] - full[tk] for n in others]
+            ax.barh(ypos + ti * h - 0.4 + h / 2, vals, height=h * .92,
+                    color=cols[tk], label=tier_lab[ti] if ci == 0 else None)
+        ax.axvline(0, color=BASELINE, lw=1.2)
+        ax.set_yticks(ypos)
+        if ci == 0:
+            ax.set_yticklabels([n.replace(" (no static)", "")
+                                .replace(" (no std)", "").replace(" (no mean)", "")
+                                for n in others], fontsize=9)
+        ax.set_title(f"{kind}  (full = {full['dims']}d)", fontsize=11,
+                     color=INK)
+        ax.set_xlabel("EER cost of removing this block (pp)", fontsize=9.5,
+                      color=INK2)
+        ax.grid(axis="x", color=GRID, lw=.8); ax.set_axisbelow(True)
+        for sp in ("top", "right", "left"):
+            ax.spines[sp].set_visible(False)
+        ax.tick_params(colors=MUTED, labelsize=9)
+    axes[0][0].legend(frameon=False, fontsize=9, loc="lower right")
+    fig.suptitle("Feature ablation — what each part of the pooled vector buys",
+                 fontsize=12.5, color=INK)
+    fig.tight_layout()
+    fig.savefig(FIGS / "ablation.png", dpi=170, facecolor=SURFACE,
+                bbox_inches="tight")
+    plt.close(fig)
+    return True
+
+
 if __name__ == "__main__":
     import warnings
     warnings.filterwarnings("ignore")
@@ -565,6 +671,10 @@ if __name__ == "__main__":
     fig_distributions(rows)
     fig_confusion(rows)
     fig_hyperparams()
+    if fig_three_tiers(rows):
+        print("   (three_tiers.png built — Tier 3 present)")
+    if fig_ablation():
+        print("   (ablation.png built)")
     print("figures ->", FIGS)
     for p in sorted(FIGS.glob("*.png")):
         print(f"   {p.name}")
