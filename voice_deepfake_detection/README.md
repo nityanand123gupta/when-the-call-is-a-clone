@@ -319,20 +319,37 @@ warmup, class-weighted loss for the 9:1 imbalance.
 **Metrics** — Equal Error Rate computed with the *official* ASVspoof
 algorithm (not scikit-learn's ROC) so the numbers are comparable to published
 work; plus per-class precision/recall/F1 and bootstrap confidence intervals
-on every Tier 2 result. McNemar's paired test is implemented in `metrics.py`,
-but it belongs to a later line of the proposal timeline, so nothing in this
-checkpoint's reported results rests on it.
+on every Tier 2 and Tier 3 result. **McNemar's paired test** compares two
+systems on the clips they both saw, which is the right instrument when the
+score sets are not independent; `src/analysis.py` runs it across system pairs
+on Tier 2 and Tier 3 and writes the outcome to `results/analysis_results.json`.
 
-## Scope and what is still to come
+A p-value there is never quoted on its own. At n = 31,779 almost any
+consistent difference clears p < 0.05, so significance establishes the
+*direction* and says nothing about the *size*; both travel together.
 
-This repository covers **rows 1–5 of the approved proposal timeline**: both
+## Scope
+
+This repository now covers the **whole approved proposal timeline**: both
 datasets verified, MFCC/CQCC extraction, the classical GMM/SVM baseline
-validated against the published figure, wav2vec2 fine-tuned, and both models
-evaluated unmodified on In-the-Wild. Nothing beyond row 5 is claimed.
+validated against the published figure, wav2vec2 fine-tuned, all three
+evaluation tiers scored, plus McNemar significance testing, the feature
+ablation, t-SNE of the embeddings and attention inspection.
 
-Scheduled for the final evaluation: Tier 3 (telephony-codec simulation),
-McNemar significance testing, the feature ablation, t-SNE of the embeddings,
-and the final write-up.
+**Tier 3 — the telephone channel.** The same In-the-Wild clips band-limited to
+300–3400 Hz, resampled to 8 kHz, put through an 8-bit G.711 mu-law round trip
+and returned to 16 kHz, so the only variable against Tier 2 is the channel.
+Measured on a real clip the passband survives at −0.3 dB while everything above
+4 kHz drops by about 25 dB — and that upper band is where vocoder artifacts
+concentrate. The proposal predicted CQCC would suffer most for exactly that
+reason, and it does: the two CQCC frame-level GMMs, the strongest classical
+systems in the lab, are the worst two at Tier 3.
+
+Read the Tier 3 column with one caution. A system already **inverted** at
+Tier 2 can appear to improve when the channel is added — the two CQCC SVMs go
+from 85–89% to 33–36%. That is not recovery. An inverted detector is wrong
+with confidence, and destroying its signal moves it back toward chance from the
+far side. Only a move *toward* a low EER from below 50% is an improvement.
 
 ## Credits
 
