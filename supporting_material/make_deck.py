@@ -1,4 +1,4 @@
-"""Build the mid-evaluation presentation.
+"""Build the final-evaluation presentation.
 
     python supporting_material/build_figures.py && python supporting_material/make_deck.py
 
@@ -19,7 +19,7 @@ PROJECT = ROOT / "voice_deepfake_detection"      # the research project lives he
 sys.path.insert(0, str(PROJECT / "src"))
 RESULTS = PROJECT / "results"
 FIGS = Path(__file__).resolve().parent / "figures"
-OUT = Path(__file__).resolve().parent / "mid_eval_presentation.pptx"
+OUT = Path(__file__).resolve().parent / "final_presentation.pptx"
 
 NAVY = RGBColor(0x10, 0x23, 0x3D)
 WHITE = RGBColor(0xFF, 0xFF, 0xFF)
@@ -173,6 +173,8 @@ def build():
     mod = json.load(open(RESULTS / "modern_results.json"))
     ana = json.load(open(RESULTS / "analysis_results.json"))
     win = json.load(open(RESULTS / "fulllength_check_cqcc30.json"))
+    _abl = RESULTS / "ablation_results.json"
+    abl = json.load(open(_abl)) if _abl.exists() else None
     # ana["mcnemar_itw"] and ana["per_attack_eval"] are both still computed
     # and still in the results file. Their slides were cut, so nothing in
     # this deck reads them.
@@ -193,11 +195,17 @@ def build():
     allsys = sorted(
         [dict(model=r["model"], feature=r["feature"], dev=r.get("dev_eer"),
               t1=r["tiers"]["eval"]["eer"], t2=r["tiers"]["itw"]["eer"],
+              t3=r["tiers"]["itwtel"]["eer"],
               ci=r["tiers"]["itw"]["eer_ci95"],
-              ev=r["tiers"]["eval"], iw=r["tiers"]["itw"]) for r in cls]
+              ci3=r["tiers"]["itwtel"]["eer_ci95"],
+              ev=r["tiers"]["eval"], iw=r["tiers"]["itw"],
+              tel=r["tiers"]["itwtel"]) for r in cls]
         + [dict(model="wav2vec2", feature="wav2vec2",
-                dev=mod.get("dev_eer"), t1=w2v_t1, t2=w2v_t2, ci=w2v_ci,
-                ev=mod["tiers"]["eval"], iw=mod["tiers"]["itw"])],
+                dev=mod.get("dev_eer"), t1=w2v_t1, t2=w2v_t2,
+                t3=mod["tiers"]["itwtel"]["eer"], ci=w2v_ci,
+                ci3=mod["tiers"]["itwtel"]["eer_ci95"],
+                ev=mod["tiers"]["eval"], iw=mod["tiers"]["itw"],
+                tel=mod["tiers"]["itwtel"])],
         key=lambda r: r["t1"])
 
     prs = deck()
@@ -213,7 +221,7 @@ def build():
        size=19, color=PALE, align=PP_ALIGN.CENTER)
     tb(s, Inches(1.0), Inches(5.2), Inches(11.3), Inches(1.0),
        "Nityanand Gupta  ·  2024101147  ·  IIIT Hyderabad\n"
-       "CS7.403 Statistical Methods in AI  ·  Mid-Evaluation",
+       "CS7.403 Statistical Methods in AI  ·  Final Evaluation",
        size=15, color=PALE, align=PP_ALIGN.CENTER)
 
     # 2 ── problem --------------------------------------------------------
@@ -695,42 +703,48 @@ def build():
             accent=BLUE, size=13)
 
     # 16 ── results -------------------------------------------------------
-    s = blank(prs); header(s, "Results — 10 systems, two tiers")
+    s = blank(prs); header(s, f"Results — {n_systems} systems, three tiers")
     pic(s, "dumbbell.png", Inches(1.25), Inches(1.25), h=Inches(5.3))
     tb(s, Inches(.7), Inches(6.65), Inches(11.9), Inches(.6),
-       "Hollow marker = lab benchmark. Filled = real-world audio. "
+       "Hollow = lab benchmark. Filled = real-world audio. "
+       "Diamond = through a phone line. "
        "Right of the dashed line is worse than guessing.",
        size=13, color=INK2, align=PP_ALIGN.CENTER)
 
     # 17 ── the same results, numerically ---------------------------------
     s = blank(prs)
     header(s, f"The same {n_systems} systems, numerically",
-           "EER in %. Change = Tier 2 − Tier 1, in percentage points. "
-           "Intervals are 95% bootstrap on the Tier 2 EER.")
-    trows = [["System", "Dev", "Tier 1", "Tier 2", "Change",
-              "95% CI (Tier 2)"]]
+           "EER in %, all three tiers. Intervals are 95% bootstrap. "
+           "Red = worse than guessing on that tier.")
+    trows = [["System", "Dev", "Tier 1\nlab", "Tier 2\nwild",
+              "Tier 3\nphone", "95% CI (Tier 2)", "95% CI (Tier 3)"]]
     for r in allsys:
         trows.append([
             disp(r),
             "n/a" if r["dev"] is None else f"{r['dev']:.2f}",
-            f"{r['t1']:.2f}", f"{r['t2']:.2f}", f"{r['t2'] - r['t1']:+.1f}",
-            f"[{r['ci'][0]:.2f}, {r['ci'][1]:.2f}]"])
-    shp = table(s, Inches(.75), Inches(1.72), Inches(11.85), Inches(4.7),
+            f"{r['t1']:.2f}", f"{r['t2']:.2f}", f"{r['t3']:.2f}",
+            f"[{r['ci'][0]:.2f}, {r['ci'][1]:.2f}]",
+            f"[{r['ci3'][0]:.2f}, {r['ci3'][1]:.2f}]"])
+    shp = table(s, Inches(.5), Inches(1.72), Inches(12.35), Inches(4.7),
                 trows,
-                col_w=[Inches(3.9), Inches(1.25), Inches(1.4), Inches(1.4),
-                       Inches(1.5), Inches(2.4)], size=12.5, head_size=12.5)
-    # Mark the systems that inverted. The alternating fill from table() has
-    # to be overwritten here, not before, or the stripe wins.
+                col_w=[Inches(3.2), Inches(1.0), Inches(1.15), Inches(1.15),
+                       Inches(1.15), Inches(2.35), Inches(2.35)],
+                size=12, head_size=11.5)
+    # Mark inversion per CELL, not per row. With three tiers a system can be
+    # inverted at Tier 2, at Tier 3, or at both, and tinting the whole row
+    # would say "this system is broken" where the truth is "this system is
+    # broken on this tier". The alternating fill from table() has to be
+    # overwritten here, not before, or the stripe wins.
     for i, r in enumerate(allsys, start=1):
-        if r["t2"] <= 50:
-            continue
-        for c in range(len(trows[0])):
+        for c, key in ((3, "t2"), (4, "t3")):
+            if r[key] <= 50:
+                continue
             cell = shp.cell(i, c)
             cell.fill.solid(); cell.fill.fore_color.rgb = PALERED
             for para in cell.text_frame.paragraphs:
                 for run in para.runs:
                     run.font.color.rgb = RED
-                    run.font.bold = c in (3, 4)
+                    run.font.bold = True
     tb(s, Inches(.75), Inches(6.55), Inches(11.85), Inches(.8),
        "Dev = ASVspoof dev split · Tier 1 = in-domain eval, 13 unseen "
        "attacks · Tier 2 = In-the-Wild. Sorted by Tier 1 — the Tier 2 column "
@@ -832,35 +846,154 @@ def build():
     s = blank(prs); header(s, "The main finding")
     # constrain by WIDTH: this figure is wider than tall once the legend is
     # placed outside the axes, so sizing by height pushed it off the slide
-    pic(s, "scatter.png", Inches(7.05), Inches(1.45), w=Inches(5.85))
+    pic(s, "three_tiers.png", Inches(6.75), Inches(1.5), w=Inches(6.3))
+    # The Tier 3 champion, read from the data rather than named by hand.
+    best_t3 = min((r for r in allsys if r["model"] != "wav2vec2"),
+                  key=lambda r: r["t3"])
+    w2v = next(r for r in allsys if r["model"] == "wav2vec2")
     tb(s, Inches(.65), Inches(1.45), Inches(6.1), Inches(1.4),
-       "Doing well in the lab does not\nmean doing well on real calls",
+       "Which approach wins depends on\nthe domain — and none of them wins",
        size=24, bold=True, color=NAVY)
     for i, (hd, bd, col) in enumerate([
-        ("In the lab, the modern model wins easily",
+        ("Tier 1, the lab — the modern model wins easily",
          f"•  wav2vec2 {w2v_t1:.2f}%  —  best classical "
          f"{best_cls['tiers']['eval']['eer']:.2f}%\n"
-         "•  That is about 12 times fewer errors", PURPLE),
-        ("On real audio, it does not win",
+         "•  About 12 times fewer errors", PURPLE),
+        ("Tier 2, real audio — the advantage is gone",
          f"•  wav2vec2 {w2v_t2:.2f}%   [{w2v_ci[0]:.2f}–{w2v_ci[1]:.2f}]\n"
          f"•  pooled GMM {pg['tiers']['itw']['eer']:.2f}%   "
-         f"[{pg_ci[0]:.2f}–{pg_ci[1]:.2f}]\n"
-         "•  The two ranges do not overlap, so the gap is real", ORANGE),
-        ("The sharpest classical models collapse",
-         "•  The CQCC frame GMMs drop to chance, 49–55%\n"
-         "•  2 of the 3 SVMs flip over, at 85% and 89%", RED)]):
-        y = Inches(2.9 + i * 1.18)
-        tb(s, Inches(.65), y, Inches(6.1), Inches(.32), hd, size=15,
+         f"[{pg_ci[0]:.2f}–{pg_ci[1]:.2f}]  — the classical system is ahead\n"
+         "•  The ranges do not overlap, but the gap is one point", ORANGE),
+        ("Tier 3, a phone line — the modern model wins again",
+         f"•  wav2vec2 {w2v['t3']:.2f}%  —  best classical "
+         f"{best_t3['t3']:.2f}% ({disp(best_t3)})\n"
+         f"•  The Tier 2 champion collapses: "
+         f"{pg['tiers']['itw']['eer']:.2f}% → "
+         f"{pg['tiers']['itwtel']['eer']:.2f}%", GREEN)]):
+        y = Inches(2.9 + i * 1.22)
+        tb(s, Inches(.65), y, Inches(6.1), Inches(.32), hd, size=14.5,
            bold=True, color=col)
-        tb(s, Inches(.65), y + Inches(.32), Inches(6.1), Inches(.8), bd,
-           size=12.5, color=INK2, space=1)
-    tb(s, Inches(.65), Inches(6.5), Inches(6.1), Inches(.95),
-       "A 94-million-parameter model loses to 120 numbers once the audio "
-       f"changes. But this is a tendency, not a rule: across all {n_systems} "
-       "systems the link between lab skill and how far a system falls is "
-       "weak (rho = −0.28, p = 0.43). wav2vec2 is the counter-example — the "
-       "most capacity, and still 2nd best in the wild.",
+        tb(s, Inches(.65), y + Inches(.32), Inches(6.1), Inches(.85), bd,
+           size=12, color=INK2, space=1)
+    tb(s, Inches(.65), Inches(6.6), Inches(6.1), Inches(.85),
+       "So the finding is not “classical generalises better”. The ordering "
+       "flips twice, which means in-domain accuracy predicts neither "
+       "real-world nor telephony behaviour. The one thing true at every "
+       f"tier: the best system on a phone line still errs once in "
+       f"{100/w2v['t3']:.1f} calls. Nothing here is deployable.",
        size=11, color=INK2, space=3)
+
+    # 21 ── Tier 3, the telephone channel ---------------------------------
+    s = blank(prs)
+    header(s, "Tier 3 — the same clips, through a phone line",
+           "Band-limit to 300–3400 Hz, resample to 8 kHz, 8-bit G.711 "
+           "mu-law, back to 16 kHz. Only the channel changes.")
+    table(s, Inches(.6), Inches(1.68), Inches(5.5), Inches(2.3), [
+        ["Band", "Change"],
+        ["0–300 Hz  (below passband)", "−41.4 dB"],
+        ["300–3400 Hz  (passband)", "−0.3 dB"],
+        ["4000–8000 Hz  (removed)", "−24.8 dB"],
+    ], col_w=[Inches(3.6), Inches(1.9)], size=13, head_size=12.5)
+    callout(s, Inches(6.6), Inches(1.68), Inches(6.1), Inches(2.3),
+            "Why this is the tier that matters\n"
+            "•  Vocoder artifacts concentrate at high frequencies\n"
+            "•  A phone line deletes exactly that band\n"
+            "•  So the channel removes the evidence a detector relies on\n"
+            "•  The proposal predicted CQCC would suffer most, because its "
+            "advantage lives there. It does.",
+            accent=ORANGE, size=12.5)
+    callout(s, Inches(6.6), Inches(4.15), Inches(6.1), Inches(2.3),
+            "What the simulation leaves out\n"
+            "Packet loss, jitter, acoustic echo and handset response. All of "
+            "those would make detection harder, not easier, so Tier 3 is an "
+            "OPTIMISTIC estimate of telephony performance. A real phone line "
+            "is worse than this.",
+            accent=BLUE, size=12.5)
+    tb(s, Inches(.6), Inches(4.3), Inches(5.5), Inches(2.1),
+       "Measured on a real clip, not asserted — run src/telephony.py to "
+       "reproduce the table above.\n\n"
+       "The same 31,779 In-the-Wild clips are reused with the codec applied "
+       "on read, so Tier 2 and Tier 3 differ by the channel and nothing "
+       "else: same speakers, same cloning tools, same recordings.",
+       size=12, color=INK2, space=6)
+
+    # 22 ── Tier 3 results -------------------------------------------------
+    s = blank(prs)
+    header(s, "What the phone line does to each system",
+           "EER in %. The ordering from Tier 2 does not survive.")
+    t3rows = [["System", "Tier 2", "Tier 3", "Change"]]
+    for r in sorted(allsys, key=lambda r: r["t3"]):
+        t3rows.append([disp(r), f"{r['t2']:.2f}", f"{r['t3']:.2f}",
+                       f"{r['t3'] - r['t2']:+.1f}"])
+    shp3 = table(s, Inches(.7), Inches(1.7), Inches(6.5), Inches(4.6), t3rows,
+                 col_w=[Inches(3.0), Inches(1.15), Inches(1.15),
+                        Inches(1.2)], size=12, head_size=12)
+    for i, r in enumerate(sorted(allsys, key=lambda r: r["t3"]), start=1):
+        if r["t3"] <= 50:
+            continue
+        for c in range(len(t3rows[0])):
+            cell = shp3.cell(i, c)
+            cell.fill.solid(); cell.fill.fore_color.rgb = PALERED
+            for para in cell.text_frame.paragraphs:
+                for run in para.runs:
+                    run.font.color.rgb = RED
+    callout(s, Inches(7.5), Inches(1.7), Inches(5.2), Inches(2.5),
+            "Read the “improvements” carefully\n"
+            "The two CQCC SVMs move 85–89% → 33–36%. That is not recovery. "
+            "They were INVERTED at Tier 2 — wrong with confidence — and "
+            "wrecking an inverted detector's signal walks it back toward "
+            "chance from the far side. Only a move toward a low EER from "
+            "below 50% is an improvement.",
+            accent=RED, size=11.5)
+    callout(s, Inches(7.5), Inches(4.4), Inches(5.2), Inches(1.9),
+            "What actually survives\n"
+            "wav2vec2 degrades gracefully, 19.85% → 28.48%, and is the best "
+            "system here. The classical Tier 2 advantage does not survive "
+            "the channel at all.",
+            accent=GREEN, size=11.5)
+
+    # 23 ── feature ablation -----------------------------------------------
+    if abl:
+        s = blank(prs)
+        header(s, "Feature ablation — which part of the vector earns its place",
+               "Pooled GMM, k held at the value dev selected. Each row "
+               "removes one block and refits.")
+        pic(s, "ablation.png", Inches(.45), Inches(1.5), w=Inches(12.4))
+        callout(s, Inches(.45), Inches(5.6), Inches(12.4), Inches(1.5),
+                "The blocks that look cheap in the lab are the ones carrying "
+                "robustness\n"
+                "•  Dropping the std half costs +1 to +3 points at Tier 1 and "
+                "+11.5, +18.1, +32.8 at Tier 2 — on the benchmark it looks "
+                "nearly redundant\n"
+                "•  At Tier 3 the static coefficients are actively harmful "
+                "for CQCC: keeping only the deltas takes CQCC-20 from 57.77% "
+                "to 37.90%, out of inversion\n"
+                "•  Static carries the spectral envelope the channel mangles; "
+                "the deltas carry change over time, which survives "
+                "band-limiting. That is a mechanism, not just a confirmation.",
+                accent=GREEN, size=11.5)
+
+    # 24 ── the representation ----------------------------------------------
+    s = blank(prs)
+    header(s, "Inside the modern model — embeddings and attention",
+           "What the proposal asked for: t-SNE of the pooled embeddings, and "
+           "attention on misclassified clips.")
+    pic(s, "tsne_embeddings.png", Inches(.75), Inches(1.5), w=Inches(11.8))
+    callout(s, Inches(.75), Inches(5.42), Inches(5.75), Inches(1.75),
+            "t-SNE — the separation is domain-dependent\n"
+            "Clean class structure on the lab tier. On real-world audio and "
+            "through the phone line the classes smear together. The "
+            "generalisation failure is visible in the representation "
+            "itself, not only in the EER.",
+            accent=BLUE, size=11.5)
+    callout(s, Inches(6.83), Inches(5.42), Inches(5.75), Inches(1.75),
+            "Attention — a null result, reported as one\n"
+            "Normalised attention entropy differs between correct and "
+            "misclassified clips by −0.007 to +0.003 across all 12 layers "
+            "and all three tiers. That is nothing. Attention patterns do "
+            "not distinguish the errors, and a difference that small would "
+            "be noise if I claimed it did.",
+            accent=ORANGE, size=11.5)
 
     # 22 ── why -----------------------------------------------------------
     s = blank(prs); header(s, "Why it happens — a domain cue, not a spoof cue")
@@ -1004,30 +1137,36 @@ def build():
         ["Modern arm: wav2vec2-base fine-tuned end to end",
          f"Done — Tier 1 EER {w2v_t1:.2f}%"],
         ["Tier 1 (in-domain, 13 unseen attacks)", "Done"],
-        ["Tier 2 (In-the-Wild) — the bonus for this checkpoint", "Done"],
-    ], col_w=[Inches(7.4), Inches(4.5)], size=12.5, head_size=13)
+        ["Tier 2 (In-the-Wild, unknown cloning tools)", "Done"],
+        ["Tier 3 (the same clips through a G.711 phone line)",
+         f"Done — all {n_systems} systems"],
+        ["Feature ablation across all three tiers",
+         "Done — 6 configurations x 3 families"],
+        ["Per-attack breakdown, and McNemar paired tests",
+         "Done — 13 attacks; 15 pairs on Tier 2 and Tier 3"],
+        ["t-SNE of the pooled embeddings, attention on errors",
+         "Done — 3 tiers; attention is a null result"],
+    ], col_w=[Inches(7.4), Inches(4.5)], size=12, head_size=12.5)
 
     # 27 ── remaining work, and the closing line ---------------------------
-    s = blank(prs); header(s, "Remaining work and expected outcomes",
-                           "Proposal timeline, from here to the final "
-                           "evaluation in the first week of December")
+    s = blank(prs); header(s, "What this establishes, and what it does not",
+                           "Every row of the proposal timeline is done. "
+                           "These are the limits that remain.")
     for i, (when, what, outcome, col) in enumerate([
-        ("3–10 Nov", "Tier 3 — telephony channel",
-         "G.711 companding and 300–3400 Hz band-limiting on the Tier 2 "
-         "clips. Expected: CQCC suffers most, since the channel removes the "
-         "high-frequency band its advantage depends on.", BLUE),
-        ("10–20 Nov", "Feature ablation, per-attack breakdown, paired tests",
-         "What do MFCC, CQCC and the delta coefficients each contribute? "
-         "Then a per-attack accuracy breakdown over the 13 Tier 1 attacks, "
-         "and paired significance tests between systems on Tier 2.",
-         ORANGE),
-        ("20–30 Nov", "t-SNE of the embeddings, attention inspection, final "
-         "report",
-         "t-SNE of the pooled wav2vec2 embeddings on both tiers, plus "
-         "attention on misclassified clips, to show the domain cue "
-         "directly. Deliverable: a three-tier benchmark with an "
-         "evidence-backed explanation of which paradigm degrades less, and "
-         "why.", GREEN)]):
+        ("Established", "The ranking depends on the domain",
+         "Modern wins the lab, loses Tier 2 by a point, wins Tier 3. "
+         "In-domain accuracy predicts neither. The strongest classical "
+         "systems in the lab are the worst on a phone line.", GREEN),
+        ("Established", "A mechanism, from the ablation",
+         "The blocks that look cheap on the benchmark carry the robustness. "
+         "At Tier 3 the static coefficients are actively harmful for CQCC — "
+         "deltas alone take CQCC-20 out of inversion, 57.77% to 37.90%.",
+         BLUE),
+        ("Not established", "Why wav2vec2 degrades more gracefully",
+         "Attention entropy does not separate its errors — a null result. "
+         "One pretrained model, one seed, no variance estimate. Tier 3 omits "
+         "packet loss and handset response, so it flatters every system. And "
+         "no threshold was ever chosen without test labels.", RED)]):
         y = Inches(1.78 + i * 1.3)
         tb(s, Inches(.7), y, Inches(2.2), Inches(.35), when, size=13.5,
            bold=True, color=col)
@@ -1048,9 +1187,11 @@ def build():
        "but whether either is ready for how this fraud actually happens.",
        size=20, bold=True, color=WHITE, align=PP_ALIGN.CENTER, space=2)
     tb(s, Inches(.9), Inches(6.72), Inches(11.5), Inches(.75),
-       f"Modern ML is {best_cls['tiers']['eval']['eer'] / w2v_t1:.0f}× "
-       "better in the lab — and a point behind the simplest classical "
-       "baseline in the wild.\nThank you  ·  Questions",
+       f"Modern ML is {best_cls['tiers']['eval']['eer'] / w2v_t1:.0f}× better "
+       "in the lab, a point behind the simplest classical baseline in the "
+       f"wild, and best again on a phone line — at "
+       f"{next(r['t3'] for r in allsys if r['model'] == 'wav2vec2'):.1f}% EER."
+       "\nThank you  ·  Questions",
        size=13.5, color=PALE, align=PP_ALIGN.CENTER, space=3)
 
     prs.save(OUT)

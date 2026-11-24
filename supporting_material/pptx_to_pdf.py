@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-DEFAULT_IN = ROOT / "mid_eval_presentation.pptx"
+DEFAULT_IN = ROOT / "final_presentation.pptx"
 PDF_DIR = ROOT / "pdf"      # every generated PDF lands here
 
 PDF_FORMAT = 32          # ppSaveAsPDF

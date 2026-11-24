@@ -72,6 +72,15 @@ def fig_dumbbell(rows):
         c = COLOR[r["model"]]
         ax.plot([r["t1"], r["t2"]], [i, i], color=c, lw=2.4, alpha=.6,
                 solid_capstyle="round", zorder=2)
+        # Tier 3 as a diamond on the same row. Drawn with a lighter, dashed
+        # connector so the Tier 1 -> Tier 2 span stays the primary reading
+        # and the channel is visibly a separate condition, not a third point
+        # on the same line.
+        if r.get("t3") is not None:
+            ax.plot([r["t2"], r["t3"]], [i, i], color=c, lw=1.3, alpha=.35,
+                    ls=":", solid_capstyle="round", zorder=2)
+            ax.scatter([r["t3"]], [i], s=52, color=c, marker="D", zorder=3,
+                       alpha=.85)
         ax.scatter([r["t1"]], [i], s=58, facecolor=SURFACE, edgecolor=c,
                    lw=2, zorder=3)
         ax.scatter([r["t2"]], [i], s=64, color=c, zorder=3)
@@ -93,8 +102,10 @@ def fig_dumbbell(rows):
     ax.set_yticks(range(len(d)))
     ax.set_yticklabels([name_of(r) for r in d], fontsize=10)
     ax.set_xlim(-6, 105); ax.set_ylim(-0.7, len(d) - 0.3)
-    ax.set_xlabel("Equal Error Rate (%)     ○ Tier 1 lab     "
-                  "● Tier 2 real world", fontsize=10.5, color=INK2)
+    lab = "Equal Error Rate (%)     ○ Tier 1 lab     ● Tier 2 real world"
+    if any(r.get("t3") is not None for r in d):
+        lab += "     ◆ Tier 3 phone line"
+    ax.set_xlabel(lab, fontsize=10.5, color=INK2)
     ax.grid(axis="x", color=GRID, lw=.9); ax.set_axisbelow(True)
     for s in ("top", "right", "left"):
         ax.spines[s].set_visible(False)
@@ -675,6 +686,24 @@ def fig_ablation():
     return True
 
 
+def copy_result_figures():
+    """Bring figures the analysis modules wrote into figures/.
+
+    tsne_embeddings.py and attention.py save beside their JSON, in results/,
+    because they belong to the project rather than to the deck. make_deck's
+    pic() reads only from figures/, so copy rather than teach every consumer
+    two locations.
+    """
+    import shutil
+    done = []
+    for n in ("tsne_embeddings.png", "attention_patterns.png"):
+        src = RESULTS / n
+        if src.exists():
+            shutil.copy2(src, FIGS / n)
+            done.append(n)
+    return done
+
+
 if __name__ == "__main__":
     import warnings
     warnings.filterwarnings("ignore")
@@ -693,6 +722,8 @@ if __name__ == "__main__":
         print("   (three_tiers.png built — Tier 3 present)")
     if fig_ablation():
         print("   (ablation.png built)")
+    for n in copy_result_figures():
+        print(f"   (copied {n} from results/)")
     print("figures ->", FIGS)
     for p in sorted(FIGS.glob("*.png")):
         print(f"   {p.name}")
