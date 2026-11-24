@@ -1,4 +1,4 @@
-# Mid-Evaluation Summary — 2026-11-03
+# Mid-Evaluation Summary — 2026-11-24
 
 ## Baseline validation (frame-level GMM vs published)
 
@@ -20,4 +20,4 @@
 | pooled-SVM | cqcc20 | 0.59% | 12.51% | 85.23% | +72.7 |
 | pooled-SVM | cqcc30 | 0.50% | 11.51% | 88.90% | +77.4 |
 | pooled-SVM | mfcc | 10.94% | 14.97% | 47.94% | +33.0 |
-| wav2vec2 | wav2vec2 | nan% | 0.64% | 19.85% | +19.2 |
+| wav2vec2 | wav2vec2 | 0.13% | 0.64% | 19.85% | +19.2 |

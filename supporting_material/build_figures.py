@@ -567,17 +567,35 @@ def fig_three_tiers(rows):
     if not have:
         return None
     d = sorted(have, key=lambda r: r["t3"])
-    fig, ax = plt.subplots(figsize=(11.2, 5.8))
+    fig, ax = plt.subplots(figsize=(11.8, 6.0))
     ax.axhline(50, color=CRIT, ls="--", lw=1.6)
-    ax.text(2.02, 51.2, "50% = random guessing", color=CRIT, fontsize=9)
+    # on the left, where no system's label sits
+    ax.text(0.02, 51.4, "50% = random guessing", color=CRIT, fontsize=9)
 
     x = [0, 1, 2]
     for r in d:
         c = COLOR.get(r["model"], MUTED)
-        y = [r["t1"], r["t2"], r["t3"]]
-        ax.plot(x, y, "-o", color=c, lw=1.9, ms=6, alpha=.9)
-        ax.annotate(f" {name_of(r)}", (2, r["t3"]), fontsize=8.5,
-                    color=c, va="center")
+        ax.plot(x, [r["t1"], r["t2"], r["t3"]], "-o", color=c, lw=1.9,
+                ms=6, alpha=.9)
+
+    # Labels at Tier 3 collide -- several systems land within a point of each
+    # other. Spread them just enough to be readable, keeping the original
+    # order, and draw a leader line back to the true value so the nudge cannot
+    # be mistaken for the data.
+    span = max(r["t3"] for r in d) - min(r["t3"] for r in d)
+    gap = max(span, 1.0) * 0.052
+    ys, last = [], -1e9
+    for r in d:                                    # ascending by t3
+        y = max(r["t3"], last + gap)
+        ys.append(y)
+        last = y
+    for r, y in zip(d, ys):
+        c = COLOR.get(r["model"], MUTED)
+        ax.annotate(f"  {name_of(r)}", (2.04, y), fontsize=8.5, color=c,
+                    va="center", annotation_clip=False)
+        if abs(y - r["t3"]) > 0.3:
+            ax.plot([2.0, 2.035], [r["t3"], y], color=c, lw=.7, alpha=.65,
+                    clip_on=False)
     ax.set_xticks(x)
     ax.set_xticklabels(["Tier 1\nlab benchmark",
                         "Tier 2\nreal-world audio",
