@@ -1,15 +1,17 @@
 # Presentation Notes — what to say, slide by slide
 
-**Deck:** `mid_eval_presentation.pptx` — 26 slides, 26 pages in the PDF.
-**Target:** a 30-minute slot. About 23 minutes of speaking, leaving 7 minutes
-for questions. The per-slide timings below add up to **22m35s**. That sits
-inside the target with room for pauses. Six slides were cut from the deck, and
-the per-class metrics were split into one slide per tier.
+**Deck:** `final_presentation.pptx` — 30 slides, 30 pages in the PDF.
+**Target:** a 30-minute slot. About 26 minutes of speaking, leaving 4 minutes
+for questions. The per-slide timings below add up to **26m10s**. That is tight —
+if the slot is strict, drop slides 26 and 27 (the distributions and the
+confusion matrices) first; both restate what slides 20 and 22 already
+establish, and that buys back about a minute and a half.
 
-If you get cut short, **slides 14, 16, 20 and 21 are the ones that must
-survive** — validation, results, the finding, and the explanation. Slides 18 and
-19, the per-class metrics, are the first thing to add back after those four.
-Everything else is framing. Compress it or skip it.
+If you get cut short, **slides 14, 16, 20, 22 and 30 are the ones that must
+survive** — validation, results, the finding, the phone line, and what it does
+and does not establish. Slide 23, the ablation, is the first thing to add back
+after those five: it is the only slide that offers a mechanism rather than a
+measurement. Everything else is framing. Compress it or skip it.
 
 ---
 
@@ -23,7 +25,7 @@ Everything else is framing. Compress it or skip it.
 | Remaining work, future plans, expected outcomes | Slide **27** — the timeline and the close |
 
 If the examiner works down that list, you can point at a slide for each. The
-challenges row genuinely spans four slides, and slide 24 carries a subtitle that
+challenges row genuinely spans four slides, and slide 28 carries a subtitle that
 says so.
 
 ---
@@ -189,7 +191,7 @@ In-the-Wild runs the other way — 19,963 genuine against 11,816 spoofed, roughl
 on the class prior would be measuring a different thing on each tier. EER is
 computed within each class separately, so it isn't affected. That's slide 13.
 
-Don't make the mirror-verification point here — it has its own item on slide 24,
+Don't make the mirror-verification point here — it has its own item on slide 28,
 where the download problem is the subject. If someone asks about data integrity
 now, give the short version below and say the detail is coming.
 
@@ -274,7 +276,7 @@ at evaluation so a score is reproducible.
 Then the part I want to defend on purpose: **what I do not do.** No
 pre-emphasis, no voice-activity detection, no loudness or channel
 normalisation. That looks like an omission. It's a choice. This project is about
-recording conditions. That's the whole hypothesis on slide 21. If I normalise the
+recording conditions. That's the whole hypothesis on slide 25. If I normalise the
 channel away, I erase the exact thing I'm trying to measure. And any transform is
 a confound unless both arms get it identically.
 
@@ -369,7 +371,7 @@ CQCC.
   number I can be wrong against.
 - *How did you find it?* By reading the reference implementation once the maths
   refused to work. The paper says what the method is; the code carries the thing
-  that makes it run. That's the lesson on slide 24.
+  that makes it run. That's the lesson on slide 28.
 - *Does gamma change the feature's character?* At high frequencies essentially
   not at all, because f/Q dominates there. It only bites at the bottom of the
   range — which is where the filters were impossible. The reference uses it, and
@@ -464,7 +466,7 @@ project: same classifier, same audio, only the filterbank changes — CQCC-20 at
   would be about 2.1 M parameters per model against 46,000, and it goes
   singular on sparsely-occupied components.
 - *Two other decisions aren't on this table* — padding is argued on slides 7
-  and 15, and the threading fix is on slide 24. Point there rather than
+  and 15, and the threading fix is on slide 28. Point there rather than
   re-opening them here.
 
 ## Slide 12 — Hyperparameters: what was chosen, and what it cost *(~40s)*
@@ -662,13 +664,17 @@ pipeline is right?" than a number that was right first time.
   `voice_deepfake_detection/results/fulllength_check_cqcc30.json`. The direction
   reversed; the conclusion the control was run to test did not.
 
-## Slide 16 — Results — 10 systems, two tiers *(~115s)* ⭐
+## Slide 16 — Results — 10 systems, three tiers *(~115s)* ⭐
 
 Let the chart breathe for a moment before talking.
 
 **Say:** Ten systems. Nine classical — three features across three model
 configurations — plus wav2vec2. Hollow markers are Tier 1, the lab. Filled
-markers are Tier 2, real-world audio. The dashed line is 50%, chance.
+markers are Tier 2, real-world audio. **Diamonds are Tier 3, the phone line.**
+The dashed line is 50%, chance.
+
+Read the Tier 1-to-Tier 2 bar first and come back to the diamonds — slide 22
+is where Tier 3 gets its own treatment, so don't try to tell both stories here.
 
 Read the structure, not the individual dots.
 
@@ -793,7 +799,7 @@ wav2vec2. Here it is the CQCC-20 pooled GMM. That swap is the next slide.
 **If asked:**
 - *Why is the SVM so much worse than everything else?* The two CQCC SVMs are
   the systems that fitted the lab most sharply short of the frame-level GMMs.
-  That is the pattern the project is about, and slide 21 explains the
+  That is the pattern the project is about, and slide 25 explains the
   mechanism.
 - *Are these numbers trustworthy at the oracle threshold?* They are an
   optimistic upper bound, and that caveat applies to both tiers. Each is read
@@ -833,7 +839,18 @@ doesn't support it. The finding is the *collapse of the advantage*. A model
 roughly an order of magnitude better in the lab ends up level with the simplest
 thing I built, as soon as the audio stops being lab audio.
 
-If you only take one line from this talk, take that one.
+**And then it flips back.** At Tier 3 wav2vec2 is **28.48%** and the best
+classical system is **33.09%** — while the Tier 2 champion collapses to 57.77%.
+So the ordering reverses twice across three tiers.
+
+That is what makes the claim precise, and it is stronger than "classical
+generalises better" would have been. In-domain accuracy predicts neither
+real-world nor telephony behaviour. There is no single benchmark that would have
+told you which system to deploy, because the answer is different in each domain.
+
+The one thing true at every tier: the best system on a phone line still errs
+about once in every 3.5 calls. **Nothing here is deployable.** If you only take
+one line from this talk, take that one.
 
 **If asked:**
 - *Twelve times against what, exactly?* Against the best classical system in the
@@ -846,7 +863,7 @@ If you only take one line from this talk, take that one.
   what I claim is **parity after an order-of-magnitude lab advantage**, with a
   small real edge to the classical system. Not a classical victory.
   *(The per-clip paired test sits on the proposal's later line with the feature
-  ablation — slide 26. If someone asks outright whether you have run one, answer
+  ablation — slide 30. If someone asks outright whether you have run one, answer
   honestly; just don't claim more on the slide than the intervals show.)*
 - *Did you overfit the eval set?* Eval contains thirteen attack algorithms
   appearing nowhere in training, and nothing was selected on it. The sharper
@@ -861,7 +878,146 @@ If you only take one line from this talk, take that one.
   probably push Tier 1 lower; my argument predicts that wouldn't help Tier 2.
   Limitation stated plainly: one pretrained model, one seed, no variance estimate.
 
-## Slide 21 — Why it happens — a domain cue, not a spoof cue *(~125s)* ⭐
+## Slide 21 — Tier 3: the same clips, through a phone line *(~50s)*
+
+**Say:** This is the tier the whole project was named for. Voice-cloning fraud
+arrives as a phone call, and a phone line does three things to speech: it keeps
+only about 300 to 3400 Hz, it throws away everything above 4 kHz by sampling at
+8 kHz, and it quantises to 8 bits through G.711 mu-law companding. I apply all
+three and come back to 16 kHz, so both models see their expected input format.
+
+The table is measured on a real clip, not asserted — run `src/telephony.py` and
+it prints exactly those numbers. The passband survives at **−0.3 dB**. Above
+4 kHz drops by about **25 dB**.
+
+That upper band is where vocoder artifacts concentrate. So the channel deletes
+much of the evidence a spoofing detector relies on. The proposal predicted CQCC
+would suffer most, because CQCC's whole advantage is high-frequency resolution.
+It does, and I'll show that on the next slide.
+
+One thing to be straight about: this is a **simulation**. It leaves out packet
+loss, jitter, acoustic echo and handset response. Every one of those would make
+detection harder, not easier. So Tier 3 is an **optimistic** estimate of
+telephony performance — a real phone line is worse than what I report.
+
+**If asked:**
+- *Why not use real telephone recordings?* There is no public corpus of cloned
+  speech over real phone lines with reliable labels. Simulating the channel is
+  what keeps Tier 2 and Tier 3 differing by the channel and nothing else — the
+  same 31,779 clips, same speakers, same cloning tools.
+- *Does the codec get applied correctly?* Verified per clip: Tier 3 audio
+  differs from Tier 2 on 100% of clips, and the pooled features move by 37% for
+  MFCC and about 61% for CQCC relative. There was a bug once where the codec
+  was silently bypassed and Tier 3 returned exactly the Tier 2 number, so I
+  check this rather than assume it.
+- *Why mu-law and not A-law?* Mu-law is the North American standard; A-law is
+  the European one. The two differ slightly in companding curve and not at all
+  in the thing that matters here, which is 8-bit quantisation plus band-limiting.
+
+## Slide 22 — What the phone line does to each system *(~60s)* ⭐
+
+**Say:** Read the Tier 3 column, and then read the change column carefully,
+because it contains a trap.
+
+The honest headline first: **wav2vec2 degrades gracefully and is the best
+system here.** 19.85% to 28.48%. The classical arm's Tier 2 advantage does not
+survive the channel at all — the CQCC-20 pooled GMM, which beat wav2vec2 on
+Tier 2, goes from 18.85% to **57.77%**. It is past chance.
+
+And the two CQCC frame-level GMMs, my strongest classical systems in the lab at
+7.91% and 8.97%, are the **worst two systems here**, at 70.24% and 70.93%.
+Exactly as the high-frequency argument predicts.
+
+Now the trap, and say it before anyone spots it. The two CQCC SVMs show a
+−52 point "improvement", 85–89% down to 33–36%. **That is not recovery.** They
+were *inverted* at Tier 2 — an EER above 50% means the system is confidently
+calling cloned audio real. Destroying an inverted detector's signal walks it
+back toward chance from the far side. Only a move toward a low EER from *below*
+50% is an improvement. Those two systems did not get better; they got less
+wrong by getting less informative.
+
+**If asked:**
+- *So is the classical arm just worse?* At Tier 1 no, at Tier 2 marginally
+  better, at Tier 3 clearly worse. That is the point: the ranking is not stable
+  across domains, so a single benchmark cannot tell you which to deploy.
+- *Why does wav2vec2 hold up?* I can describe what happens but not why.
+  Attention does not separate its errors — slide 24. The honest answer is that
+  it is a hypothesis I did not test: wav2vec2 was pretrained on 960 hours of
+  varied speech, so it may have seen band-limited audio; the classical features
+  were never exposed to anything but clean studio recordings.
+- *Does any system stay usable?* No. 28.48% EER is roughly one error in every
+  3.5 calls. That is the finding, not a footnote.
+
+## Slide 23 — Feature ablation: which part of the vector earns its place *(~55s)*
+
+**Say:** The proposal asked for an explanation grounded in ablation, not just a
+score table. So: remove one block of the pooled vector at a time, refit, and
+see what it cost. The vector is mean and standard deviation over frames, of the
+static coefficients plus the first and second deltas — six blocks.
+
+Two results, and both are more interesting than I expected.
+
+**First: the std half looks nearly redundant in the lab and carries the
+real-world robustness.** Dropping it costs between 1 and 3 points at Tier 1 —
+nothing. At Tier 2 it costs **+11.5, +18.1 and +32.8** points across the three
+families. If you had pruned that block on benchmark evidence, you would have
+destroyed the generalisation and never known from Tier 1.
+
+**Second, and this is the mechanism for the phone-line result: at Tier 3 the
+static coefficients are actively harmful for CQCC.** Keeping only the deltas
+takes CQCC-20 from 57.77% — inverted — to **37.90%**, and CQCC-30 from 52.76%
+to 35.39%. The static coefficients carry the spectral envelope, which is what
+the channel mangles. The deltas carry change over time, which survives
+band-limiting. So the prediction has a cause, not just a confirmation.
+
+**If asked:**
+- *Did you re-tune for each ablation?* No, deliberately. The component count is
+  held at whatever dev selected for that family, because re-tuning would
+  confound "this block carries information" with "this block suited a different
+  k". It is a stated limitation: a block that looks weak here might do better
+  with its own k.
+- *Why the GMM and not the SVM?* A GMM fit is seconds, an RBF full fit is
+  minutes, and this grid is six configurations times three families times three
+  tiers. The GMM is also the proposal's baseline recipe, so it is the
+  configuration the comparison is specified against.
+- *How do you know the ablation is ablating the real system?* The "full" row
+  reproduces the main run exactly for all three families — 17.13/34.23/55.66,
+  12.27/18.85/57.77, 12.63/21.62/52.76. That check is why I trust the rest.
+
+## Slide 24 — Inside the modern model: embeddings and attention *(~50s)*
+
+**Say:** Two things the proposal asked for specifically, and they came out
+differently from each other.
+
+**The t-SNE works.** Same model, same embedding layer, three tiers. On the lab
+tier the two classes separate cleanly. On real-world audio they smear together,
+and through the phone line more so. The generalisation failure is visible in
+the representation itself, not only inferred from an EER. 3,000 clips per
+panel, class-balanced so the majority class cannot dominate the picture.
+
+**The attention inspection is a null result, and I am reporting it as one.** I
+measured normalised attention entropy — how spread out each head's attention is
+— for clips the model gets right against clips it gets wrong, across all twelve
+layers and all three tiers. The difference is between **−0.007 and +0.003**.
+That is nothing. Attention patterns do not distinguish the errors.
+
+I could have found a layer where the gap looked suggestive and shown that one.
+I would have been reading noise. The measurement is on record, the figure is in
+the repository, and the honest statement is that this particular probe did not
+explain anything.
+
+**If asked:**
+- *Then why show it?* Because the proposal committed to it, and because a null
+  result is a result. Not showing it would leave the impression I never looked.
+- *Does that mean attention is useless here?* It means *entropy* over *all*
+  heads did not separate them. A per-head analysis, or attention to specific
+  acoustic events, might. I did not run that and I am not claiming it.
+- *Isn't attention explanation discredited anyway?* Largely, yes — attention
+  weights are not a faithful explanation of a decision. That is in the module
+  docstring. I treat these as a description of internal behaviour, not as
+  evidence of a cause.
+
+## Slide 25 — Why it happens — a domain cue, not a spoof cue *(~125s)* ⭐
 
 **Say:** My explanation is shortcut learning. Take it in two halves.
 
@@ -921,7 +1077,7 @@ wav2vec2 is the counterexample sitting in my own table.
   codecs, noise, reverberation — so "clean" stops predicting "genuine". I
   haven't shown that works; it's the stated next direction, not a result.
 
-## Slide 22 — The scores invert — best and worst, side by side *(~40s)*
+## Slide 26 — The scores invert — best and worst, side by side *(~40s)*
 
 **Say:** The same 31,779 In-the-Wild clips. Two systems. Score histograms, with
 the class means dashed.
@@ -963,7 +1119,7 @@ This one is sure, and wrong.
   wav2vec2 is slide 20, and there it is intervals and numbers rather than a
   picture.
 
-## Slide 23 — Where the errors fall, counted in clips *(~45s)*
+## Slide 27 — Where the errors fall, counted in clips *(~45s)*
 
 **Say:** Histograms show shape. This is the same thing counted in clips, which is
 what a security reviewer would ask for. Three confusion matrices on In-the-Wild,
@@ -996,7 +1152,7 @@ point there is no free side; you only choose which error you'd rather make.
 - *Why these three systems?* Best in the wild, worst in the wild, and the modern
   arm. It's the same three-way contrast as slides 18 and 20, counted in clips.
 
-## Slide 24 — Difficulties, and what they taught us *(~40s)*
+## Slide 28 — Difficulties, and what they taught us *(~40s)*
 
 **Say:** Five on the slide. The subtitle points at two more that already have
 slides of their own — the variable-Q transform on slide 9, and the windowing
@@ -1045,7 +1201,7 @@ by streaming from parquet in blocks instead of loading whole splits.
   official protocol files, 0 mismatches across 121,461 clips. A mirror can give
   me bad audio. It can never silently give me bad ground truth.
 
-## Slide 25 — Work completed *(~40s)* ⭐
+## Slide 29 — Work completed *(~40s)* ⭐
 
 **Say:** The checkpoint promise, against what's actually done. The promise for
 mid-eval was a working, baseline-validated classical model, plus *preliminary*
@@ -1087,82 +1243,77 @@ before any results.
   cheapest honest checks available, which is why they are done and Tier 3
   isn't.
 
-## Slide 26 — Remaining work and expected outcomes *(~70s)* ⭐
+## Slide 30 — What this establishes, and what it does not *(~70s)* ⭐
 
-**Name the next step yourself** rather than waiting to be asked. This slide
-carries the timeline *and* the closing line, so don't rush off it.
+**Volunteer the limits** rather than waiting to be asked. This slide carries
+them *and* the closing line, so don't rush off it.
 
-**Say:** Three things remain. They're the second half of my own proposal
-timeline, not a wish list.
+**Say:** Every row of the proposal timeline is done. So instead of a schedule,
+here is what I think the evidence supports and what it does not.
 
-**3rd to 10th of November, Tier 3**, the telephony channel. G.711 companding and
-band-limiting to 300–3400 Hz, applied to the same In-the-Wild clips. So the
-channel is the only variable between Tier 2 and Tier 3. The prediction I'll be
-held to: CQCC suffers most, because its advantage is detecting artifacts in the
-high band and the channel deletes that band. If CQCC survives the codec intact,
-my slide 21 explanation is wrong. I'd rather say that now than after the fact.
-Inference-only, no retraining.
+**Established, first: the ranking depends on the domain.** Modern wins the lab
+by a factor of twelve, loses Tier 2 by a point, and wins Tier 3 by five. The
+ordering reverses twice. So in-domain accuracy predicts neither real-world nor
+telephony behaviour, and the strongest classical systems in the lab — the two
+CQCC frame GMMs at 7.91% and 8.97% — are the worst two on a phone line, at
+70.24% and 70.93%.
 
-**10th to 20th, the feature ablation.** What do MFCC, CQCC and the delta
-coefficients each contribute? The per-attack accuracy breakdown over the
-thirteen Tier 1 attacks and the paired significance tests between systems sit on
-this same line of the proposal timeline.
+**Established, second: the ablation gives a mechanism, not just a
+confirmation.** The blocks that look cheap on the benchmark carry the
+robustness. And at Tier 3 the static coefficients are actively harmful for CQCC
+— keeping only the deltas takes CQCC-20 from 57.77%, which is inverted, to
+37.90%. Static carries the spectral envelope the channel mangles; the deltas
+carry change over time, which survives band-limiting.
 
-**20th to 30th, t-SNE of the pooled wav2vec2 embeddings on both tiers, plus
-attention inspection on misclassified clips.** That would show the domain cue
-directly in the model's own representation, not just in a score.
-
-The deliverable: a three-tier benchmark, with an evidence-backed explanation of
-which paradigm degrades less, and why.
+**Not established: why wav2vec2 degrades more gracefully.** Attention entropy
+does not separate its errors — that is a null result, and I report it as one.
+There is one pretrained model, one seed, no variance estimate. Tier 3 omits
+packet loss and handset response, so it flatters every system. And no threshold
+in this project was ever chosen without test labels.
 
 Then close. This is the part to slow down for.
 
 The question I set out with wasn't which model scores higher on a benchmark. It
 was whether either one is ready for the way this fraud actually happens: a cloned
-voice, from a tool nobody catalogued, over a phone line. On the evidence so far,
-the honest answer is no.
+voice, from a tool nobody catalogued, over a phone line. I now have that exact
+measurement, and the answer is **no**.
 
 Modern deep learning is roughly an order of magnitude better than the best
-classical system in the lab. On real-world audio that advantage disappears.
-19.85% against 18.85% — a gap whose direction is real, since the intervals do
-not overlap, and which is under a point in size. And several systems that looked
-strong on the benchmark fail
-hardest. They invert past 80%, confidently calling cloned audio real.
+classical system in the lab. On real-world audio that advantage disappears
+entirely. Put the same audio through a phone line and the modern model is best
+again — at **28.48% EER**, which is one error in every three and a half calls.
+Several systems that looked strong on the benchmark invert outright, confidently
+calling cloned audio real.
 
 The uncomfortable part is that none of this is visible from inside the benchmark.
 A system at 0.5% EER on ASVspoof looks finished. The only reason I can see the
-failure is that I held out a domain the model never saw.
+failure is that I held out two domains the model never saw.
 
 So the takeaway I'd stand behind is narrow, but firm. **Benchmark performance is
 not deployment readiness.** If you intend to deploy on phone audio, test on phone
-audio. That's the tier I run next.
+audio — and when I did, nothing I built was good enough to deploy.
 
 Then stop and invite questions.
 
 **If asked:**
-- *Why did you drop Tier 3?* I didn't drop it, I scheduled it. My timeline puts
-  Tier 2 at 10–18 October and Tier 3 after, and the mid-eval bar was a
-  baseline-validated classical model plus preliminary modern results. I scoped
-  the checkpoint to exactly what was agreed rather than bring a half-run tier.
-  The code is preserved in git at tag `full-project-v1`.
-- *How confident is the Tier 3 prediction?* Moderately — it's a prediction, not
-  a result. The mechanism is clear from what the filter is designed to do:
-  band-limiting to 300–3400 Hz should leave the passband essentially intact
-  while heavily attenuating everything above it. I haven't measured the actual
-  attenuation on real clips yet — that's part of running Tier 3 — and which
-  system suffers most is an empirical question on top of that.
-- *What would change your conclusion?* Three things. The one-point gap is real
-  in direction — the intervals don't overlap — but at under an accuracy point it
-  doesn't upgrade "parity" to "classical wins". If Tier 3 reverses the ranking,
-  the capacity argument narrows further. And if the inversion traced to a
-  labelling artefact, slide 21
-  falls entirely — which is why I checked the counts first. The full list of
-  limits is in these notes, under "Handling the hard questions"; there is no
-  longer a slide for it.
-- *Isn't the schedule tight for the first week of December?* Tier 3 is
-  inference-only on models that are already trained, and the ablation re-uses
-  the same extraction pipeline. The expensive parts — training ten systems and
-  scoring two tiers — are done.
+- *Was Tier 3 an afterthought?* No — it is the tier the project is named for. My timeline put
+  Tier 2 at 10–18 October and Tier 3 after; at the mid-evaluation checkpoint I
+  reported only what was agreed rather than bring a half-run tier. It is now
+  run for all ten systems.
+- *Did the Tier 3 prediction hold?* Yes, and say that it was a prediction made
+  in advance. The mechanism was clear from what the filter is designed to do —
+  band-limiting should leave the passband intact and gut everything above it —
+  and measurement confirmed both halves: **−0.3 dB** in the passband,
+  **−24.8 dB** above 4 kHz, and the two CQCC frame GMMs ending as the worst two
+  systems. If CQCC had survived the codec intact, the slide 25 explanation
+  would have been wrong, and I said so before running it.
+- *What would change your conclusion?* The one-point Tier 2 gap is real in
+  direction but under an accuracy point, so it never upgraded "parity" to
+  "classical wins" — and Tier 3 then reversed it anyway, which is why the
+  conclusion is about domain-dependence rather than about either paradigm
+  winning. If the inversion traced to a labelling artefact, slide 25 falls
+  entirely, which is why I checked the counts first. The full list of limits is
+  in these notes, under "Handling the hard questions".
 
 ---
 
@@ -1211,11 +1362,13 @@ That defeats the experiment — the question is whether a lab-trained detector
 transfers, and training on it leaves nothing to test on. It's the right
 *augmentation* instinct, and the natural follow-up.
 
-**"Why did you stop at Tier 2?"**
-Because that's where the agreed mid-evaluation timeline ends. Tier 3, the feature
-ablation and the representation work are scheduled for the final evaluation, not
-abandoned; the code is preserved at tag `full-project-v1`. A scoped checkpoint
-delivered in full is stronger than a half-finished sprawl.
+**"Which tier should I believe?"**
+All three, for different questions. Tier 1 answers "is the implementation
+correct" — it is what validates against the published 9.57%. Tier 2 answers
+"does it transfer to audio nobody curated". Tier 3 answers the question the
+project was actually about: does it work on a phone call. If someone wants one
+number, it is **28.48%** — the best system, on the most realistic tier. And it
+is not good enough.
 
 **"What's the biggest limitation as it stands?" — know all four**
 
@@ -1277,12 +1430,13 @@ its weakest is A18 at 96.1%. Slide 19.
   regenerated before you present.
 - Open `supporting_material/mid_eval_report.html` in a browser tab — every table and chart,
   backup for any number you're asked about.
-- Know these cold: **0.64 / 19.85** (modern, lab then wild), **7.91** (best
-  classical in the lab, and the 12× denominator), **8.97 vs 9.57** (the
-  validation), **8.97 vs 6.69** (the windowing control — the window *costs* 2.3
-  points, so it is not what beats the baseline), **18.85** (best classical in the
-  wild), **88.9** (worst inversion), **3 of 10** systems invert, **2 of 3** SVMs
-  invert.
+- Know these cold: **0.64 / 19.85 / 28.48** (modern, across the three tiers),
+  **7.91** (best classical in the lab, and the 12× denominator), **18.85** (best
+  classical in the wild), **33.09** (best classical on a phone line), **8.97 vs
+  9.57** (the validation), **8.97 vs 6.69** (the windowing control — the window
+  *costs* 2.3 points, so it is not what beats the baseline), **88.9** (worst
+  Tier 2 inversion), **70.9** (worst Tier 3), **57.77** (the Tier 2 champion
+  collapsing at Tier 3).
 - And the two facts that always travel together: the wild intervals
   **[18.41, 19.31]** and **[19.41, 20.26]** do not overlap, *and* the gap they
   separate is only **1.00 EER point** and under **one accuracy point**. Never say
