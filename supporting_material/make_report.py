@@ -582,6 +582,28 @@ in-domain accuracy predicts neither later tier, and no system here is usable on
 the condition this fraud actually arrives on: 28.48% EER is roughly one error
 in every 3.5 calls.</div>
 
+<h2>0. Data, splits and class balance</h2>
+<p>Every system trains only on ASVspoof&nbsp;2019 LA and is then evaluated
+unmodified at three tiers. The proposal commits to reporting the class splits
+explicitly, because the balance <em>flips</em> between the lab and the wild and
+that materially changes how any accuracy-like metric reads.</p>
+<table><thead><tr><th>Split</th><th>Dataset</th><th>What it tests</th>
+<th>Genuine</th><th>Cloned</th><th>Total</th></tr></thead><tbody>
+<tr><td>Train</td><td>ASVspoof 2019 LA — train</td><td>6 known attacks (A01–A06)</td><td class=n>2,580</td><td class=n>22,800</td><td class=n>25,380</td></tr>
+<tr><td>Tuning</td><td>ASVspoof 2019 LA — dev</td><td>Same 6 attacks — thresholds only</td><td class=n>2,548</td><td class=n>22,296</td><td class=n>24,844</td></tr>
+<tr><td>Tier 1 — in-domain</td><td>ASVspoof 2019 LA — eval</td><td>13 <strong>unseen</strong> attacks (A07–A19)</td><td class=n>7,355</td><td class=n>63,882</td><td class=n>71,237</td></tr>
+<tr><td>Tier 2 — real world</td><td>In-the-Wild</td><td>Unknown cloning tools, real recordings</td><td class=n>19,963</td><td class=n>11,816</td><td class=n>31,779</td></tr>
+<tr><td>Tier 3 — telephony</td><td>In-the-Wild + G.711</td><td>The same clips, narrowband phone channel</td><td class=n>19,963</td><td class=n>11,816</td><td class=n>31,779</td></tr>
+</tbody></table>
+<p class=note>ASVspoof runs about <strong>1 genuine to 9 cloned</strong>;
+In-the-Wild runs the other way, about <strong>1.7 genuine to 1 cloned</strong>,
+and Tier&nbsp;3 reuses those same clips. A model tuned to either prior would be
+measured unfairly on the other, which is why EER is the primary metric here: it
+is computed within each class, so the balance does not move it. Per-class
+precision, recall and F1 are reported alongside it at every tier, in
+<code>results/</code>. Labels were verified against the official protocol
+files &mdash; 0 mismatches across 121,461 clips.</p>
+
 <h2>1. Baseline validation — is the implementation correct?</h2>
 <p>The classical pipeline is checked against the published ASVspoof&nbsp;2019 LA
 baselines. These use the official frame-level GMM recipe (512 components per
