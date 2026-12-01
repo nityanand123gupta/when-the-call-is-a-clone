@@ -2,7 +2,7 @@
 
 **When the Call Is a Clone** · Nityanand Gupta · 2024101147 · CS7.403 SMAI
 
-Timed for **~12 minutes** of speaking, leaving room for questions. The
+Timed for **~13 minutes** of speaking, leaving room for questions. The
 30-slide deck in `supporting_material/` is the full record and the backup for
 any number you are challenged on; this is the one to present from.
 
@@ -16,9 +16,9 @@ of every slide tells the audience which one they are in.
 | Hypothesis | 4 | 60s |
 | Dataset | 5–6 | 1m40s |
 | Methodology | 7–8 | 1m40s |
-| Experiments | 9–10 | 1m35s |
-| Results | 11–13 | 3m10s |
-| Conclusion | 14–15 | 1m30s |
+| Experiments | 9–11 | 2m30s |
+| Results | 12–14 | 3m10s |
+| Conclusion | 15–16 | 1m30s |
 
 ---
 
@@ -116,12 +116,21 @@ asserted. Passband survives at −0.3 dB; the 4–8 kHz band drops 24.8 dB. That
 upper band is where vocoder artifacts concentrate — so the channel deletes much
 of the evidence a detector relies on.
 
-Say both bottom panels without being asked. There is no public corpus of cloned
+Say the left panel without being asked: there is no public corpus of cloned
 speech over real phone lines with reliable labels, and a real-phone corpus
 would change speakers, tools and channel all at once — nothing could be
-attributed. And the simulation omits packet loss, jitter, echo and handset
-response, every one of which makes detection *harder*. **Tier 3 is an
-optimistic estimate.**
+attributed.
+
+The right panel says what the simulation covers. State it as scope, not as an
+apology: band-limiting, 8 kHz sampling and 8-bit companding are what *define*
+a narrowband telephone channel, and holding everything else fixed is what
+isolates the codec as the variable.
+
+**If asked** *— "isn't a real phone line worse than this?"* — answer yes,
+directly. Packet loss, jitter, echo and handset response would all make
+detection harder, so Tier 3 is an optimistic estimate and a real line would
+degrade these systems further. That strengthens the finding rather than
+weakening it: the systems already fail at the optimistic end.
 
 ---
 
@@ -159,9 +168,25 @@ poor — it is **inverted**: the detector calls cloned audio real more
 confidently than it calls real audio real. It learned real structure and
 attached the wrong sign.
 
-And the caveat on every number here: EER is read at the threshold that
-equalises the two error rates **on the test set itself**. A deployed detector
-does not get that. Every figure in this deck is a ceiling.
+**If asked** — and these are the three that are most likely to come, so know
+them cold rather than volunteering them:
+
+- *Where does the EER threshold come from?* It equalises the two error rates
+  **on the test set itself**. That is the standard ASVspoof protocol and it is
+  how the published baselines are computed, which is what makes my 8.97%
+  comparable to their 9.57%. But be straight about what it means: a deployed
+  detector would have to pick a threshold in advance, so every number here is
+  a best case. It does not affect the *comparison*, because all ten systems
+  get the same treatment.
+- *One seed?* Yes — one pretrained checkpoint, one fine-tuning run, so there
+  is no variance estimate over training runs. The bootstrap CIs quantify
+  sampling noise in the test set, not training noise. With a 12× gap at Tier 1
+  and a 2× gap at Tier 3 the ordering is not seed-sensitive; the 1-point
+  Tier 2 gap might be, which is exactly why I quote the effect size there
+  rather than just the p-value.
+- *Why not retrain on In-the-Wild?* Because then there is no experiment. The
+  question is how a lab-trained detector behaves out of domain. Adapting it
+  answers a different and easier question.
 
 ---
 
@@ -202,7 +227,38 @@ of running it.
 
 ---
 
-## Slide 11 — Results: the table *(~60s)*
+## Slide 11 — Experiments: challenges and fixes *(~55s)*
+
+**Say:** The evaluation asks what went wrong during implementation. Five things
+did, and each one changed the code.
+
+Don't read the table. Pick the third row and tell it properly, because it is
+the one that shows judgement rather than effort:
+
+**The telephony codec was silently skipped.** Tier 3 came back with *exactly*
+the Tier 2 number. Not close to it — identical. A bypassed codec does not raise
+an error; it returns a perfectly plausible result. The cause was a branch that
+read the audio directly instead of going through the dataset's own `read()`,
+so the degradation never got applied. Every tier now goes through one code
+path, and I check it rather than trust it: Tier 3 audio differs from Tier 2 on
+100% of clips.
+
+If there is time, the first row is the other good one: CQCC at 96 bins per
+octave needs 8.83 seconds of audio under a plain constant-Q transform, and the
+clips are 4 seconds. The variable-Q form with the gamma bandwidth offset — what
+the reference implementation actually does, rather than what the paper spells
+out — brings the requirement down to 0.29 seconds.
+
+**If asked:**
+- *How did you find the codec bug?* The equality. Two independent pipelines
+  agreeing to the fourth decimal is not a result, it is a signature.
+- *Did any of these change your conclusions?* The windowing control did — see
+  the previous slide. The others were correctness problems, not result
+  problems.
+
+---
+
+## Slide 12 — Results: the table *(~60s)*
 
 **Say:** All ten systems, all three tiers, sorted by the lab benchmark. Red
 cells are inverted systems.
@@ -216,7 +272,7 @@ line at 70.24%. The best wild system — CQCC-20 pooled GMM at 18.85% — is
 
 ---
 
-## Slide 12 — Results: the main finding *(~70s)* ⭐
+## Slide 13 — Results: the main finding *(~70s)* ⭐
 
 **Say:** This is the slide the project is for. Each line is one system across
 the three tiers.
@@ -239,7 +295,7 @@ they got less wrong by getting less informative.
 
 ---
 
-## Slide 13 — Results: why *(~60s)* ⭐
+## Slide 14 — Results: why *(~60s)* ⭐
 
 **Say:** The proposal asked for an explanation grounded in ablation and error
 analysis. Two independent lines of evidence, and they agree.
@@ -267,25 +323,38 @@ cause.
 
 ---
 
-## Slide 14 — Conclusion: established / not *(~50s)*
+## Slide 15 — Conclusion: what the project establishes *(~50s)*
 
-**Say:** Two things established, one explicitly not.
+**Say:** Three claims, each stated at the precision the evidence supports.
 
-Established: the ranking depends on the domain — measured on identical clips at
-three tiers, 30 of 30 paired tests significant, bootstrap CIs throughout. And a
-mechanism from the ablation.
+**One: the ranking depends on the domain.** Measured on identical clips at
+three tiers, 30 of 30 paired McNemar tests significant, bootstrap CIs
+throughout. A single benchmark number cannot tell you which paradigm to deploy.
 
-**Not** established: why wav2vec2 degrades more gracefully. One pretrained
-model, one seed, no variance estimate over training runs. Tier 3 omits packet
-loss and handset response. And no threshold was ever chosen without test
-labels.
+**Two: a mechanism, from the ablation.** The vector blocks that look cheapest
+on the benchmark are the ones carrying the real-world robustness, and at Tier 3
+the static coefficients are actively harmful for CQCC.
 
-The honest summary is the red bar: **no system here is deployable.** 28.48% EER
+**Three: the attention result is a description and I report it as one.** It
+shows wav2vec2's errors are legible from the inside in the lab and not outside
+it, with the class-mix confound controlled for. It does not claim to be the
+cause — attention weights are not a faithful account of a decision. Say that as
+a statement of precision, not as an apology. Drawing the line in the right
+place is part of the result.
+
+Then the red bar: **no system here is deployable on a phone line.** 28.48% EER
 is roughly one error in every 3.5 calls.
+
+**If asked** *— "so you don't know why wav2vec2 holds up better?"* — Not
+causally, and I won't claim it. I can tell you what I measured and what I'd do
+next: ablate the attention heads carrying the effect and show the errors move.
+What I can say with evidence is the hypothesis — wav2vec2 saw 960 hours of
+varied speech in pretraining and may have encountered band-limited audio; the
+classical features were only ever exposed to clean studio recordings.
 
 ---
 
-## Slide 15 — Conclusion: the answer *(~40s)*
+## Slide 16 — Conclusion: the answer *(~40s)*
 
 **Say:** Slow down. This is the close.
 

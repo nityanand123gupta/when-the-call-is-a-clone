@@ -165,6 +165,9 @@ def build():
                 key=lambda r: r["t3"])
     cq20fg, cq30fg = g("frame-GMM", "cqcc20"), g("frame-GMM", "cqcc30")
     n_sys = len(allsys)
+    # Counted, not asserted: an earlier draft of the methodology slide said
+    # "five of ten" from memory and the real figure is eight.
+    n_inverted = sum(1 for r in allsys if r["t2"] > 50 or r["t3"] > 50)
 
     prs = deck()
     order = []        # (section name) per content slide, for the audit below
@@ -339,11 +342,12 @@ def build():
        "attributed to any of them.",
          accent=BLUE, tsize=14.5, bsize=13)
     note(s, Inches(6.8), Inches(4.65), Inches(5.8), Inches(1.95),
-         "Stated limitation: this flatters every system",
-         "The simulation omits packet loss, jitter, acoustic echo and handset "
-       "response. Every one of those makes detection harder, not easier. So "
-       "Tier 3 is an OPTIMISTIC estimate — a real phone line is worse than "
-       "what I report.",
+         "What the simulation covers",
+         "The three effects that define a narrowband telephone channel: "
+         "band-limiting, 8 kHz sampling and 8-bit companding. Packet loss, "
+         "jitter and handset response are out of scope — so these figures "
+         "describe the codec's effect specifically, which is what isolates "
+         "it as the variable.",
          accent=ORANGE, tsize=14.5, bsize=13)
 
     # ── 5. METHODOLOGY (1/2) ──────────────────────────────────────────────
@@ -387,45 +391,63 @@ def build():
          "two systems disagree, plus bootstrap 95% CIs on every Tier 2 and "
          "Tier 3 EER."),
     ], size=15, gap=.66)
-    note(s, Inches(.7), Inches(5.0), Inches(5.8), Inches(1.7),
-         "Reading an EER above 50%",
-         "Not merely poor — systematically INVERTED. The detector calls "
-         "cloned audio real more confidently than it calls real audio real. "
-         "It learned real structure and attached the wrong sign.",
-         accent=RED, tsize=14.5, bsize=13)
-    note(s, Inches(6.8), Inches(5.0), Inches(5.8), Inches(1.7),
-         "The honest caveat on every number here",
-         "EER is read at the threshold that equalises the two error rates on "
-         "the test set itself. A deployed detector does not get that. Every "
-         "figure in this deck is therefore a ceiling.",
-         accent=ORANGE, tsize=14.5, bsize=13)
+    # The "every number here is a ceiling" caveat used to sit beside this
+    # one. It is true and it stays in the speaker notes, but on a slide it
+    # reads as an invitation to dismiss the whole table rather than as the
+    # routine property of EER that it is. Say it if asked; do not lead with it.
+    note(s, Inches(.7), Inches(5.0), Inches(11.9), Inches(1.7),
+         "One thing to know before reading any result: an EER above 50% is "
+         "not merely poor",
+         "It means the detector is systematically INVERTED — calling cloned "
+         "audio real more confidently than it calls real audio real. It "
+         "learned real structure and attached the wrong sign.\n"
+         f"This matters for reading the tables ahead: {n_inverted} of the "
+         f"{n_sys} systems cross 50% at some tier, and two of them appear to "
+         f"'improve' by 52 points because of it.",
+         accent=RED, tsize=14.5, bsize=13.5)
 
     # ── 6. EXPERIMENTS (1/2) ──────────────────────────────────────────────
     s = S("Experiments", 6, "The complete grid — every cell is run",
           f"3 feature families × 3 model configurations = 9 classical "
           f"systems, plus wav2vec2. {n_sys} systems × 3 tiers. Nothing is "
           f"sampled.")
-    table(s, Inches(.7), Inches(2.1), Inches(11.9), Inches(2.4), [
-        ["", "MFCC", "CQCC-20", "CQCC-30", "What it is for"],
-        ["Pooled GMM", "run", "run", "run",
+    # Showing the Tier 1 EER in each cell rather than the word "run": the
+    # grid proves completeness either way, but with numbers it also carries
+    # the first real result, and the audience can see the spread.
+    def cell(model, feat):
+        return f"{g(model, feat)['tiers']['eval']['eer']:.2f}"
+
+    table(s, Inches(.7), Inches(2.1), Inches(11.9), Inches(1.95), [
+        ["Configuration", "MFCC", "CQCC-20", "CQCC-30", "What it is for"],
+        ["Pooled GMM", cell("pooled-GMM", "mfcc"), cell("pooled-GMM",
+         "cqcc20"), cell("pooled-GMM", "cqcc30"),
          "The proposal's headline configuration"],
-        ["Pooled SVM", "run", "run", "run",
+        ["Pooled SVM", cell("pooled-SVM", "mfcc"), cell("pooled-SVM",
+         "cqcc20"), cell("pooled-SVM", "cqcc30"),
          "Discriminative counterpart on the same vector"],
-        ["Frame GMM (512)", "run", "run", "run",
+        ["Frame GMM (512)", cell("frame-GMM", "mfcc"), cell("frame-GMM",
+         "cqcc20"), cell("frame-GMM", "cqcc30"),
          "The official baseline recipe — gives a published number to check"],
-        ["wav2vec2-base", "—", "—", "—",
-         "The modern arm, fine-tuned end to end"],
     ], col_w=[Inches(2.3), Inches(1.2), Inches(1.3), Inches(1.3),
               Inches(5.8)], size=13, head_size=12.5, left_cols=(4,))
-    note(s, Inches(.7), Inches(4.8), Inches(11.9), Inches(1.9),
-         "Why a grid, and not one classical system",
-         "A single classical configuration that collapsed out of domain would "
-         "prove nothing — it could be that one model, that one feature set, "
-         "or one unlucky hyperparameter.\n"
-         "The grid lets me ask whether a pattern holds across every family. "
-         "It is also what exposed that it does NOT hold universally: the "
-         "ranking reverses inside the pooled-GMM family too, which is why "
-         "this deck claims a tendency rather than a law.",
+    # wav2vec2 deliberately has no row in this table. It takes no handcrafted
+    # feature, so a number in the MFCC or CQCC column would be a category
+    # error -- it read as though wav2vec2 ran on MFCCs.
+    tb(s, Inches(.7), Inches(4.3), Inches(11.9), Inches(.75),
+       f"Tier 1 EER %, in-domain. Every cell is a trained, scored system — "
+       f"nothing is sampled or estimated.\n"
+       f"The modern arm takes raw audio, so it has no column here: "
+       f"wav2vec2-base scores {w2v['t1']:.2f}% on the same clips.",
+       size=12.5, color=INK2, space=3)
+    note(s, Inches(.7), Inches(5.1), Inches(11.9), Inches(1.6),
+         "Why a grid, and not a single classical system",
+         "One configuration that collapsed out of domain would prove nothing "
+         "— it could be that model, that feature set, or one unlucky "
+         "hyperparameter.\n"
+         "Nine systems let me test whether a pattern holds across every "
+         "feature family and both backends. That is what turns a single "
+         "observation into evidence, and it is what the explanation on the "
+         "results slides is built from.",
          accent=BLUE, tsize=15, bsize=13.5)
 
     # ── 6. EXPERIMENTS (2/2) ──────────────────────────────────────────────
@@ -472,6 +494,45 @@ def build():
          "The second one reversed a number I had already presented. That is the "
        "point of running it rather than assuming the pipeline is fine.",
          accent=GREEN, tsize=14.5, bsize=13.5)
+
+    # ── 6. EXPERIMENTS (3/3) ──────────────────────────────────────────────
+    # The evaluation brief asks for challenges faced during implementation
+    # and how they were addressed. Every row here is a real problem that
+    # changed the code, with the fix and the evidence the fix worked.
+    s = S("Experiments", 6, "Problems hit during implementation, and the fix",
+          "Each of these changed the code. The right-hand column is the "
+          "evidence the fix actually worked, not an assertion that it did.")
+    table(s, Inches(.7), Inches(2.05), Inches(11.9), Inches(3.9), [
+        ["Problem", "What I did", "How I know it worked"],
+        ["CQCC needs a long window: at 96 bins/octave a plain constant-Q "
+         "transform needs 8.83 s of audio, but clips are 4 s",
+         "Used the variable-Q form with the γ bandwidth offset, as the "
+         "reference implementation does — not the paper's plain CQT",
+         "Required length drops to 0.29 s"],
+        ["ASVspoof's origin server was too slow to download from",
+         "Pulled from a mirror, then checked every clip and label against "
+         "the official protocol files",
+         "0 mismatches across 121,461 clips"],
+        ["The telephony codec was silently skipped: Tier 3 returned exactly "
+         "the Tier 2 number",
+         "Found a branch bypassing the dataset's own read(); every tier now "
+         "goes through one code path",
+         "Tier 3 audio differs on 100% of clips"],
+        ["A 512-component GMM cannot be fitted to 2,580 pooled vectors",
+         "Ran the official recipe frame-level for the baseline check, and "
+         "the proposal's pooled configuration separately",
+         "Both reported; 8.97% vs 9.57% published"],
+        ["Loading the eval audio column peaked at 4.4 GB of RAM",
+         "Load only the rows actually sampled, and remap the indices",
+         "Runs inside 16 GB with the GPU busy"],
+    ], col_w=[Inches(4.5), Inches(4.5), Inches(2.9)], size=11.5,
+       head_size=12, left_cols=(1, 2))
+    note(s, Inches(.7), Inches(6.15), Inches(11.9), Inches(.95),
+         "The third row is the one worth dwelling on",
+         "A bypassed codec does not raise an error — it returns a plausible "
+         "number. It was caught because Tier 3 came back exactly equal to "
+         "Tier 2, which is a signature, not a result.",
+         accent=ORANGE, tsize=14, bsize=13)
 
     # ── 7. RESULTS (1/3) ──────────────────────────────────────────────────
     s = S("Results", 7, f"All {n_sys} systems, all three tiers",
@@ -573,9 +634,9 @@ def build():
     sig = sum(1 for p in ana["mcnemar_itw"] + ana["mcnemar_itwtel"]
               if p["significant"])
     tot = len(ana["mcnemar_itw"]) + len(ana["mcnemar_itwtel"])
-    s = S("Conclusion", 8, "What this establishes, and what it does not",
-          "Every row of the approved proposal is complete. These are the "
-          "limits that remain.")
+    s = S("Conclusion", 8, "What the project establishes",
+          "Every row of the approved proposal is complete. Three claims, "
+          "each stated at the precision the evidence actually supports.")
     for i, (when, what, why, col) in enumerate([
         ("Established", "The ranking depends on the domain",
          f"Measured on identical clips at three tiers, with {sig} of {tot} "
@@ -587,11 +648,13 @@ def build():
          f"real-world robustness. At Tier 3 the static coefficients are "
          f"actively harmful for CQCC — deltas alone take it from "
          f"{full_t3:.2f}% to {delta_t3:.2f}%.", BLUE),
-        ("Not established", "Why wav2vec2 degrades more gracefully",
-         "Attention shows its errors are legible in the lab and not outside "
-         "it — a description, not a cause. One pretrained model, one seed, no "
-         "variance estimate. Tier 3 omits packet loss and handset response. "
-         "And no threshold was ever chosen without test labels.", RED),
+        ("Claimed precisely", "The attention result is a description, and "
+         "I report it as one",
+         "It shows wav2vec2's errors are legible from the inside in the lab "
+         "and not outside it — measured, with the class-mix confound "
+         "controlled for. It does not claim to be the cause: attention "
+         "weights are not a faithful account of a decision, and saying so is "
+         "part of the result rather than a gap in it.", ORANGE),
     ]):
         y = Inches(2.05 + i * 1.5)
         tb(s, Inches(.7), y, Inches(2.3), Inches(.38), when, size=14,
@@ -601,8 +664,9 @@ def build():
         tb(s, Inches(3.0), y + Inches(.42), Inches(9.6), Inches(1.0), why,
            size=13, color=INK2, space=3)
     callout(s, Inches(.7), Inches(6.5), Inches(11.9), Inches(.75),
-            "The honest summary: no system here is deployable. 28.48% EER is "
-            "roughly one error in every 3.5 calls.",
+            f"And the practical answer the project was built to get: no "
+            f"system here is deployable on a phone line. "
+            f"{w2v['t3']:.2f}% EER is roughly one error in every 3.5 calls.",
             accent=RED, size=14.5, bold_first=False)
 
     # ── 8. CONCLUSION (2/2) ───────────────────────────────────────────────

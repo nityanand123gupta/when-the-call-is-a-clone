@@ -8,7 +8,7 @@ experiments.
 
 | File | What it is |
 |---|---|
-| `Final_Presentation.pptx` | The deck — 15 slides |
+| `Final_Presentation.pptx` | The deck — 16 slides |
 | `Final_Presentation.pdf` | Same deck, exported by PowerPoint |
 | `SPEAKER_NOTES.md` / `.html` / `.pdf` | What to say, per slide, with timings |
 | `make_final_deck.py` | Builds the deck |
@@ -24,9 +24,9 @@ Eight sections, one to three slides each, as the flow requires:
 | 3 | Hypothesis | 4 |
 | 4 | Dataset | 5–6 |
 | 5 | Methodology | 7–8 |
-| 6 | Experiments | 9–10 |
-| 7 | Results | 11–13 |
-| 8 | Conclusion | 14–15 |
+| 6 | Experiments | 9–11 |
+| 7 | Results | 12–14 |
+| 8 | Conclusion | 15–16 |
 
 A ribbon across the top of every slide names the section, so the audience can
 always see where they are in the flow.
@@ -36,7 +36,7 @@ before it saves. If a slide is ever added that pushes a section past three, or
 puts the sections out of order, the build fails rather than quietly producing
 a deck that breaks the brief.
 
-Speaking time is about **12m30s**, which leaves room for questions.
+Speaking time is about **13m25s**, which leaves room for questions.
 
 ## Rebuilding
 
