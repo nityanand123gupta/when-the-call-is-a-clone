@@ -567,7 +567,8 @@ def build():
     s = S("Results", 7, "The main finding — the ordering flips twice",
           "Each system's trajectory across the three tiers. In-domain "
           "accuracy predicts neither later tier.")
-    pic(s, "three_tiers.png", Inches(2.55), Inches(1.9), h=Inches(3.25))
+    # This is the slide the project turns on, so the chart gets the space.
+    pic(s, "three_tiers.png", Inches(3.18), Inches(1.86), h=Inches(3.5))
     rows = [["Tier", "wav2vec2", "Best classical", "Who leads"],
             ["1 — lab", f"{w2v['t1']:.2f}%",
              f"{best1['t1']:.2f}%  ({disp(best1)})", "Modern, by 12×"],
@@ -577,10 +578,10 @@ def build():
              f"{best3['t3']:.2f}%  ({disp(best3)})", "Modern again"]]
     # "Who leads" needs the width: at 1.4in "Classical, by 1.0 pt" wrapped,
     # the row grew, and the table ran off the bottom of the slide.
-    table(s, Inches(.7), Inches(5.35), Inches(7.5), Inches(1.4), rows,
+    table(s, Inches(.7), Inches(5.45), Inches(7.5), Inches(1.4), rows,
           col_w=[Inches(1.35), Inches(1.45), Inches(2.95), Inches(1.75)],
           size=12.5, head_size=12, left_cols=(2, 3))
-    note(s, Inches(8.5), Inches(5.35), Inches(4.1), Inches(1.5),
+    note(s, Inches(8.5), Inches(5.45), Inches(4.1), Inches(1.5),
          "The trap in the table",
          "The CQCC SVMs appear to improve 52 points at Tier 3. They were "
          "INVERTED at Tier 2 — losing signal walks them back toward chance "
@@ -599,35 +600,69 @@ def build():
           "The proposal asks for an explanation grounded in ablation and "
           "error analysis. Two independent lines of evidence point the same "
           "way.")
-    tb(s, Inches(.75), Inches(1.95), Inches(5.8), Inches(.4),
-       "Evidence 1 — the feature ablation", size=15.5, bold=True, color=INK)
-    pic(s, "ablation.png", Inches(.75), Inches(2.4), w=Inches(5.7))
-    bullets(s, Inches(.75), Inches(4.2), Inches(5.8), [
-        ("The std block looks redundant in the lab.", "Dropping it costs 1–3 "
-         "points at Tier 1 — and +11.5 / +18.1 / +32.8 at Tier 2."),
-        (f"At Tier 3 the static block is HARMFUL.", f"Deltas alone take "
-         f"CQCC-20 from {full_t3:.2f}% (inverted) to {delta_t3:.2f}%."),
-    ], size=12.5, gap=.72, accent=ORANGE)
-    tb(s, Inches(.99), Inches(5.75), Inches(5.5), Inches(.95),
-       "Static carries the spectral envelope, which the channel mangles. The "
-       "deltas carry change over time, which survives band-limiting. That is "
-       "the cause behind the Tier 3 prediction holding.",
+    # ablation.png was here. Shrunk to half a slide its axis labels render at
+    # about 6pt -- unreadable from a seat, so it showed a shape and no data.
+    # The numbers it encodes fit in a table at 12pt and say more.
+    tb(s, Inches(.7), Inches(1.9), Inches(6.0), Inches(.38),
+       "Evidence 1 — the feature ablation", size=15, bold=True, color=INK)
+    tb(s, Inches(.7), Inches(2.3), Inches(6.0), Inches(.34),
+       "CQCC-20 pooled GMM. Remove one block, refit, EER % at each tier.",
+       size=11.5, color=INK2)
+    order_rows = ["full (static + d1 + d2, mean + std)", "static only",
+                  "deltas only (no static)", "mean only (no std)"]
+    label = {"full (static + d1 + d2, mean + std)": "full vector",
+             "static only": "static only",
+             "deltas only (no static)": "deltas only — no static",
+             "mean only (no std)": "mean only — no std"}
+    abl_rows = [["Blocks kept", "T1", "T2", "T3"]]
+    for k in order_rows:
+        v = cq20[k]
+        abl_rows.append([label[k], f"{v['eval']:.2f}", f"{v['itw']:.2f}",
+                         f"{v['itwtel']:.2f}"])
+    shp = table(s, Inches(.7), Inches(2.72), Inches(6.0), Inches(1.75),
+                abl_rows, col_w=[Inches(2.55), Inches(1.15), Inches(1.15),
+                                 Inches(1.15)], size=12, head_size=12)
+    for r in range(1, len(abl_rows)):
+        for c in (2, 3):
+            if float(abl_rows[r][c]) > 50:
+                cell = shp.cell(r, c)
+                cell.fill.solid(); cell.fill.fore_color.rgb = PALERED
+    bullets(s, Inches(.7), Inches(4.78), Inches(6.0), [
+        ("Drop the std half and Tier 1 barely moves", "— but Tier 2 costs "
+         "+11.5 / +18.1 / +32.8 across the three families."),
+        ("At Tier 3 the static block is actively harmful", f"— deltas alone "
+         f"take CQCC-20 from {full_t3:.2f}% to {delta_t3:.2f}%."),
+    ], size=12, gap=.78, accent=ORANGE)
+    tb(s, Inches(.94), Inches(6.3), Inches(5.76), Inches(.8),
+       "Static carries the spectral envelope, which the channel mangles. "
+       "Deltas carry change over time, which survives band-limiting.",
        size=12, color=INK2, space=3)
-    tb(s, Inches(6.95), Inches(1.95), Inches(5.8), Inches(.4),
-       "Evidence 2 — inside the modern model", size=15.5, bold=True,
-       color=INK)
-    pic(s, "tsne_embeddings.png", Inches(6.95), Inches(2.4), w=Inches(5.65))
-    bullets(s, Inches(6.95), Inches(4.2), Inches(5.8), [
-        ("t-SNE: the classes stop separating.", "Clean separation in the lab; "
-         "smeared on real audio, more so through the phone line."),
-        ("Attention says the same thing.", f"Errors are separable from the "
-         f"inside in the lab (Cohen's d = {d_eval:.2f}; {d_bona:.2f} within "
-         f"bonafide) and not out of domain (|d| ≤ {d_out:.2f})."),
-    ], size=12.5, gap=.72, accent=PURPLE)
-    tb(s, Inches(7.19), Inches(5.75), Inches(5.5), Inches(.95),
+
+    tb(s, Inches(7.1), Inches(1.9), Inches(5.5), Inches(.38),
+       "Evidence 2 — inside the modern model", size=15, bold=True, color=INK)
+    tb(s, Inches(7.1), Inches(2.3), Inches(5.5), Inches(.34),
+       "wav2vec2 embeddings, 3,000 class-balanced clips per tier.",
+       size=11.5, color=INK2)
+    # The figure's own panel titles shrink to ~6pt at this width, so the tier
+    # labels are drawn here in deck type instead of relied on in the image.
+    for i, lab in enumerate(("Tier 1 — lab", "Tier 2 — wild",
+                             "Tier 3 — phone")):
+        tb(s, Inches(7.2 + i * 1.77), Inches(2.68), Inches(1.77),
+           Inches(.3), lab, size=11, bold=True, color=INK2,
+           align=PP_ALIGN.CENTER)
+    # 5.3in wide gives h = 1.70in, so the image ends at 4.66 and clears the
+    # bullets below. At 5.5in it ran into the first one.
+    pic(s, "tsne_embeddings.png", Inches(7.2), Inches(2.96), w=Inches(5.3))
+    bullets(s, Inches(7.1), Inches(4.78), Inches(5.5), [
+        ("The classes stop separating", "— clean in the lab, smeared in the "
+         "wild, more so through the phone line."),
+        ("Attention agrees, independently", f"— errors separable inside the "
+         f"model in the lab (Cohen's d = {d_eval:.2f}, {d_bona:.2f} within "
+         f"bonafide), not out of domain (|d| ≤ {d_out:.2f})."),
+    ], size=12, gap=.78, accent=PURPLE)
+    tb(s, Inches(7.34), Inches(6.3), Inches(5.26), Inches(.8),
        "Two independent probes, one conclusion: the structure the model "
-       "relies on is a property of the domain, not of cloned speech. "
-       "Attention describes the failure — it does not prove its cause.",
+       "relies on belongs to the domain, not to cloned speech.",
        size=12, color=INK2, space=3)
 
     # ── 8. CONCLUSION (1/2) ───────────────────────────────────────────────
