@@ -180,15 +180,15 @@ about 20 minutes rather than two hours.
 ENDSEM/
 ├── voice_deepfake_detection/     <- this folder: the project itself
 └── supporting_material/          <- scripts and documents built about it
-    ├── make_report.py            build mid_eval_report.html
-    ├── make_deck.py              build the 15-slide deck
+    ├── make_report.py            build final_report.html + final_summary.md
+    ├── make_deck.py              build the 30-slide deck
     ├── build_figures.py          regenerate the deck's figures from results/
     ├── pptx_to_pdf.py            export the deck to PDF
     ├── render_docs.py            render the .md documents to HTML + PDF
     ├── build_notebooks.py        regenerate notebooks/ from source
     ├── execute_notebooks.py      run them in place so they carry outputs
-    ├── mid_eval_presentation.pptx / .pdf
-    ├── THEORY_GUIDE.md / .html / .pdf
+    ├── final_presentation.pptx / .pdf
+    ├── THEORY_GUIDE.md / VIVA_QUESTIONS.md / .html / .pdf
     ├── PRESENTATION_NOTES.md / .html / .pdf
     ├── APPROVED_REQUIREMENTS.md  the binding scope agreement
     └── proposal_video/           script and slides for the proposal video
@@ -203,8 +203,21 @@ report-building stage.
 the library — other code imports them. Files named after *actions*
 (`verify_`, `run_`, `make_`, `build_`) are scripts you run.
 
-**Start with `supporting_material/mid_eval_report.html`** — tables, charts and the written
-analysis in one self-contained page.
+**Start with `supporting_material/final_report.html`** — every tier, the
+ablation, the paired tests and the written analysis in one self-contained
+page.
+
+The mid-evaluation report it replaces is not kept in the working tree. It was
+last regenerated on 2026-11-24, by which point Tier 3, the paired tests, the
+ablation, t-SNE and the attention inspection had all been run — so the file
+carried a recent date while still listing those five as *Not started*. A stale
+document that looks current is worse than no document. The version actually
+submitted at the mid-evaluation is in git history:
+
+```bash
+git log --oneline -- supporting_material/mid_eval_report.html
+git show <commit>:supporting_material/mid_eval_report.html > /tmp/mid_eval.html
+```
 
 ---
 
@@ -250,11 +263,10 @@ comparability is the whole point. Plus **bootstrap confidence intervals** on
 every Tier 2 result, and **McNemar's paired test** for comparing two systems on
 the same clips. Run the file directly for its EER sanity checks.
 
-The per-attack breakdown and the paired tests belong to a later line of the
-proposal timeline and are not part of this checkpoint's reported results. The
-code for both is here and `src/analysis.py` writes them to
-`results/analysis_results.json`, but the mid-evaluation deck reports only
-rows 1–5.
+The per-attack breakdown and the paired tests are both run and reported:
+`src/analysis.py` writes them to `results/analysis_results.json` — accuracy on
+all 13 unseen eval attacks for 10 systems, and McNemar over 15 system pairs at
+Tier 2 and again at Tier 3.
 
 ### The pipeline (verbs, in order)
 

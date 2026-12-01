@@ -69,8 +69,15 @@ def attention_stats(model, source, indices, device, batch=8):
     Reads through source.read(i) so a dataset that degrades audio on read
     (Tier 3) is actually honoured — the same bypass that once made Tier 3
     silently identical to Tier 2.
+
+    Entropy is kept per clip, not accumulated into a running sum. A mean on
+    its own cannot say whether a gap between the correct and wrong groups is
+    larger than the spread inside them, and that is the whole question here:
+    without the dispersion, "the difference is small" is an assertion rather
+    than a measurement. The temporal profile stays a running mean -- it is
+    read as a shape, and no claim is made about its scatter.
     """
-    ent_sum = None
+    ent_rows = []                                       # one row per clip
     prof_sum = None
     n_done = 0
     for s in range(0, len(indices), batch):
@@ -82,16 +89,16 @@ def attention_stats(model, source, indices, device, batch=8):
         atts = out.attentions
         L = len(atts)
         T = atts[0].shape[-1]
-        if ent_sum is None:
-            ent_sum = np.zeros(L)
+        if prof_sum is None:
             prof_sum = np.zeros((L, N_BINS))
+        ent_batch = np.zeros((len(idx), L))
 
         for li, a in enumerate(atts):
             a = a.float()
             # entropy of each query row, averaged over heads and queries
             p = a.clamp_min(1e-12)
             h = -(p * p.log()).sum(-1)                 # (B, heads, T)
-            ent_sum[li] += (h / np.log(T)).mean(dim=(1, 2)).sum().item()
+            ent_batch[:, li] = (h / np.log(T)).mean(dim=(1, 2)).cpu().numpy()
 
             # how much attention each KEY position receives, pooled over
             # queries and heads -> where the layer is looking
@@ -100,13 +107,22 @@ def attention_stats(model, source, indices, device, batch=8):
             binned = torch.stack([mass[:, edges[b]:edges[b + 1]].sum(-1)
                                   for b in range(N_BINS)], dim=-1)  # (B, bins)
             prof_sum[li] += binned.sum(dim=0).cpu().numpy()
+        ent_rows.append(ent_batch)
         n_done += len(idx)
 
-    return ent_sum / n_done, prof_sum / n_done
+    return np.concatenate(ent_rows), prof_sum / n_done
 
 
 def pick(scores, labels, threshold, n, seed=SEED):
-    """n correct and n misclassified clip indices, class-balanced."""
+    """n correct and n misclassified clip indices, class-balanced.
+
+    The balance is best-effort, not guaranteed. On Tier 1 the model makes so
+    few errors (EER 0.64%) that only 46 misclassified bonafide clips exist in
+    the whole eval split, so the wrong group comes out 46/60 against the
+    correct group's 60/60. That asymmetry is why main() reports the
+    correct-vs-wrong entropy gap within each class as well as pooled: a group
+    difference in class mix would otherwise look like an error effect.
+    """
     pred_bona = scores >= threshold
     is_bona = labels == BONAFIDE
     correct = pred_bona == is_bona
@@ -121,6 +137,13 @@ def pick(scores, labels, threshold, n, seed=SEED):
                                       replace=False))
         out[name] = np.sort(np.concatenate(sel)) if sel else np.array([], int)
     return out
+
+
+def cohens_d(a, b):
+    """Mean gap (b - a) per layer, in units of the pooled within-group sd."""
+    d = b.mean(axis=0) - a.mean(axis=0)
+    pooled = np.sqrt((a.var(axis=0, ddof=1) + b.var(axis=0, ddof=1)) / 2)
+    return d, d / np.maximum(pooled, 1e-12)
 
 
 def main():
@@ -172,22 +195,59 @@ def main():
                      for g in groups}
 
         res[tier] = {}
+        per_clip = {}
+        cls_of = {}
         for g, idx in local.items():
             if not len(idx):
                 continue
             ent, prof = attention_stats(model, src, idx, device)
+            per_clip[g] = ent                            # (clips, layers)
+            cls_of[g] = src.labels[groups[g]]            # class of each row
+            mean, std = ent.mean(axis=0), ent.std(axis=0, ddof=1)
+            nb = int((cls_of[g] == BONAFIDE).sum())
             res[tier][g] = dict(n=int(len(groups[g])),
-                                entropy=[float(x) for x in ent],
+                                n_bonafide=nb,
+                                n_spoof=int(len(groups[g]) - nb),
+                                entropy=[float(x) for x in mean],
+                                entropy_std=[float(x) for x in std],
                                 profile=[[float(v) for v in row]
                                          for row in prof])
-            print(f"   {g:8s} n={len(idx):4d}  mean entropy "
-                  f"{ent.mean():.4f}  (layer 1 {ent[0]:.3f} -> "
-                  f"layer {len(ent)} {ent[-1]:.3f})", flush=True)
-        if {"correct", "wrong"} <= set(res[tier]):
-            d = (np.array(res[tier]["wrong"]["entropy"])
-                 - np.array(res[tier]["correct"]["entropy"]))
-            print(f"   wrong - correct entropy: mean {d.mean():+.4f}, "
-                  f"max {d.max():+.4f} at layer {int(d.argmax())+1}")
+            print(f"   {g:8s} n={len(idx):4d} ({nb} bona / "
+                  f"{len(idx)-nb} spoof)  mean entropy "
+                  f"{mean.mean():.4f}  (layer 1 {mean[0]:.3f} -> "
+                  f"layer {len(mean)} {mean[-1]:.3f})", flush=True)
+        if {"correct", "wrong"} <= set(per_clip):
+            c, w = per_clip["correct"], per_clip["wrong"]
+            # Cohen's d per layer: the gap in units of the within-group
+            # spread. This is what decides whether the gap means anything;
+            # the raw difference alone cannot, because a tiny absolute gap
+            # on a tight distribution can still be a real separation.
+            d, cohen = cohens_d(c, w)
+            gap = dict(diff=[float(x) for x in d],
+                       cohens_d=[float(x) for x in cohen],
+                       max_abs_diff=float(np.abs(d).max()),
+                       max_abs_cohens_d=float(np.abs(cohen).max()),
+                       layer_of_max=int(np.abs(cohen).argmax()) + 1)
+            k = int(np.abs(cohen).argmax())
+            print(f"   wrong - correct entropy: range {d.min():+.4f} to "
+                  f"{d.max():+.4f}; largest |Cohen's d| {abs(cohen[k]):.2f} "
+                  f"at layer {k+1} (diff {d[k]:+.4f})")
+
+            # Same comparison inside each class. If the pooled effect only
+            # reflects the two groups having different bonafide/spoof mixes,
+            # it vanishes here; if it survives, it is about being wrong.
+            for cls, cname in ((BONAFIDE, "bonafide"), (SPOOF, "spoof")):
+                cm, wm = cls_of["correct"] == cls, cls_of["wrong"] == cls
+                if cm.sum() < 3 or wm.sum() < 3:
+                    continue
+                dc, coh_c = cohens_d(c[cm], w[wm])
+                j = int(np.abs(coh_c).argmax())
+                gap[f"cohens_d_{cname}"] = [float(x) for x in coh_c]
+                gap[f"max_abs_cohens_d_{cname}"] = float(np.abs(coh_c).max())
+                print(f"     within {cname:8s} (n={int(cm.sum())} vs "
+                      f"{int(wm.sum())}): largest |d| {abs(coh_c[j]):.2f} "
+                      f"at layer {j+1} (diff {dc[j]:+.4f})")
+            res[tier]["gap"] = gap
         del src
 
     # ---- figure: entropy per layer, and where attention sits in time ----
@@ -200,8 +260,15 @@ def main():
         for c, tier in enumerate(tiers_have):
             ax = axes[0][c]
             for g, col in (("correct", C_OK), ("wrong", C_BAD)):
-                e = res[tier][g]["entropy"]
-                ax.plot(range(1, len(e) + 1), e, "-o", ms=4, color=col,
+                e = np.array(res[tier][g]["entropy"])
+                sd = np.array(res[tier][g]["entropy_std"])
+                xs = np.arange(1, len(e) + 1)
+                # +/-1 sd across clips. The bands overlap almost completely,
+                # which is the finding: the gap between the group means is
+                # far smaller than the spread within either group.
+                ax.fill_between(xs, e - sd, e + sd, color=col, alpha=.15,
+                                linewidth=0)
+                ax.plot(xs, e, "-o", ms=4, color=col,
                         label=f"{g} (n={res[tier][g]['n']})")
             ax.set_title(TIER_NAME[tier], fontsize=11)
             ax.set_xlabel("transformer layer", fontsize=9)
