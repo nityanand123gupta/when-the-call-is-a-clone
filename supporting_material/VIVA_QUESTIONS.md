@@ -1,4 +1,4 @@
-# 50 Viva Questions, with answers
+# 58 Viva Questions, with answers
 
 **When the Call Is a Clone** — Nityanand Gupta · 2024101147 · CS7.403 SMAI
 
@@ -421,14 +421,22 @@ wav2vec2, **p = 0.0024**.
 
 ### 49. State the headline result.
 
-In the lab, modern wins decisively: **0.64% against 7.91%** for the best
-classical system, about twelve times better. On real-world audio it does not
-win: **19.85% [19.41–20.26] against the pooled CQCC-20 GMM's 18.85%
-[18.41–19.31]**, and McNemar says the classical system is genuinely ahead at
-p = 0.0024. But the effect is **0.95 accuracy points**, and at n = 31,779 all
-fifteen tested pairs are significant — so quote the effect size with the
-p-value, always. The finding is the **collapse of a twelve-fold advantage**,
-not a classical victory.
+**The ordering flips twice across the three tiers.**
+
+| | wav2vec2 | best classical | who leads |
+|---|---|---|---|
+| Tier 1 lab | **0.64%** | 7.91% | modern, by 12× |
+| Tier 2 wild | 19.85% | **18.85%** | classical, by 1.0 point |
+| Tier 3 phone | **28.48%** | 33.09% | modern again |
+
+On Tier 2, McNemar says the classical system is genuinely ahead at p = 0.0024 —
+but the effect is **0.95 accuracy points**, and at n = 31,779 all fifteen
+tested pairs are significant, so always quote the effect size with the p-value.
+
+The finding is **not** "classical generalises better". It is that the ranking
+is unstable: **in-domain accuracy predicts neither out-of-domain tier**. A
+single benchmark cannot tell you which paradigm to deploy. And no system is
+usable — 28.48% EER is roughly one error in every 3.5 calls.
 
 ### 50. Why does it happen, and how confident are you?
 
@@ -447,18 +455,146 @@ rank correlation between Tier 1 EER and degradation is only ρ = −0.28
 
 ---
 
+## Part 10 — Tier 3, the telephone channel
+
+### 51. What exactly does Tier 3 do to the audio?
+
+Three things, in order: a 4th-order Butterworth **band-pass at 300–3400 Hz**
+(SOS form, zero-phase `sosfiltfilt`), **resampling to 8 kHz** so everything
+above 4 kHz is gone, and **8-bit G.711 mu-law** companding and expansion. Then
+back to 16 kHz so both models see their expected input format.
+
+It is measured, not asserted — run `src/telephony.py` and it prints the
+response on a real clip: passband survives at **−0.3 dB**, the 4–8 kHz band
+drops **24.8 dB**.
+
+Tier 2 and Tier 3 are the **same 31,779 clips**, same speakers, same cloning
+tools. The channel is the only variable.
+
+### 52. What happened, and was it predicted?
+
+Predicted, and it held. The argument was that band-limiting destroys exactly
+the high-frequency region where vocoder artifacts live, and CQCC's whole
+advantage is resolution there — so CQCC should suffer most.
+
+The two **CQCC frame-level GMMs**, the strongest classical systems in the lab
+at 7.91% and 8.97%, are the **worst two systems at Tier 3**, at 70.24% and
+70.93%. The MFCC frame GMM, weakest of the three in the lab at 13.57%, is the
+most robust of them at 42.92%. The Tier 2 champion, the pooled CQCC-20 GMM,
+collapses 18.85% → **57.77%**, past chance.
+
+### 53. Two CQCC SVMs improve by 52 points at Tier 3. Did the channel help them?
+
+**No — and this is the trap in that column.** They went 85–89% → 33–36%, but
+they were **inverted** at Tier 2. An EER above 50% means the system is
+confidently calling cloned audio real. Destroying an inverted detector's
+signal walks it back toward chance *from the far side*.
+
+Only movement toward a low EER from **below** 50% is an improvement. Those two
+systems did not get better; they got less wrong by getting less informative.
+
+### 54. Why simulate the channel instead of using real phone recordings?
+
+There is no public corpus of cloned speech over real phone lines with reliable
+labels. Simulating is also what keeps Tier 2 and Tier 3 differing by the
+channel and nothing else — a real-phone corpus would change the speakers, the
+cloning tools and the channel all at once, and nothing could be attributed.
+
+**State the limitation unprompted:** the simulation omits packet loss, jitter,
+acoustic echo and handset response. Every one of those makes detection
+*harder*, so Tier 3 is an **optimistic** estimate of telephony performance.
+
+### 55. How do you know the codec was actually applied?
+
+Because it silently was not, once. A `hasattr(source, "paths")` branch
+bypassed `InTheWildTelephony.read()` and Tier 3 came back *exactly* equal to
+Tier 2 — which is the signature of that bug, not a finding. It is now checked
+rather than assumed: Tier 3 audio differs from Tier 2 on **100%** of clips, and
+the pooled features move by 37% for MFCC and about 61% for CQCC, relative.
+
+## Part 11 — The ablation and the representation
+
+### 56. What did the feature ablation find?
+
+The pooled vector is mean and std over frames of static + Δ + ΔΔ — six blocks.
+Each is removed in turn and the GMM refit, at every tier. Two results:
+
+- **The std half looks nearly redundant in the lab and carries the real-world
+  robustness.** Dropping it costs 1–3 points at Tier 1 — nothing. At Tier 2 it
+  costs **+11.5, +18.1 and +32.8** points across the three families. Pruning
+  that block on benchmark evidence would have destroyed the generalisation and
+  Tier 1 would never have shown it.
+- **At Tier 3 the static coefficients are actively harmful for CQCC.** Deltas
+  alone take CQCC-20 from 57.77% (inverted) to **37.90%**, and CQCC-30 from
+  52.76% to 35.39%. Static carries the spectral envelope the channel mangles;
+  deltas carry change over time, which survives band-limiting.
+
+That second one is the **mechanism** behind the Tier 3 result, not just a
+confirmation of it.
+
+### 57. What is the limitation of that ablation?
+
+The component count is held at whatever the dev split chose for that family
+rather than re-tuned per configuration. Re-tuning would confound "this block
+carries information" with "this block suited a different *k*" — so a block
+that looks weak here might do better with its own *k*. Stated, not hidden.
+
+The check that it is ablating the real system: the `full` row reproduces the
+main run **exactly** for all three families — 17.13/34.23/55.66,
+12.27/18.85/57.77, 12.63/21.62/52.76.
+
+### 58. What did the attention inspection show?
+
+Normalised attention entropy per layer, for clips the model gets right against
+clips it gets wrong, at each tier's own EER threshold.
+
+**In the lab the two groups genuinely separate**: the clips wav2vec2 gets
+*wrong* carry more **peaked** attention in the top layers — Cohen's
+**d = 2.58** at layer 12. Out of domain that collapses to **|d| ≤ 0.83**.
+
+So the model's errors are legible from the inside in the lab and stop being
+legible exactly where the t-SNE shows the classes stop separating. Two
+independent probes, same domain split.
+
+Three things to say before being asked:
+
+- **Why Cohen's d?** The raw gap is 0.026 entropy units either way — tiny. What
+  decides whether it means anything is the spread *between clips* inside each
+  group, which is 0.010 at that layer. A mean alone cannot answer it, which is
+  why the per-clip values are kept.
+- **The class-mix confound, checked.** Tier 1 yields only **46** misclassified
+  bonafide clips in the whole eval split, so the wrong group is 46 bonafide /
+  60 spoof against the correct group's 60/60. If this were really a
+  bonafide-vs-spoof difference it would vanish within a single class. It does
+  the opposite — **d = 4.02** within bonafide alone.
+- **It is not an explanation.** Attention weights are not a faithful account of
+  a decision. This describes internal behaviour that *tracks* the failure. A
+  cause would need an intervention — ablate the heads carrying the effect and
+  show the errors move — which was not run.
+
+---
+
 ## The five numbers to know cold
 
 | | |
 |---|---|
-| **0.64 / 19.85** | modern, lab then wild |
-| **7.91** | best classical in the lab — the 12× denominator |
+| **0.64 / 19.85 / 28.48** | modern across the three tiers |
+| **7.91 / 18.85 / 33.09** | best classical at each tier — note it is a *different* system each time |
 | **8.97 vs 9.57** | the validation against the published baseline |
-| **18.85** | best system in the wild, and it is classical |
-| **p = 0.0024, 0.95 points** | McNemar — always say both |
+| **18.85 → 57.77** | the Tier 2 champion collapsing on the phone line |
+| **p = 0.0024, 0.95 points** | McNemar on Tier 2 — always say both |
+
+Two more worth holding: **70.24 / 70.93**, the lab's two best classical systems
+finishing worst on the phone line, and **>50% means inverted**, not merely bad.
 
 ## If you only get one sentence
 
-> Modern ML is about twelve times better in the lab and no better in the wild —
-> because the benchmark lets both paradigms learn "clean recording = genuine",
-> and that cue reverses in the real world.
+> Modern ML is twelve times better in the lab, *loses* on real-world audio and
+> wins again over a phone line — so in-domain accuracy predicts neither
+> out-of-domain tier, and a single benchmark cannot tell you what to deploy.
+
+## If you get a second one
+
+> The ablation says why: the parts of the feature vector that look cheapest on
+> the benchmark are the ones carrying real-world robustness, and over a phone
+> line the static coefficients are not merely useless but actively harmful.
