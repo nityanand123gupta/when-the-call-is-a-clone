@@ -169,7 +169,7 @@ def main():
     print(f"ran: {', '.join(ran) or 'nothing'}")
     print(f"skipped (cached): {', '.join(skipped) or 'none'}")
     print(f"total {(time.time()-t_all)/60:.1f} min")
-    print(f"report -> {ROOT.parent / 'supporting_material' / 'mid_eval_report.html'}")
+    print(f"report -> {ROOT.parent / 'supporting_material' / 'final_report.html'}")
     return 0
 
 

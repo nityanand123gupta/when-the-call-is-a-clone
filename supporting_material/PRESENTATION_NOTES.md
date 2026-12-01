@@ -83,13 +83,14 @@ against the best classical Tier 1 system. Say it plainly.)*
 
 ## Slide 1 — When the Call Is a Clone *(~15s)*
 
-**Say:** I'm Nityanand Gupta, 2024101147. This is my mid-evaluation for CS7.403.
-It's a solo project, so both arms of the comparison are mine. I build one
-classical detector and one deep-learning detector for the same task. Both train
-only on lab data. Then I push them out of that comfort zone and see which holds
-up. About twenty-five minutes: problem, question, data, the design choices, two
-self-checks on my own pipeline, then results, a paired significance test, and
-the explanation. Don't linger. Fifteen seconds and move on.
+**Say:** I'm Nityanand Gupta, 2024101147. This is my final evaluation for
+CS7.403. It's a solo project, so both arms of the comparison are mine. I build
+one classical detector and one deep-learning detector for the same task. Both
+train only on lab data. Then I push them out of that comfort zone, twice, and
+see which holds up. About twenty-six minutes: problem, question, data, the
+design choices, two self-checks on my own pipeline, then results across three
+tiers, a paired significance test, an ablation, and the explanation. Don't
+linger. Fifteen seconds and move on.
 
 **If asked:**
 - *Group project?* No, solo.
@@ -1219,21 +1220,25 @@ by streaming from parquet in blocks instead of loading whole splits.
 
 ## Slide 29 — Work completed *(~40s)* ⭐
 
-**Say:** The checkpoint promise, against what's actually done. The promise for
-mid-eval was a working, baseline-validated classical model, plus *preliminary*
-in-domain modern results. No cross-domain claims were promised.
+**Say:** The approved proposal, against what's actually done. **Every row is
+complete**, so this slide is quick — don't read it out line by line, let them
+scan it and pull out the three that matter.
 
-Both datasets are downloaded and verified: zero mismatches across 121,461 clips.
-The classical arm is complete — MFCC and CQCC, pooled and frame-level, into GMMs
-and RBF SVMs. Nine systems. Baseline validation done, within 0.6 points. The
-windowing control is done and re-run on the full split, and it exonerated the
-window, which turns out to cost 2.3 points rather than buy them. The modern arm
-is fine-tuned and scored. Tier 1 is done for all ten systems, and so is Tier 2.
+Both datasets downloaded and verified: zero mismatches across 121,461 clips.
+The classical arm is complete — MFCC and CQCC, pooled and frame-level, into
+GMMs and RBF SVMs. Nine systems. Baseline validation within 0.6 points. The
+windowing control is re-run on the full split and it exonerated the window,
+which turns out to *cost* 2.3 points rather than buy them. The modern arm is
+fine-tuned and scored.
 
-Two things to be precise about. The modern results are **final, not
-preliminary** — I promised preliminary and delivered complete scored numbers.
-And Tier 2 wasn't due until 10–18 October in my own timeline, and it's finished.
-So the in-domain versus real-world gap is already measured for all ten systems.
+The three worth naming out loud: **all three tiers are run for all ten systems
+on identical clips**, which is what makes the comparison fair. The **ablation**
+covers six configurations across three families at every tier. And the
+**paired tests** are fifteen system pairs at Tier 2 and fifteen again at
+Tier 3.
+
+Nothing here is estimated or partial. If a row says done, there is a file in
+`results/` behind it.
 
 I'd rather be judged on whether the measurements are trustworthy than on how many
 there are. That's why slides 14 and 15 — the validation and the control — come
@@ -1447,7 +1452,7 @@ its weakest is A18 at 96.1%. Slide 19.
   it is now **8.97% windowed vs 6.69% native-length on 71,237 clips**, not
   8.95 / 15.50 on 47,360. If the slide still shows the old figures, it has to be
   regenerated before you present.
-- Open `supporting_material/mid_eval_report.html` in a browser tab — every table and chart,
+- Open `supporting_material/final_report.html` in a browser tab — every table and chart,
   backup for any number you're asked about.
 - Know these cold: **0.64 / 19.85 / 28.48** (modern, across the three tiers),
   **7.91** (best classical in the lab, and the 12× denominator), **18.85** (best

@@ -1,4 +1,4 @@
-"""Build the mid-evaluation deck figures.
+"""Build the final deck figures.
 
     python supporting_material/build_figures.py
 

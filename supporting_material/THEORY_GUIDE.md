@@ -1,6 +1,6 @@
 # Theory Guide — everything behind this project
 
-*Companion to the mid-evaluation deck. No code — concepts, reasoning, and the
+*Companion to the final deck. No code — concepts, reasoning, and the
 decisions we actually faced. Written so that reading this is enough to defend
 the project in a viva.*
 
