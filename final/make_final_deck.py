@@ -206,20 +206,12 @@ def build():
     stat(s, Inches(8.8), Inches(2.0), Inches(3.8), "<1%",
          "EER that deep models report\non the standard lab benchmark",
          color=BLUE, vsize=38, h=1.4)
-    note(s, Inches(.7), Inches(3.65), Inches(11.9), Inches(1.55),
+    note(s, Inches(.7), Inches(3.9), Inches(11.9), Inches(1.5),
          "The gap this project is about",
-         "Every academic anti-spoofing benchmark is built on clean, "
-       "lab-generated speech from a fixed, known set of algorithms.\n"
-       "Real fraud arrives as a phone call, from a cloning tool nobody "
-       "catalogued. A detector can be 99% accurate in the first setting and "
-       "fail completely in the second.",
-         accent=RED, tsize=15, bsize=14.5)
-    bullets(s, Inches(.75), Inches(5.45), Inches(11.8), [
-        ("Not a hypothetical.", "Multiple 2024–2026 papers confirm lab-trained "
-         "detectors lose substantial accuracy outside the lab."),
-        ("Under-tested specifically:", "the telephony channel — the exact "
-         "condition this fraud is delivered on."),
-    ], size=14.5, gap=.48, accent=RED)
+         "Benchmarks use clean, lab-made speech from a known set of "
+         "algorithms.\n"
+         "Real fraud is a phone call, from a cloning tool nobody catalogued.",
+         accent=RED, tsize=16, bsize=16)
 
     # ── 2. PROBLEM STATEMENT ──────────────────────────────────────────────
     s = S("Problem statement", 2, "The question, stated so it can be answered",
@@ -235,20 +227,16 @@ def build():
        "speech transformer — degrades less as\nthe test audio moves from the "
        "lab toward how voice-cloning fraud actually happens, and why?",
        size=17.5, bold=True, color=WHITE, space=4)
-    bullets(s, Inches(.75), Inches(3.75), Inches(11.8), [
-        ("Train both on lab data only.", "Neither model ever sees real-world "
-         "or telephone audio during training. That is the whole point."),
-        ("Test both unmodified, three times.", "In-domain, then real-world, "
-         "then through a phone line — on identical clips."),
-        ("Measure the drop, not the peak.", "The comparative number is how "
-         "much each paradigm loses across tiers, not its best score."),
-        ("Explain the outcome.", "Grounded in a feature ablation and a "
-         "per-attack breakdown — so the answer is a mechanism, not a ranking."),
-    ], size=15, gap=.62)
-    callout(s, Inches(.7), Inches(6.35), Inches(11.9), Inches(.78),
+    bullets(s, Inches(.75), Inches(3.95), Inches(11.8), [
+        ("Train on lab data only.", "Neither model ever sees real-world or "
+         "telephone audio."),
+        ("Test unmodified, three times.", "On identical clips."),
+        ("Measure the drop, not the peak.", ""),
+        ("Explain it.", "A mechanism, not a ranking."),
+    ], size=16, gap=.62)
+    callout(s, Inches(.7), Inches(6.5), Inches(11.9), Inches(.72),
             "Success criterion, set in advance: an evidence-backed "
-            "explanation of which approach holds up — not a leaderboard "
-            "position.",
+            "explanation — not a leaderboard position.",
             accent=GREEN, size=14, bold_first=False)
 
     # ── 3. HYPOTHESIS ─────────────────────────────────────────────────────
@@ -301,16 +289,12 @@ def build():
          "31,779"],
     ], col_w=[Inches(1.65), Inches(3.15), Inches(4.3), Inches(1.0),
               Inches(1.0), Inches(.8)], size=12.5, left_cols=(1, 2))
-    note(s, Inches(.7), Inches(5.15), Inches(11.9), Inches(1.5),
-         "The class balance flips between the lab and the wild — which is "
-            "why the metric has to be balance-free",
-         "ASVspoof runs about 1 genuine to 9 cloned. In-the-Wild runs the other "
-       "way, 1.7 genuine to 1 cloned, and Tier 3 reuses those same clips.\n"
-       "A model tuned to either prior would be measured unfairly on the "
-       "other. EER is computed within each class, so the balance cannot move "
-       "it. Labels verified against the official protocols — 0 mismatches "
-       "across 121,461 clips.",
-         accent=GREEN, tsize=14.5, bsize=13.5)
+    note(s, Inches(.7), Inches(5.25), Inches(11.9), Inches(1.35),
+         "The class balance flips — which is why the metric must be "
+         "balance-free",
+         "ASVspoof is 1 genuine : 9 cloned. In-the-Wild is 1.7 : 1. EER is "
+         "computed within each class, so the flip cannot move it.",
+         accent=GREEN, tsize=15, bsize=15)
 
     # ── 4. DATASET (2/2) ──────────────────────────────────────────────────
     s = S("Dataset", 4, "Tier 3 — the same clips, through a phone line",
@@ -330,25 +314,19 @@ def build():
     stat(s, Inches(10.2), Inches(2.1), Inches(2.4), "−24.8 dB",
          "the 4–8 kHz band", color=RED, vsize=26, h=1.15)
     tb(s, Inches(7.55), Inches(3.45), Inches(5.05), Inches(.9),
-       "Measured on a real clip by src/telephony.py, not asserted. That upper "
-       "band is where vocoder artifacts concentrate — so the channel deletes "
-       "much of the evidence a detector relies on.",
-       size=13, color=INK2, space=4)
-    note(s, Inches(.7), Inches(4.65), Inches(5.8), Inches(1.95),
+       "Measured on a real clip, not asserted. That upper band is where "
+       "vocoder artifacts live.",
+       size=13.5, color=INK2, space=4)
+    note(s, Inches(.7), Inches(4.65), Inches(5.8), Inches(1.7),
          "Why simulate rather than record",
-         "No public corpus of cloned speech over real phone lines with reliable "
-       "labels exists. A real-phone corpus would also change the speakers, "
-       "the cloning tools and the channel at once — and nothing could be "
-       "attributed to any of them.",
-         accent=BLUE, tsize=14.5, bsize=13)
-    note(s, Inches(6.8), Inches(4.65), Inches(5.8), Inches(1.95),
+         "No public corpus of cloned speech over real phone lines exists — "
+         "and a real one would change speakers, tools and channel at once.",
+         accent=BLUE, tsize=15, bsize=14.5)
+    note(s, Inches(6.8), Inches(4.65), Inches(5.8), Inches(1.7),
          "What the simulation covers",
-         "The three effects that define a narrowband telephone channel: "
-         "band-limiting, 8 kHz sampling and 8-bit companding. Packet loss, "
-         "jitter and handset response are out of scope — so these figures "
-         "describe the codec's effect specifically, which is what isolates "
-         "it as the variable.",
-         accent=ORANGE, tsize=14.5, bsize=13)
+         "The three effects that define a narrowband channel. Packet loss, "
+         "jitter and handset response are out of scope.",
+         accent=ORANGE, tsize=15, bsize=14.5)
 
     # ── 5. METHODOLOGY (1/2) ──────────────────────────────────────────────
     s = S("Methodology", 5, "Two arms, one protocol",
@@ -358,53 +336,44 @@ def build():
     # Sized so the diagram clears the two panels below it. At 11.8in wide
     # the classical box sat underneath them.
     pic(s, "pipeline.png", Inches(2.87), Inches(1.9), w=Inches(7.6))
-    note(s, Inches(.7), Inches(4.75), Inches(5.8), Inches(1.95),
+    note(s, Inches(.7), Inches(4.85), Inches(5.8), Inches(1.8),
          "Classical arm — 30%",
-         "MFCC (20) and CQCC (20 and 30), each with Δ and ΔΔ, pooled per "
-         "clip by mean and std → 120-dim vector.\nInto a GMM scored by "
-         "likelihood ratio, and an RBF SVM with a grid-searched C and γ. "
-         "Plus the official 512-component frame-level GMM recipe, for a "
-         "published number to check against.",
-         accent=ORANGE, tsize=15, bsize=12.5)
-    note(s, Inches(6.8), Inches(4.75), Inches(5.8), Inches(1.95),
+         "MFCC-20, CQCC-20 and CQCC-30, each with Δ and ΔΔ.\n"
+         "Mean + std pooling → 120-dim vector → GMM (likelihood ratio) and "
+         "RBF SVM.\nPlus the official 512-component frame-level recipe.",
+         accent=ORANGE, tsize=15, bsize=14)
+    note(s, Inches(6.8), Inches(4.85), Inches(5.8), Inches(1.8),
          "Modern arm — 70%",
-         "wav2vec2-base, 94.4M parameters, pretrained on 960 h of unlabelled "
-         "speech. Fine-tuned end to end as a binary classifier: linear head "
-         "on mean-pooled hidden states, lr 1e-5 with linear warmup — a high "
-         "rate would destroy the pretrained representations.",
-         accent=PURPLE, tsize=15, bsize=12.5)
+         "wav2vec2-base, 94.4M params, pretrained on 960 h of speech.\n"
+         "Fine-tuned end to end: linear head on mean-pooled states.\n"
+         "lr 1e-5 with warmup — higher would wreck the pretraining.",
+         accent=PURPLE, tsize=15, bsize=14)
 
     # ── 5. METHODOLOGY (2/2) ──────────────────────────────────────────────
     s = S("Methodology", 5, "How the comparison is kept honest",
           "A comparison is only worth as much as the things held constant. "
           "These are the four that matter.")
-    bullets(s, Inches(.75), Inches(2.1), Inches(11.8), [
-        ("Identical clips at every tier.", "All ten systems score the same "
-         "71,237 / 31,779 / 31,779 clips. No system sees a subset another "
-         "did not."),
-        ("Trained once, never retrained.", "Neither arm is adapted to Tier 2 "
-         "or Tier 3. Degradation is measured, not mitigated."),
-        ("EER as the primary metric.", "Computed with the official ASVspoof "
-         "implementation, not sklearn's ROC, so numbers are comparable to "
-         "published baselines — and it is immune to the class-balance flip."),
-        ("Paired statistics, not eyeballing.", "McNemar on the clips where "
-         "two systems disagree, plus bootstrap 95% CIs on every Tier 2 and "
-         "Tier 3 EER."),
-    ], size=15, gap=.66)
+    bullets(s, Inches(.75), Inches(2.2), Inches(11.8), [
+        ("Identical clips at every tier.", "71,237 / 31,779 / 31,779, for all "
+         "ten systems."),
+        ("Trained once, never retrained.", "Degradation is measured, not "
+         "mitigated."),
+        ("EER as the primary metric.", "Official ASVspoof implementation — "
+         "comparable to published baselines."),
+        ("Paired statistics, not eyeballing.", "McNemar, plus bootstrap 95% "
+         "CIs at Tiers 2 and 3."),
+    ], size=16, gap=.7)
     # The "every number here is a ceiling" caveat used to sit beside this
     # one. It is true and it stays in the speaker notes, but on a slide it
     # reads as an invitation to dismiss the whole table rather than as the
     # routine property of EER that it is. Say it if asked; do not lead with it.
-    note(s, Inches(.7), Inches(5.0), Inches(11.9), Inches(1.7),
-         "One thing to know before reading any result: an EER above 50% is "
-         "not merely poor",
-         "It means the detector is systematically INVERTED — calling cloned "
-         "audio real more confidently than it calls real audio real. It "
-         "learned real structure and attached the wrong sign.\n"
-         f"This matters for reading the tables ahead: {n_inverted} of the "
-         f"{n_sys} systems cross 50% at some tier, and two of them appear to "
-         f"'improve' by 52 points because of it.",
-         accent=RED, tsize=14.5, bsize=13.5)
+    note(s, Inches(.7), Inches(5.15), Inches(11.9), Inches(1.5),
+         "Before reading any result: an EER above 50% is not merely poor — "
+         "it is INVERTED",
+         "The detector calls cloned audio real more confidently than it "
+         f"calls real audio real.\n{n_inverted} of the {n_sys} systems cross "
+         f"50% at some tier.",
+         accent=RED, tsize=15, bsize=15)
 
     # ── 6. EXPERIMENTS (1/2) ──────────────────────────────────────────────
     s = S("Experiments", 6, "The complete grid — every cell is run",
@@ -439,16 +408,12 @@ def build():
        f"The modern arm takes raw audio, so it has no column here: "
        f"wav2vec2-base scores {w2v['t1']:.2f}% on the same clips.",
        size=12.5, color=INK2, space=3)
-    note(s, Inches(.7), Inches(5.1), Inches(11.9), Inches(1.6),
+    note(s, Inches(.7), Inches(5.25), Inches(11.9), Inches(1.4),
          "Why a grid, and not a single classical system",
-         "One configuration that collapsed out of domain would prove nothing "
-         "— it could be that model, that feature set, or one unlucky "
-         "hyperparameter.\n"
-         "Nine systems let me test whether a pattern holds across every "
-         "feature family and both backends. That is what turns a single "
-         "observation into evidence, and it is what the explanation on the "
-         "results slides is built from.",
-         accent=BLUE, tsize=15, bsize=13.5)
+         "One configuration collapsing proves nothing — it could be that "
+         "model, that feature set, or one unlucky hyperparameter.\n"
+         "Nine systems test whether the pattern holds across every family.",
+         accent=BLUE, tsize=15, bsize=15)
 
     # ── 6. EXPERIMENTS (2/2) ──────────────────────────────────────────────
     s = S("Experiments", 6, "Two checks on my own pipeline, before any claim",
@@ -466,10 +431,9 @@ def build():
     ], col_w=[Inches(2.0), Inches(1.2), Inches(1.3), Inches(1.1)], size=13.5,
        head_size=12.5)
     tb(s, Inches(.75), Inches(4.15), Inches(5.6), Inches(1.0),
-       "CQCC-30 lands within 0.6 points of the official ASVspoof 2019 LA "
-       "baseline B01. The pipeline reproduces a number someone else "
-       "published, so the rest can be trusted.",
-       size=13, color=INK2, space=4)
+       "Within 0.6 points of the official B01 baseline. The pipeline "
+       "reproduces someone else's published number.",
+       size=13.5, color=INK2, space=4)
     tb(s, Inches(6.95), Inches(2.0), Inches(5.6), Inches(.4),
        "Check 2 — did my 4-second window flatter me?", size=15.5, bold=True,
        color=INK)
@@ -482,12 +446,10 @@ def build():
     ], col_w=[Inches(2.5), Inches(1.5), Inches(1.6)], size=13.5,
        head_size=12.5)
     tb(s, Inches(6.95), Inches(4.15), Inches(5.6), Inches(1.0),
-       f"Both frame GMMs beat the published figure, and two out of two in the "
-       f"same direction is systematic — so it was tested, not explained away. "
-       f"The window COSTS "
-       f"{abs(win['windowed_eer'] - win['fulllength_eer']):.1f} points rather "
-       f"than buying them. It is not what beats the baseline.",
-       size=13, color=INK2, space=4)
+       f"Both frame GMMs beat the published figure — so I tested it rather "
+       f"than explained it away. The window COSTS "
+       f"{abs(win['windowed_eer'] - win['fulllength_eer']):.1f} points.",
+       size=13.5, color=INK2, space=4)
     note(s, Inches(.75), Inches(5.5), Inches(11.8), Inches(1.15),
          "Both checks were run against my own result, looking for a reason "
             "to distrust it",
@@ -502,37 +464,30 @@ def build():
     s = S("Experiments", 6, "Problems hit during implementation, and the fix",
           "Each of these changed the code. The right-hand column is the "
           "evidence the fix actually worked, not an assertion that it did.")
-    table(s, Inches(.7), Inches(2.05), Inches(11.9), Inches(3.9), [
-        ["Problem", "What I did", "How I know it worked"],
-        ["CQCC needs a long window: at 96 bins/octave a plain constant-Q "
-         "transform needs 8.83 s of audio, but clips are 4 s",
-         "Used the variable-Q form with the γ bandwidth offset, as the "
-         "reference implementation does — not the paper's plain CQT",
-         "Required length drops to 0.29 s"],
-        ["ASVspoof's origin server was too slow to download from",
-         "Pulled from a mirror, then checked every clip and label against "
-         "the official protocol files",
-         "0 mismatches across 121,461 clips"],
-        ["The telephony codec was silently skipped: Tier 3 returned exactly "
-         "the Tier 2 number",
-         "Found a branch bypassing the dataset's own read(); every tier now "
-         "goes through one code path",
-         "Tier 3 audio differs on 100% of clips"],
-        ["A 512-component GMM cannot be fitted to 2,580 pooled vectors",
-         "Ran the official recipe frame-level for the baseline check, and "
-         "the proposal's pooled configuration separately",
-         "Both reported; 8.97% vs 9.57% published"],
-        ["Loading the eval audio column peaked at 4.4 GB of RAM",
-         "Load only the rows actually sampled, and remap the indices",
-         "Runs inside 16 GB with the GPU busy"],
-    ], col_w=[Inches(4.5), Inches(4.5), Inches(2.9)], size=11.5,
-       head_size=12, left_cols=(1, 2))
-    note(s, Inches(.7), Inches(6.15), Inches(11.9), Inches(.95),
-         "The third row is the one worth dwelling on",
-         "A bypassed codec does not raise an error — it returns a plausible "
-         "number. It was caught because Tier 3 came back exactly equal to "
-         "Tier 2, which is a signature, not a result.",
-         accent=ORANGE, tsize=14, bsize=13)
+    table(s, Inches(.7), Inches(2.15), Inches(11.9), Inches(3.5), [
+        ["Problem", "Fix", "Evidence it worked"],
+        ["CQCC needs 8.83 s of audio; clips are 4 s",
+         "Variable-Q form with the γ bandwidth offset",
+         "Requirement drops to 0.29 s"],
+        ["ASVspoof origin server too slow",
+         "Mirror, then verified against the official protocols",
+         "0 mismatches / 121,461 clips"],
+        ["Telephony codec silently skipped",
+         "Removed the branch bypassing the dataset's read()",
+         "Tier 3 differs on 100% of clips"],
+        ["512-component GMM can't fit 2,580 vectors",
+         "Frame-level for the baseline check, pooled for the proposal",
+         "Both reported — 8.97% vs 9.57%"],
+        ["Eval audio peaked at 4.4 GB RAM",
+         "Load only the sampled rows, remap indices",
+         "Runs inside 16 GB"],
+    ], col_w=[Inches(4.0), Inches(4.8), Inches(3.1)], size=12.5,
+       head_size=12.5, left_cols=(1, 2))
+    note(s, Inches(.7), Inches(5.9), Inches(11.9), Inches(1.0),
+         "Row 3 is the one worth dwelling on",
+         "A bypassed codec raises no error — it returns a plausible number. "
+         "Caught because Tier 3 came back exactly equal to Tier 2.",
+         accent=ORANGE, tsize=14.5, bsize=14)
 
     # ── 7. RESULTS (1/3) ──────────────────────────────────────────────────
     s = S("Results", 7, f"All {n_sys} systems, all three tiers",
@@ -555,13 +510,12 @@ def build():
             if r[key] > 50:
                 cell = shp.cell(i, c)
                 cell.fill.solid(); cell.fill.fore_color.rgb = PALERED
-    note(s, Inches(.7), Inches(5.85), Inches(11.9), Inches(1.15),
+    note(s, Inches(.7), Inches(5.95), Inches(11.9), Inches(1.0),
          "Read across a row, not down a column",
-         f"The best lab system ({disp(best1)}, {best1['t1']:.2f}%) is the worst "
-       f"on a phone line ({best1['t3']:.2f}%). The best wild system "
-       f"({disp(best2)}, {best2['t2']:.2f}%) is inverted there "
-       f"({best2['t3']:.2f}%). No column predicts the next.",
-         accent=ORANGE, tsize=14.5, bsize=13.5)
+         f"Best in the lab ({best1['t1']:.2f}%) → worst on a phone line "
+         f"({best1['t3']:.2f}%).  Best in the wild ({best2['t2']:.2f}%) → "
+         f"inverted there ({best2['t3']:.2f}%).",
+         accent=ORANGE, tsize=15, bsize=15)
 
     # ── 7. RESULTS (2/3) ──────────────────────────────────────────────────
     s = S("Results", 7, "The main finding — the ordering flips twice",
@@ -581,12 +535,11 @@ def build():
     table(s, Inches(.7), Inches(5.45), Inches(7.5), Inches(1.4), rows,
           col_w=[Inches(1.35), Inches(1.45), Inches(2.95), Inches(1.75)],
           size=12.5, head_size=12, left_cols=(2, 3))
-    note(s, Inches(8.5), Inches(5.45), Inches(4.1), Inches(1.5),
+    note(s, Inches(8.5), Inches(5.45), Inches(4.1), Inches(1.4),
          "The trap in the table",
-         "The CQCC SVMs appear to improve 52 points at Tier 3. They were "
-         "INVERTED at Tier 2 — losing signal walks them back toward chance "
-         "from the far side. Not recovery.",
-         accent=RED, tsize=13.5, bsize=11.5)
+         "The CQCC SVMs seem to improve 52 points. They were INVERTED at "
+         "Tier 2 — that is lost signal, not recovery.",
+         accent=RED, tsize=14, bsize=13)
 
     # ── 7. RESULTS (3/3) ──────────────────────────────────────────────────
     cq20 = abl["pooled_gmm"]["cqcc20"]
@@ -627,16 +580,14 @@ def build():
             if float(abl_rows[r][c]) > 50:
                 cell = shp.cell(r, c)
                 cell.fill.solid(); cell.fill.fore_color.rgb = PALERED
-    bullets(s, Inches(.7), Inches(4.78), Inches(6.0), [
-        ("Drop the std half and Tier 1 barely moves", "— but Tier 2 costs "
-         "+11.5 / +18.1 / +32.8 across the three families."),
-        ("At Tier 3 the static block is actively harmful", f"— deltas alone "
-         f"take CQCC-20 from {full_t3:.2f}% to {delta_t3:.2f}%."),
-    ], size=12, gap=.78, accent=ORANGE)
-    tb(s, Inches(.94), Inches(6.3), Inches(5.76), Inches(.8),
-       "Static carries the spectral envelope, which the channel mangles. "
-       "Deltas carry change over time, which survives band-limiting.",
-       size=12, color=INK2, space=3)
+    bullets(s, Inches(.7), Inches(4.9), Inches(6.0), [
+        ("Drop the std half", "— Tier 1 barely moves, Tier 2 costs up to "
+         "+32.8."),
+        ("At Tier 3 the static block is harmful", f"— deltas alone take "
+         f"CQCC-20 from {full_t3:.2f}% to {delta_t3:.2f}%."),
+        ("Why", "— static carries the envelope the channel mangles; deltas "
+         "survive band-limiting."),
+    ], size=13, gap=.62, accent=ORANGE)
 
     tb(s, Inches(7.1), Inches(1.9), Inches(5.5), Inches(.38),
        "Evidence 2 — inside the modern model", size=15, bold=True, color=INK)
@@ -653,17 +604,15 @@ def build():
     # 5.3in wide gives h = 1.70in, so the image ends at 4.66 and clears the
     # bullets below. At 5.5in it ran into the first one.
     pic(s, "tsne_embeddings.png", Inches(7.2), Inches(2.96), w=Inches(5.3))
-    bullets(s, Inches(7.1), Inches(4.78), Inches(5.5), [
-        ("The classes stop separating", "— clean in the lab, smeared in the "
-         "wild, more so through the phone line."),
+    bullets(s, Inches(7.1), Inches(4.9), Inches(5.5), [
+        ("The classes stop separating", "— clean in the lab, smeared "
+         "outside it."),
         ("Attention agrees, independently", f"— errors separable inside the "
-         f"model in the lab (Cohen's d = {d_eval:.2f}, {d_bona:.2f} within "
-         f"bonafide), not out of domain (|d| ≤ {d_out:.2f})."),
-    ], size=12, gap=.78, accent=PURPLE)
-    tb(s, Inches(7.34), Inches(6.3), Inches(5.26), Inches(.8),
-       "Two independent probes, one conclusion: the structure the model "
-       "relies on belongs to the domain, not to cloned speech.",
-       size=12, color=INK2, space=3)
+         f"model in the lab (d = {d_eval:.2f}), not outside "
+         f"(|d| ≤ {d_out:.2f})."),
+        ("One conclusion", "— the structure belongs to the domain, not to "
+         "cloned speech."),
+    ], size=13, gap=.62, accent=PURPLE)
 
     # ── 8. CONCLUSION (1/2) ───────────────────────────────────────────────
     sig = sum(1 for p in ana["mcnemar_itw"] + ana["mcnemar_itwtel"]
@@ -674,22 +623,17 @@ def build():
           "each stated at the precision the evidence actually supports.")
     for i, (when, what, why, col) in enumerate([
         ("Established", "The ranking depends on the domain",
-         f"Measured on identical clips at three tiers, with {sig} of {tot} "
-         f"paired McNemar tests significant and bootstrap CIs throughout. A "
-         f"single benchmark number cannot tell you which paradigm to deploy.",
+         f"Identical clips, three tiers, {sig} of {tot} paired tests "
+         f"significant. One benchmark cannot tell you what to deploy.",
          GREEN),
         ("Established", "A mechanism, from the ablation",
-         f"The vector blocks that look cheapest on the benchmark carry the "
-         f"real-world robustness. At Tier 3 the static coefficients are "
-         f"actively harmful for CQCC — deltas alone take it from "
-         f"{full_t3:.2f}% to {delta_t3:.2f}%.", BLUE),
-        ("Claimed precisely", "The attention result is a description, and "
-         "I report it as one",
-         "It shows wav2vec2's errors are legible from the inside in the lab "
-         "and not outside it — measured, with the class-mix confound "
-         "controlled for. It does not claim to be the cause: attention "
-         "weights are not a faithful account of a decision, and saying so is "
-         "part of the result rather than a gap in it.", ORANGE),
+         f"The blocks that look cheapest on the benchmark carry the "
+         f"real-world robustness — and at Tier 3 static is harmful: "
+         f"{full_t3:.2f}% → {delta_t3:.2f}%.", BLUE),
+        ("Claimed precisely", "Attention describes the failure; it does not "
+         "explain it",
+         "Errors are legible inside the model in the lab and not outside it. "
+         "I do not claim that as the cause.", ORANGE),
     ]):
         y = Inches(2.05 + i * 1.5)
         tb(s, Inches(.7), y, Inches(2.3), Inches(.38), when, size=14,
@@ -699,9 +643,8 @@ def build():
         tb(s, Inches(3.0), y + Inches(.42), Inches(9.6), Inches(1.0), why,
            size=13, color=INK2, space=3)
     callout(s, Inches(.7), Inches(6.5), Inches(11.9), Inches(.75),
-            f"And the practical answer the project was built to get: no "
-            f"system here is deployable on a phone line. "
-            f"{w2v['t3']:.2f}% EER is roughly one error in every 3.5 calls.",
+            f"No system here is deployable on a phone line — "
+            f"{w2v['t3']:.2f}% EER is one error in every 3.5 calls.",
             accent=RED, size=14.5, bold_first=False)
 
     # ── 8. CONCLUSION (2/2) ───────────────────────────────────────────────
@@ -728,11 +671,9 @@ def build():
        f"in every 3.5 calls.",
        size=18, bold=True, color=WHITE, space=6)
     tb(s, Inches(.9), Inches(5.6), Inches(11.5), Inches(.9),
-       "The contribution is not a better detector. It is evidence that "
-       "in-domain accuracy predicts neither out-of-domain tier — so a single "
-       "benchmark cannot tell you what to deploy — together with a mechanism "
-       "for why, grounded in the ablation.",
-       size=14, color=PALE, space=4)
+       "The contribution is not a better detector — it is evidence that one "
+       "benchmark cannot tell you what to deploy, and a mechanism for why.",
+       size=15, color=PALE, space=4)
     tb(s, Inches(.9), Inches(6.72), Inches(11.5), Inches(.4),
        "Thank you  ·  Questions", size=15, bold=True, color=ORANGE)
 
