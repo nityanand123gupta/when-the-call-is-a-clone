@@ -551,7 +551,7 @@ def fig_pipeline():
     box(3.0, .3, 2.6, 1.6, "CLASSICAL — 30%",
         "MFCC + CQCC\nGMM / SVM", "#fdeee7", S2)
     box(6.4, 1.3, 2.6, 1.9, "EVALUATION TIERS",
-        "1  in-domain\n2  In-the-Wild\n3  telephony codec (next)",
+        "1  in-domain\n2  In-the-Wild\n3  telephony codec",
         "#e9f6f0", S3)
     box(9.8, 1.5, 2.0, 1.4, "OUTPUT",
         "real / cloned\n+ generalisation\nverdict", "#eef2f7", BASELINE)
