@@ -291,14 +291,16 @@ def build():
         ["2  real world", "In-the-Wild",
          "Unknown cloning tools, real recordings", "19,963", "11,816", "31,779"],
         ["3  telephony", "In-the-Wild + G.711",
-         "Narrowband phone channel — NEXT", "19,963", "11,816", "31,779"],
+         "Narrowband phone channel — same clips", "19,963", "11,816",
+         "31,779"],
     ], col_w=[Inches(1.7), Inches(3.1), Inches(4.3), Inches(1.0), Inches(1.0),
               Inches(0.8)], size=12.5, left_cols=(1, 2))
     callout(s, Inches(.7), Inches(4.75), Inches(11.9), Inches(1.25),
-            "The class balance flips between the two tiers — which is why the "
-            "metric has to be balance-free\n"
+            "The class balance flips between the lab and the wild — which is "
+            "why the metric has to be balance-free\n"
             "ASVspoof runs about 1 genuine to 9 spoofed. In-the-Wild runs the "
-            "other way, 1.7 genuine to 1 spoofed. A model tuned to\n"
+            "other way, 1.7 genuine to 1 spoofed, and Tier 3 reuses those "
+            "same clips. A model tuned to\n"
             "either prior would be measured unfairly on the other; EER is "
             "computed within each class, so it is not affected.",
             accent=GREEN, size=13)
@@ -987,12 +989,12 @@ def build():
             "itself, not only in the EER.",
             accent=BLUE, size=11.5)
     callout(s, Inches(6.83), Inches(5.42), Inches(5.75), Inches(1.75),
-            "Attention — a null result, reported as one\n"
-            "Normalised attention entropy differs between correct and "
-            "misclassified clips by −0.007 to +0.003 across all 12 layers "
-            "and all three tiers. That is nothing. Attention patterns do "
-            "not distinguish the errors, and a difference that small would "
-            "be noise if I claimed it did.",
+            "Attention — the same story, from the inside\n"
+            "In the lab, clips the model gets wrong carry visibly more "
+            "peaked attention in the top layers: Cohen's d = 2.6 pooled, "
+            "4.0 within bonafide alone. Out of domain that collapses to "
+            "|d| ≤ 0.85. The model's own errors stop being legible exactly "
+            "where the classes stop separating.",
             accent=ORANGE, size=11.5)
 
     # 22 ── why -----------------------------------------------------------
@@ -1145,7 +1147,7 @@ def build():
         ["Per-attack breakdown, and McNemar paired tests",
          "Done — 13 attacks; 15 pairs on Tier 2 and Tier 3"],
         ["t-SNE of the pooled embeddings, attention on errors",
-         "Done — 3 tiers; attention is a null result"],
+         "Done — 3 tiers; both show the same domain split"],
     ], col_w=[Inches(7.4), Inches(4.5)], size=12, head_size=12.5)
 
     # 27 ── remaining work, and the closing line ---------------------------
@@ -1163,10 +1165,11 @@ def build():
          "deltas alone take CQCC-20 out of inversion, 57.77% to 37.90%.",
          BLUE),
         ("Not established", "Why wav2vec2 degrades more gracefully",
-         "Attention entropy does not separate its errors — a null result. "
-         "One pretrained model, one seed, no variance estimate. Tier 3 omits "
-         "packet loss and handset response, so it flatters every system. And "
-         "no threshold was ever chosen without test labels.", RED)]):
+         "Attention shows the errors are legible in the lab and not outside "
+         "it — a description, not a cause. One pretrained model, one seed, "
+         "no variance estimate. Tier 3 omits packet loss and handset "
+         "response, so it flatters every system. And no threshold was ever "
+         "chosen without test labels.", RED)]):
         y = Inches(1.78 + i * 1.3)
         tb(s, Inches(.7), y, Inches(2.2), Inches(.35), when, size=13.5,
            bold=True, color=col)

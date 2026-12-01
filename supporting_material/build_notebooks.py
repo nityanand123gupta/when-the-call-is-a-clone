@@ -494,14 +494,19 @@ paradigm survives the move out of the lab, and *why*."""),
 from config import RESULTS
 
 cls = json.load(open(RESULTS / "classical_results.json"))
-rows = [{"system": r["model"], "feature": r["feature"],
-         "tier1": r["tiers"]["eval"]["eer"],
-         "tier2": r["tiers"]["itw"]["eer"]} for r in cls]
+
+# Tier 3 is read if the run produced it and left as NaN otherwise, so this
+# notebook renders whether or not the telephony tier has been run.
+def tiers(r):
+    return {"tier1": r["tiers"]["eval"]["eer"],
+            "tier2": r["tiers"]["itw"]["eer"],
+            "tier3": r["tiers"].get("itwtel", {}).get("eer", float("nan"))}
+
+rows = [{"system": r["model"], "feature": r["feature"], **tiers(r)}
+        for r in cls]
 try:
     mod = json.load(open(RESULTS / "modern_results.json"))
-    rows.append({"system": "wav2vec2", "feature": "wav2vec2",
-                 "tier1": mod["tiers"]["eval"]["eer"],
-                 "tier2": mod["tiers"]["itw"]["eer"]})
+    rows.append({"system": "wav2vec2", "feature": "wav2vec2", **tiers(mod)})
 except FileNotFoundError:
     print("modern results not present yet")
 
@@ -510,12 +515,13 @@ df = pd.DataFrame(rows)
 # chart labels to 1dp rounds twice, which printed 19.9% where the deck,
 # formatting the raw value, printed 19.8% - on the two numbers the whole
 # argument turns on.
-df["tier1"] = df.tier1.round(2)
-df["tier2"] = df.tier2.round(2)
+for c in ("tier1", "tier2", "tier3"):
+    df[c] = df[c].round(2)
 df["lost (pp)"] = (df.tier2 - df.tier1).round(1)
 df["factor"] = (df.tier2 / df.tier1).round(1)
 df = df.sort_values("tier1").reset_index(drop=True)
-df.rename(columns={"tier1": "Tier 1 %", "tier2": "Tier 2 %"})"""),
+df.rename(columns={"tier1": "Tier 1 %", "tier2": "Tier 2 %",
+                   "tier3": "Tier 3 %"})"""),
     md("""## The main finding
 
 Each line runs from the lab benchmark to real-world audio. **Above the dashed
@@ -634,6 +640,94 @@ That is the tendency the project set out to test. Read it as a tendency rather
 than a law: across all ten systems the rank correlation between in-domain
 strength and degradation is only rho = -0.28 (p = 0.43), and wav2vec2 has the
 most capacity of anything here alongside the second-best wild EER."""),
+    md("""## Tier 3 — the same clips, through a phone line
+
+Everything above compares two tiers. The tier this project is named for is the
+third: the identical 31,779 In-the-Wild clips passed through a simulated G.711
+phone line — 300–3400 Hz band-pass, 8 kHz resample, 8-bit mu-law, back to
+16 kHz. Tier 2 and Tier 3 differ by the channel and nothing else."""),
+    code("""t3 = df.dropna(subset=["tier3"]).copy()
+t3["T2 -> T3"] = (t3.tier3 - t3.tier2).round(1)
+t3 = t3.sort_values("tier3")[["system", "feature", "tier2", "tier3",
+                              "T2 -> T3"]]
+t3.reset_index(drop=True)"""),
+    md("""**The ordering flips a second time.** wav2vec2 degrades gracefully
+and is the best system here at 28.48%. The Tier 2 champion — the pooled
+CQCC-20 GMM — collapses from 18.85% to **57.77%**, past chance. And the two
+CQCC frame-level GMMs, the strongest classical systems in the lab at 7.91% and
+8.97%, are the **worst two** here at 70.24% and 70.93%.
+
+That is exactly what the high-frequency argument predicts: CQCC's whole
+advantage is resolution in the band a phone line deletes.
+
+So the honest claim is the narrow one — **in-domain accuracy predicts neither
+out-of-domain tier** — not the tempting one, that classical features
+generalise better. The ranking reverses twice.
+
+> **A trap in that table.** The two CQCC SVMs show a 52-point
+> "improvement", 85–89% down to 33–36%. That is **not** recovery. They were
+> *inverted* at Tier 2, and destroying an inverted detector's signal walks it
+> back toward chance from the far side. Only movement toward a low EER from
+> *below* 50% is an improvement.
+
+A limit worth stating: this is a simulation. It omits packet loss, jitter,
+acoustic echo and handset response, each of which would make detection
+*harder*. Tier 3 is an **optimistic** estimate of telephony performance."""),
+    md("""## Which part of the feature vector earns its place?
+
+The proposal asks for an explanation grounded in ablation, not only a score
+table. Each pooled vector is mean and standard deviation over frames of the
+static coefficients plus the first and second deltas — six blocks. Remove one
+block at a time, refit, and measure at every tier."""),
+    code("""ab = json.load(open(RESULTS / "ablation_results.json"))
+fam = ab["pooled_gmm"]
+abl = pd.DataFrame([
+    {"configuration": cfg, "dims": v["dims"], "feature": feat,
+     "Tier 1": round(v["eval"], 2), "Tier 2": round(v["itw"], 2),
+     "Tier 3": round(v["itwtel"], 2)}
+    for feat, cfgs in fam.items() for cfg, v in cfgs.items()])
+abl.pivot(index="configuration", columns="feature",
+          values=["Tier 1", "Tier 2", "Tier 3"])"""),
+    md("""Two results, both counter-intuitive.
+
+**The std half looks nearly redundant in the lab and carries the real-world
+robustness.** Dropping it costs 1–3 points at Tier 1 — nothing. At Tier 2 it
+costs **+11.5, +18.1 and +32.8** points across the three families. Pruning that
+block on benchmark evidence would have destroyed the generalisation, and
+Tier 1 would never have told you.
+
+**At Tier 3 the static coefficients are actively harmful for CQCC.** Keeping
+only the deltas takes CQCC-20 from 57.77% — inverted — to **37.90%**, and
+CQCC-30 from 52.76% to 35.39%. Static carries the spectral envelope the
+channel mangles; the deltas carry change over time, which survives
+band-limiting. So the Tier 3 prediction has a *cause*, not just a
+confirmation.
+
+*Stated limitation:* the component count is held at whatever dev selected for
+that family rather than re-tuned per configuration, because re-tuning would
+confound "this block carries information" with "this block suited a different
+k". The `full` row reproduces the main run exactly for all three families,
+which is the check that the ablation is ablating the real system."""),
+    md("""## Is the difference real? McNemar on every shared clip
+
+Comparing two EERs by eye says nothing about whether the gap is larger than
+chance. McNemar's test uses the clips where two systems *disagree* — the only
+clips that carry information about which is better."""),
+    code("""an = json.load(open(RESULTS / "analysis_results.json"))
+mc = pd.DataFrame([
+    {"tier": "Tier 2" if k.endswith("itw") else "Tier 3",
+     "A": p["system_a"], "B": p["system_b"],
+     "A only": p["only_a"], "B only": p["only_b"],
+     "p": p["p_value"], "significant": p["significant"],
+     "better": p["better"]}
+    for k in ("mcnemar_itw", "mcnemar_itwtel") for p in an[k]])
+print(f"{mc.significant.sum()} of {len(mc)} pairs significant at p < 0.05")
+mc.sort_values("p").head(12).reset_index(drop=True)"""),
+    md("""With 31,779 paired clips almost any difference clears significance,
+so the useful reading is the reverse: a pair that comes out **not** significant
+is genuinely indistinguishable on this data. Bootstrap 95% confidence
+intervals on every Tier 2 and Tier 3 EER sit alongside the point estimates in
+`results/`."""),
     md("""## Is the implementation correct?
 
 Everything above is worthless if the pipeline is wrong, so before any claim:
@@ -730,16 +824,19 @@ real-world system is a mid-ranked lab system rather than the lab leader.
 
 ## Where this leaves the project
 
-Rows 1–5 of the proposal timeline are complete: both datasets verified,
+Every row of the proposal timeline is complete: both datasets verified,
 features extracted, the classical baseline validated against the published
-figure, wav2vec2 fine-tuned, and both paradigms evaluated unmodified on
-real-world audio.
+figure, wav2vec2 fine-tuned, and both paradigms evaluated unmodified at all
+three tiers on identical clips — plus McNemar significance testing on the
+per-clip decisions, bootstrap confidence intervals, the feature ablation,
+t-SNE of the embeddings and attention inspection on misclassified clips.
 
-Scheduled for the final evaluation, all five from the approved proposal:
-Tier 3 (telephony codec), McNemar significance testing on the per-clip
-decisions, the feature ablation, t-SNE of the embeddings, and attention
-inspection on misclassified clips. **Nothing above depends on them**, and
-none of them is claimed as done anywhere in this project.
+**Tier 3 flips the ordering back.** wav2vec2 is the best system on the phone
+line at 28.48%, while the Tier 2 champion — the pooled CQCC-20 GMM — collapses
+to 57.77%, past chance. So the ordering reverses twice across the three tiers,
+and the claim this project can defend is the narrow one: in-domain accuracy
+predicts *neither* out-of-domain tier. Not the tempting one, that classical
+features generalise better.
 
 One note on the validation target. The proposal cites the classical baseline
 at roughly 8% EER; slide 7 and the table above validate against **9.57%**,

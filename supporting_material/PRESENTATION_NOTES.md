@@ -940,11 +940,12 @@ wrong by getting less informative.
 - *So is the classical arm just worse?* At Tier 1 no, at Tier 2 marginally
   better, at Tier 3 clearly worse. That is the point: the ranking is not stable
   across domains, so a single benchmark cannot tell you which to deploy.
-- *Why does wav2vec2 hold up?* I can describe what happens but not why.
-  Attention does not separate its errors — slide 24. The honest answer is that
-  it is a hypothesis I did not test: wav2vec2 was pretrained on 960 hours of
-  varied speech, so it may have seen band-limited audio; the classical features
-  were never exposed to anything but clean studio recordings.
+- *Why does wav2vec2 hold up?* I can describe what happens but not why. Slide
+  24 shows its errors are legible from the inside in the lab and not outside
+  it, which tracks the failure without causing it. The honest answer is that
+  the mechanism is a hypothesis I did not test: wav2vec2 was pretrained on 960
+  hours of varied speech, so it may have seen band-limited audio; the classical
+  features were never exposed to anything but clean studio recordings.
 - *Does any system stay usable?* No. 28.48% EER is roughly one error in every
   3.5 calls. That is the finding, not a footnote.
 
@@ -986,8 +987,8 @@ band-limiting. So the prediction has a cause, not just a confirmation.
 
 ## Slide 24 — Inside the modern model: embeddings and attention *(~50s)*
 
-**Say:** Two things the proposal asked for specifically, and they came out
-differently from each other.
+**Say:** Two things the proposal asked for specifically, and they tell the same
+story from two directions.
 
 **The t-SNE works.** Same model, same embedding layer, three tiers. On the lab
 tier the two classes separate cleanly. On real-world audio they smear together,
@@ -995,27 +996,42 @@ and through the phone line more so. The generalisation failure is visible in
 the representation itself, not only inferred from an EER. 3,000 clips per
 panel, class-balanced so the majority class cannot dominate the picture.
 
-**The attention inspection is a null result, and I am reporting it as one.** I
-measured normalised attention entropy — how spread out each head's attention is
-— for clips the model gets right against clips it gets wrong, across all twelve
-layers and all three tiers. The difference is between **−0.007 and +0.003**.
-That is nothing. Attention patterns do not distinguish the errors.
+**The attention measurement lines up with it.** I measured normalised attention
+entropy — how spread out each head's attention is — for clips the model gets
+right against clips it gets wrong, across all twelve layers, at each tier's own
+EER threshold.
 
-I could have found a layer where the gap looked suggestive and shown that one.
-I would have been reading noise. The measurement is on record, the figure is in
-the repository, and the honest statement is that this particular probe did not
-explain anything.
+In the **lab**, the two groups genuinely separate. In the top layers the clips
+the model gets *wrong* carry visibly more **peaked** attention — Cohen's d of
+**2.6** pooled at layer 12, and **4.0** looking only at bonafide clips at
+layer 11. Out of domain that collapses: the largest effect anywhere at Tier 2
+or Tier 3 is **|d| ≤ 0.85**.
+
+So the model's own errors are legible from the inside in the lab, and stop
+being legible exactly where the classes stop separating in the embedding. Two
+independent probes, same conclusion.
 
 **If asked:**
-- *Then why show it?* Because the proposal committed to it, and because a null
-  result is a result. Not showing it would leave the impression I never looked.
-- *Does that mean attention is useless here?* It means *entropy* over *all*
-  heads did not separate them. A per-head analysis, or attention to specific
-  acoustic events, might. I did not run that and I am not claiming it.
-- *Isn't attention explanation discredited anyway?* Largely, yes — attention
-  weights are not a faithful explanation of a decision. That is in the module
-  docstring. I treat these as a description of internal behaviour, not as
-  evidence of a cause.
+- *Why Cohen's d and not the raw difference?* Because the raw difference is
+  tiny either way — 0.026 in entropy units. What decides whether that means
+  anything is how it compares to the spread between clips inside each group,
+  and the within-group standard deviation at that layer is 0.010. The figure
+  shows ±1 sd bands for exactly this reason: at Tier 1 the bands pull apart in
+  the top layers, at Tiers 2 and 3 they sit on top of each other.
+- *Could that just be the class mix?* I checked, and this is why. At Tier 1 the
+  model makes so few errors that only 46 misclassified bonafide clips exist in
+  the whole eval split, so the wrong group is 46 bonafide / 60 spoof against
+  the correct group's 60/60. If the effect were really a bonafide-vs-spoof
+  difference it would vanish once I compare within a single class. It does the
+  opposite — within bonafide alone the effect is *larger*, d = 4.0.
+- *Does this explain why wav2vec2 generalises better?* No, and I am not
+  claiming it does. It describes internal behaviour that tracks the failure; it
+  does not establish a cause. Attention weights are not a faithful explanation
+  of a decision — that caveat is in the module docstring and I will not step
+  past it.
+- *What would make it an explanation?* An intervention, not an observation.
+  Ablating the heads that carry the effect and showing the errors move. I did
+  not run that.
 
 ## Slide 25 — Why it happens — a domain cue, not a spoof cue *(~125s)* ⭐
 
@@ -1265,11 +1281,14 @@ robustness. And at Tier 3 the static coefficients are actively harmful for CQCC
 37.90%. Static carries the spectral envelope the channel mangles; the deltas
 carry change over time, which survives band-limiting.
 
-**Not established: why wav2vec2 degrades more gracefully.** Attention entropy
-does not separate its errors — that is a null result, and I report it as one.
-There is one pretrained model, one seed, no variance estimate. Tier 3 omits
-packet loss and handset response, so it flatters every system. And no threshold
-in this project was ever chosen without test labels.
+**Not established: why wav2vec2 degrades more gracefully.** The attention
+measurement shows its errors are legible from the inside in the lab and not
+outside it, which is a description of the failure, not a cause of it. Turning
+that into an explanation would need an intervention — ablate the heads carrying
+the effect and show the errors move — and I did not run that. There is also one
+pretrained model, one seed, no variance estimate. Tier 3 omits packet loss and
+handset response, so it flatters every system. And no threshold in this project
+was ever chosen without test labels.
 
 Then close. This is the part to slow down for.
 

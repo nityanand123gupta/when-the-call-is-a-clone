@@ -101,11 +101,11 @@
 
   cd C:/Users/p/Desktop/ENDSEM
 
-  python supporting_material/build_figures.py     # regenerate all 10 PNGs
-  python supporting_material/make_deck.py         # build the 26-slide .pptx
+  python supporting_material/build_figures.py     # regenerate all 14 PNGs
+  python supporting_material/make_deck.py         # build the 30-slide .pptx
   python supporting_material/pptx_to_pdf.py       # .pptx -> pdf/
   python supporting_material/render_docs.py       # notes/theory/viva -> html+pdf
-  python supporting_material/make_report.py       # the HTML results report
+  python supporting_material/make_report.py       # final_report.html + final_summary.md
   python supporting_material/build_notebooks.py   # regenerate the .ipynb files
 
   Figures first, then the deck — make_deck.py reads the PNGs.
@@ -130,14 +130,14 @@
   Slide count and PDF page count agree:
 
       python -c "from pptx import Presentation; import pymupdf; \
-      print(len(Presentation('supporting_material/mid_eval_presentation.pptx').slides.__iter__.__self__._sldIdLst), \
-      pymupdf.open('supporting_material/pdf/mid_eval_presentation.pdf').page_count)"
+      print(len(Presentation('supporting_material/final_presentation.pptx').slides.__iter__.__self__._sldIdLst), \
+      pymupdf.open('supporting_material/pdf/final_presentation.pdf').page_count)"
 
-  Speaker notes still line up with the deck (should print 26 / 26 / 0):
+  Speaker notes still line up with the deck (should print 30 / 30 / 0):
 
       python -c "
       import re,pathlib; from pptx import Presentation
-      p=Presentation('supporting_material/mid_eval_presentation.pptx')
+      p=Presentation('supporting_material/final_presentation.pptx')
       d=[[sh.text_frame.text.split(chr(10))[0] for sh in s.shapes if sh.has_text_frame and sh.text_frame.text.strip()][0] for s in p.slides]
       n=re.findall(r'^## Slide (\d+) . (.+?)(?: \*|$)', pathlib.Path('supporting_material/PRESENTATION_NOTES.md').read_text(encoding='utf-8'), re.M)
       bad=sum(1 for (i,t),x in zip(n,d) if re.sub(r'[^a-z0-9]','',t.lower())[:18]!=re.sub(r'[^a-z0-9]','',x.lower())[:18])
@@ -179,7 +179,7 @@
       README.md             the project's own documentation
 
   supporting_material/      deck, notes, figures, viva prep (local only)
-      mid_eval_presentation.pptx
+      final_presentation.pptx
       PRESENTATION_NOTES.md · VIVA_QUESTIONS.md · THEORY_GUIDE.md
       figures/  pdf/
 

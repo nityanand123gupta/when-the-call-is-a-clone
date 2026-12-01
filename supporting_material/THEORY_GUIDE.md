@@ -261,11 +261,20 @@ describe acceleration. They capture dynamics — co-articulation, transitions �
 that a single frame cannot.
 
 Every feature vector here includes them, and whether that is the right choice
-*out of domain* is an open question we have not yet tested — the delta ablation
-is scheduled for the final evaluation. The hypothesis worth stating is that
-velocity information partly encodes recording conditions (reverberation,
-compression, channel) rather than synthesis artifacts, which would make it
-exactly the kind of feature that helps on a benchmark and betrays you off it.
+*out of domain* was an open question — so the ablation tested it directly. The
+hypothesis was that velocity information partly encodes recording conditions
+(reverberation, compression, channel) rather than synthesis artifacts, which
+would make it exactly the kind of feature that helps on a benchmark and
+betrays you off it.
+
+**The result went the other way, and the direction depends on the domain.** At
+Tier 1 the deltas are worth little: static-only costs the CQCC-20 pooled GMM
+just 2.4 points (12.27% → 14.68%). At Tier 3 they are the only part that
+survives the channel — *deltas only*, with the static block removed entirely,
+takes that same system from 57.77% (inverted) to **37.90%**. So it is the
+**static** coefficients, carrying the spectral envelope, that encode what the
+channel destroys; the deltas carry change over time, which survives
+band-limiting. See §9.1.
 
 ### 3.6 Pooling: clip-level vs frame-level
 
@@ -629,19 +638,36 @@ between stages.
 
 ---
 
-## Part 9 — What remains, and the limitations to state honestly
+## Part 9 — How the prediction turned out, and the limitations to state honestly
 
-### 9.1 Tier 3 — the telephony channel (next)
+### 9.1 Tier 3 — the telephony channel
 
-The project's distinguishing contribution, and the next thing to build. Real
-voice-cloning fraud arrives over a phone line, which applies **G.711
-companding** and **narrowband filtering** (roughly 300–3400 Hz) at an 8 kHz
-sample rate.
+The project's distinguishing contribution. Real voice-cloning fraud arrives
+over a phone line, which applies **G.711 companding** and **narrowband
+filtering** (roughly 300–3400 Hz) at an 8 kHz sample rate.
 
 Band-limiting should matter a great deal, because it **destroys exactly the
 high-frequency region where vocoder artifacts live**. CQCC's advantage is
-resolving those artifacts, so the prediction is that CQCC suffers most and
+resolving those artifacts, so the prediction was that CQCC suffers most and
 MFCC least — a testable claim rather than a guess.
+
+**It held.** The two CQCC frame-level GMMs — the strongest classical systems in
+the lab at 7.91% and 8.97% EER — are the *worst two* systems at Tier 3, at
+70.24% and 70.93%. The MFCC frame GMM, the weakest of the three in the lab at
+13.57%, is the most robust of them at 42.92%. Measured on a real clip, the
+passband survives at −0.3 dB while everything above 4 kHz drops by about 25 dB.
+
+The ablation then supplied the mechanism rather than just the confirmation: at
+Tier 3 the **static coefficients are actively harmful** for CQCC. Keeping only
+the deltas takes CQCC-20 from 57.77% — inverted — down to 37.90%. Static
+carries the spectral envelope the channel mangles; the deltas carry change over
+time, which survives band-limiting.
+
+**One trap to know before the viva.** The two CQCC SVMs appear to *improve* by
+52 points, 85–89% down to 33–36%. That is not recovery. They were inverted at
+Tier 2, and destroying an inverted detector's signal walks it back toward
+chance from the far side. Only movement toward a low EER from *below* 50% is an
+improvement.
 
 ### 9.2 Known limitations
 
@@ -650,9 +676,22 @@ MFCC least — a testable claim rather than a guess.
   dataset cannot fully separate them. Tier 3 helps, because it changes the
   channel while holding the cloning tools fixed.
 - **One pretrained model, one seed.** No variance estimate over training runs.
-- **Tier 3 telephony, McNemar significance testing, the feature ablation,
-  t-SNE of the embeddings, and attention inspection on misclassified clips**
-  are all still to come; this covers the work through Tier 2.
+- **Tier 3 is a simulation.** It omits packet loss, jitter, acoustic echo and
+  handset response — every one of which would make detection *harder*. So the
+  Tier 3 numbers are an **optimistic** estimate of telephony performance.
+- **No threshold was ever chosen without test labels.** EER is computed at the
+  operating point that equalises the two error rates on the test set itself. A
+  deployed detector does not get that, so every number here is a ceiling.
+- **Attention describes, it does not explain.** The measurement shows the
+  model's errors are legible from the inside in the lab (Cohen's d = 2.6 at
+  layer 12, 4.0 within bonafide clips alone) and not out of domain (|d| ≤
+  0.85). That tracks the failure; it does not cause it. Establishing a cause
+  would need an intervention — ablate the heads carrying the effect and show
+  the errors move — which was not run.
+- **The ablation holds the component count fixed** at whatever the dev split
+  chose for that family, rather than re-tuning per configuration. Re-tuning
+  would confound "this block carries information" with "this block suited a
+  different *k*". A block that looks weak might do better with its own *k*.
 
 ---
 

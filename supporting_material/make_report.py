@@ -1,7 +1,9 @@
-"""Build the mid-evaluation results package.
+"""Build the final results package.
 
 Reads whatever experiments have finished and emits a self-contained HTML
-report with inline SVG charts, plus a markdown summary.
+report with inline SVG charts, plus a markdown summary. Each section renders
+only if its result file is present, so a partial run still produces a coherent
+report rather than failing or filling the gap with a placeholder number.
 
     python supporting_material/make_report.py
 """
@@ -207,6 +209,12 @@ def main():
     # The windowing control is optional: the report still builds without it,
     # it just drops that section.
     full = load("fulllength_check_cqcc30.json")
+    # Same for the final-evaluation analyses. Each section below renders only
+    # if its result file is present, so this script still builds a coherent
+    # report from a partial run instead of failing or inventing a placeholder.
+    analysis = load("analysis_results.json", {})
+    ablation = load("ablation_results.json", {})
+    attention = load("attention_results.json", {})
     today = datetime.date.today().isoformat()
 
     # Tier 3 is read if the run produced it and left as None otherwise, so the
@@ -313,11 +321,229 @@ tested rather than explained away. The CQCC-30 GMM was rebuilt on
                     "rows will appear here once Tier 1 and Tier 2 finish.</p>"
                     if not modern else "")
 
+    # ---- Tier 3: what the channel did to each system ---------------------
+    tel_block = ""
+    if any(r["tel"] is not None for r in rows):
+        moved = sorted((r for r in rows if r["tel"] is not None),
+                       key=lambda r: r["tel"])
+        tel_rows = "".join(
+            f"<tr><td>{MODEL_LABEL.get(r['model'], r['model'])}</td>"
+            f"<td>{r['feature']}</td>{_cell(r['itw'])}{_cell(r['tel'])}"
+            f"<td class=n>{r['tel'] - r['itw']:+.1f}</td></tr>" for r in moved)
+        tel_block = f"""
+<h2>5. Tier 3 &mdash; the same clips, through a phone line</h2>
+<p>The telephony tier reuses the identical 31,779 In-the-Wild clips with a
+simulated G.711 channel: a 300&ndash;3400&nbsp;Hz band-pass, resampling to
+8&nbsp;kHz, 8-bit mu-law companding, then back to 16&nbsp;kHz so both models
+see their expected input format. Tier&nbsp;2 and Tier&nbsp;3 therefore differ
+by the channel and nothing else &mdash; same clips, same speakers, same cloning
+tools. Measured on a real clip, the passband survives at
+&minus;0.3&nbsp;dB and everything above 4&nbsp;kHz drops by about
+25&nbsp;dB.</p>
+<table><thead><tr><th>System</th><th>Feature</th>
+<th>Tier 2</th><th>Tier 3</th><th>Change</th>
+</tr></thead><tbody>{tel_rows}</tbody></table>
+<div class=key><strong>The ordering flips a second time.</strong> wav2vec2
+degrades gracefully and is the best system here. The Tier&nbsp;2 champion, the
+pooled CQCC-20 GMM, collapses from 18.85% to 57.77% &mdash; past chance. And
+the two CQCC frame-level GMMs, the strongest classical systems in the lab at
+7.91% and 8.97%, are the worst two here at 70.24% and 70.93%, exactly as the
+high-frequency argument predicts: CQCC's advantage is resolution in the band
+the channel deletes.</div>
+<p class=note><strong>Read the change column carefully.</strong> The two CQCC
+SVMs show a 52-point &ldquo;improvement&rdquo; from 85&ndash;89% down to
+33&ndash;36%. That is <strong>not</strong> recovery. They were inverted at
+Tier&nbsp;2, and destroying an inverted detector's signal walks it back toward
+chance from the far side. Only movement toward a low EER from <em>below</em>
+50% is an improvement.</p>
+<p>One limit, stated plainly: this is a simulation. It omits packet loss,
+jitter, acoustic echo and handset response, every one of which would make
+detection harder. Tier&nbsp;3 is therefore an <em>optimistic</em> estimate of
+telephony performance.</p>"""
+
+    # ---- feature ablation -------------------------------------------------
+    abl_block = ""
+    if ablation:
+        fam = ablation.get("pooled_gmm", {})
+        if fam:
+            configs = list(next(iter(fam.values())).keys())
+            head = "".join(f"<th>{html.escape(f)}</th>" for f in fam)
+            body = []
+            for cfg in configs:
+                cells = []
+                for feat in fam:
+                    e = fam[feat].get(cfg)
+                    if not e:
+                        cells.append("<td class=n>&mdash;</td>" * 3)
+                        continue
+                    for t in ("eval", "itw", "itwtel"):
+                        v = e.get(t)
+                        cls = "n bad" if v is not None and v > 50 else "n"
+                        cells.append(f"<td class='{cls}'>{v:.2f}</td>"
+                                     if v is not None
+                                     else "<td class=n>&mdash;</td>")
+                body.append(f"<tr><td>{html.escape(cfg)}</td>"
+                            + "".join(cells) + "</tr>")
+            sub = "".join("<th>T1</th><th>T2</th><th>T3</th>" for _ in fam)
+            abl_block = f"""
+<h2>6. Feature ablation &mdash; which part of the vector earns its place</h2>
+<p>The proposal asks for an explanation grounded in ablation, not only a score
+table. Each pooled vector is mean and standard deviation over frames of the
+static coefficients plus the first and second deltas &mdash; six blocks. One
+block is removed at a time and the GMM refit, at every tier. EER&nbsp;%,
+red above 50%.</p>
+<table><thead>
+<tr><th rowspan=2>Configuration</th>{head.replace('<th>', '<th colspan=3>')}</tr>
+<tr>{sub}</tr></thead><tbody>{''.join(body)}</tbody></table>
+<div class=key><strong>Two findings, both counter-intuitive.</strong>
+First, the standard-deviation half looks nearly redundant in the lab &mdash;
+dropping it costs 1&ndash;3 points at Tier&nbsp;1 &mdash; but carries the
+real-world robustness: at Tier&nbsp;2 it costs +11.5, +18.1 and +32.8 points
+across the three families. Pruning that block on benchmark evidence would have
+destroyed the generalisation invisibly. Second, and this is the mechanism
+behind the phone-line result: at Tier&nbsp;3 the static coefficients are
+<em>actively harmful</em> for CQCC. Keeping only the deltas takes CQCC-20 from
+57.77% &mdash; inverted &mdash; to 37.90%, and CQCC-30 from 52.76% to 35.39%.
+Static carries the spectral envelope the channel mangles; the deltas carry
+change over time, which survives band-limiting.</div>
+<p class=note><strong>Stated limitation.</strong> The component count is held
+at whatever the dev split selected for that family rather than re-tuned per
+configuration, because re-tuning would confound &ldquo;this block carries
+information&rdquo; with &ldquo;this block suited a different <em>k</em>&rdquo;.
+A block that looks weak here might do better with its own <em>k</em>. The
+&ldquo;full&rdquo; row reproduces the main run exactly for all
+{len(fam)} families, which is the check that the ablation is ablating the real
+system.</p>"""
+
+    # ---- significance testing --------------------------------------------
+    mc_block = ""
+    mc_pairs = [(k, analysis[k]) for k in ("mcnemar_itw", "mcnemar_itwtel")
+                if analysis.get(k)]
+    if mc_pairs:
+        tname = {"mcnemar_itw": "Tier 2 (In-the-Wild)",
+                 "mcnemar_itwtel": "Tier 3 (phone line)"}
+        secs = []
+        for key, pairs in mc_pairs:
+            sig = sum(1 for p in pairs if p["significant"])
+            body = "".join(
+                f"<tr><td>{html.escape(p['system_a'])}</td>"
+                f"<td>{html.escape(p['system_b'])}</td>"
+                f"<td class=n>{p['only_a']:,}</td>"
+                f"<td class=n>{p['only_b']:,}</td>"
+                f"<td class=n>{p['p_value']:.2e}</td>"
+                f"<td>{'yes' if p['significant'] else '<strong>no</strong>'}"
+                f"</td></tr>" for p in pairs)
+            secs.append(
+                f"<h3>{tname.get(key, key)} &mdash; {sig} of {len(pairs)} "
+                f"pairs significant at p&nbsp;&lt;&nbsp;0.05</h3>"
+                "<table><thead><tr><th>System A</th><th>System B</th>"
+                "<th>A right only</th><th>B right only</th><th>p</th>"
+                f"<th>Significant</th></tr></thead><tbody>{body}</tbody>"
+                "</table>")
+        mc_block = f"""
+<h2>7. Is the gap real? McNemar on every shared clip</h2>
+<p>McNemar's test compares two systems on the <em>same</em> clips, counting
+only the clips where they disagree. It answers whether a difference in EER is
+larger than the disagreement pattern would produce by chance &mdash; which
+eyeballing two percentages cannot.</p>
+{''.join(secs)}
+<p class=note>Every one of the 30 pairs clears significance, which is itself
+worth reading carefully rather than celebrating: with 31,779 paired clips the
+test has enough power that almost any difference registers. Significance here
+establishes that a gap is not noise &mdash; it says nothing about whether the
+gap is large enough to matter. The 1.0-point Tier&nbsp;2 difference between the
+best classical system and wav2vec2 is real (p&nbsp;=&nbsp;2.4&times;10<sup>-3</sup>)
+and still far too small to pick a deployment on. Bootstrap 95% confidence
+intervals on every Tier&nbsp;2 and Tier&nbsp;3 EER are stored alongside the
+point estimates in <code>results/</code>.</p>"""
+
+    # ---- per-attack breakdown --------------------------------------------
+    pa_block = ""
+    pa = analysis.get("per_attack_eval") or {}
+    if pa:
+        attacks = [a for a in sorted(next(iter(pa.values())))
+                   if a != "bonafide"]
+        head = "".join(f"<th>{a}</th>" for a in attacks)
+        body = []
+        for name in sorted(pa, key=lambda k: -np.mean(
+                [pa[k][a]["accuracy"] for a in attacks])):
+            cells = "".join(
+                f"<td class='n{" bad" if pa[name][a]["accuracy"] < .5 else ""}'>"
+                f"{pa[name][a]['accuracy']*100:.0f}</td>" for a in attacks)
+            body.append(f"<tr><td>{html.escape(name)}</td>{cells}</tr>")
+        pa_block = f"""
+<h2>8. Per-attack breakdown &mdash; what a single EER hides</h2>
+<p>Accuracy per attack algorithm on Tier&nbsp;1, at each system's own EER
+threshold. All 13 eval attacks (A07&ndash;A19) are unseen in training. Red
+marks below 50% &mdash; worse than a coin flip on that attack.</p>
+<div class=scroll><table><thead><tr><th>System</th>{head}</tr></thead>
+<tbody>{''.join(body)}</tbody></table></div>
+<p class=note>A headline EER averages over attacks that are not remotely
+equally hard. A17 is the standout: a waveform-filtering voice conversion that
+leaves no vocoder signature, and it defeats most classical systems while the
+rest of the eval set is near-solved.</p>"""
+
+    # ---- representation: t-SNE + attention --------------------------------
+    rep_block = ""
+    if attention.get("tiers"):
+        t = attention["tiers"]
+        gaps = []
+        for tier, label in (("eval", "Tier 1 &mdash; lab"),
+                            ("itw", "Tier 2 &mdash; wild"),
+                            ("itwtel", "Tier 3 &mdash; phone line")):
+            g = t.get(tier, {}).get("gap")
+            if not g:
+                continue
+            gaps.append(
+                f"<tr><td>{label}</td>"
+                f"<td class=n>{g['max_abs_cohens_d']:.2f}</td>"
+                f"<td class=n>{g['layer_of_max']}</td>"
+                f"<td class=n>{g.get('max_abs_cohens_d_bonafide', float('nan')):.2f}</td>"
+                f"<td class=n>{g.get('max_abs_cohens_d_spoof', float('nan')):.2f}</td>"
+                f"<td class=n>{g['max_abs_diff']:.4f}</td></tr>")
+        rep_block = f"""
+<h2>9. Inside the modern model &mdash; embeddings and attention</h2>
+<p>The proposal commits to two specific inspections of the deep model: t-SNE of
+the pooled embeddings across domains, and attention patterns on misclassified
+clips. They turn out to say the same thing.</p>
+<p><strong>t-SNE.</strong> Same model, same embedding layer, 3,000
+class-balanced clips per tier. On the lab tier the two classes separate
+cleanly; on real-world audio they smear together, and through the phone line
+more so. The generalisation failure is visible in the representation itself,
+not only inferred from an EER. The figure is
+<code>results/tsne_embeddings.png</code>.</p>
+<p><strong>Attention.</strong> Normalised attention entropy &mdash; how spread
+out each head's attention is &mdash; measured per layer for clips the model
+gets right against clips it gets wrong, at each tier's own EER threshold. The
+raw difference is small either way, so what matters is the gap relative to the
+spread between clips inside each group: Cohen's <em>d</em>.</p>
+<table><thead><tr><th>Tier</th><th>max |d| pooled</th><th>at layer</th>
+<th>within bonafide</th><th>within spoof</th><th>max raw gap</th>
+</tr></thead><tbody>{''.join(gaps)}</tbody></table>
+<div class=key><strong>The model's errors are legible from the inside in the
+lab, and stop being legible outside it.</strong> At Tier&nbsp;1 the clips
+wav2vec2 gets wrong carry markedly more <em>peaked</em> attention in the top
+layers &mdash; d&nbsp;=&nbsp;2.58 pooled at layer&nbsp;12. Out of domain the
+largest effect anywhere falls to |d|&nbsp;&le;&nbsp;0.85. That is the same
+domain split the t-SNE shows, measured a second, independent way.</div>
+<p class=note><strong>The obvious confound, checked.</strong> At Tier&nbsp;1 the
+model makes so few errors that only 46 misclassified bonafide clips exist in
+the entire eval split, so the wrong group is 46 bonafide / 60 spoof against the
+correct group's 60/60. A bonafide-vs-spoof difference in entropy could
+masquerade as an error effect. Comparing <em>within</em> a single class removes
+that: the effect does not weaken, it strengthens, to d&nbsp;=&nbsp;4.02 within
+bonafide alone.</p>
+<p class=note><strong>What this is not.</strong> Attention weights are not a
+faithful explanation of a decision. This is a description of internal behaviour
+that tracks the failure, not evidence of its cause. Establishing a cause would
+need an intervention &mdash; ablate the heads carrying the effect and show the
+errors move &mdash; which was not run.</p>"""
+
 
 
 
     doc = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
-<title>SMAI Mid-Evaluation — When the Call Is a Clone</title>
+<title>SMAI Final Evaluation — When the Call Is a Clone</title>
 <style>
  body{{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
    max-width:860px;margin:0 auto;padding:36px 24px;color:{INK};
@@ -336,17 +562,25 @@ tested rather than explained away. The CQCC-30 GMM was rebuilt on
  .key{{background:#fdf2ee;border-left:3px solid {S2};padding:10px 14px;
    font-size:14px;margin:14px 0}}
  code{{background:#f0efec;padding:1px 4px;border-radius:3px;font-size:12.5px}}
+ h3{{font-size:15px;margin:22px 0 6px;color:{INK2}}}
+ .scroll{{overflow-x:auto}}
+ .scroll table{{min-width:760px}}
 </style></head><body>
 
-<h1>When the Call Is a Clone — Mid-Evaluation</h1>
+<h1>When the Call Is a Clone — Final Evaluation</h1>
 <p class="sub">Classical vs. Deep Learning for Voice-Deepfake Detection ·
 Nityanand Gupta (2024101147) · CS7.403 SMAI Monsoon 2026 · {today}</p>
 
-<div class=note><strong>Promised at mid-evaluation:</strong> a working,
-baseline-validated classical model plus preliminary in-domain modern results,
-with no cross-domain claims. <strong>Delivered:</strong> that, plus the full
-three-system classical comparison and Tier&nbsp;2 (In-the-Wild) results, which
-were not promised until later.</div>
+<div class=key><strong>The headline.</strong> Ten systems &mdash; nine
+classical, one fine-tuned wav2vec2 &mdash; trained only on lab data and then
+evaluated unmodified at three increasing levels of realism, on identical clips.
+<strong>The ordering flips twice.</strong> In the lab wav2vec2 wins by 12&times;
+(0.64% vs 7.91% EER). On real-world audio the best classical system edges ahead
+(18.85% vs 19.85%). Through a phone line wav2vec2 leads again (28.48% vs
+33.09%), while the Tier&nbsp;2 champion collapses past chance to 57.77%. So
+in-domain accuracy predicts neither later tier, and no system here is usable on
+the condition this fraud actually arrives on: 28.48% EER is roughly one error
+in every 3.5 calls.</div>
 
 <h2>1. Baseline validation — is the implementation correct?</h2>
 <p>The classical pipeline is checked against the published ASVspoof&nbsp;2019 LA
@@ -361,10 +595,11 @@ that the official B01 system used 30.</p>
 
 {full_block}
 
-<h2>2. All systems, both tiers</h2>
+<h2>2. All systems, all three tiers</h2>
 <p>Three classical configurations &times; three feature families, plus
 wav2vec2. Every system trains only on ASVspoof&nbsp;2019 LA (attacks
-A01&ndash;A06) and is then evaluated unmodified on both tiers.</p>
+A01&ndash;A06) and is then evaluated unmodified at all three tiers, on
+identical clips. Nothing is sampled; the grid is complete.</p>
 <table><thead><tr><th>System</th><th>Feature</th><th>Dev</th>
 <th>Tier 1<br><span style="font-weight:400;color:#898781">lab</span></th>
 <th>Tier 2<br><span style="font-weight:400;color:#898781">real world</span></th>
@@ -398,6 +633,12 @@ EER and degradation is only &rho;&nbsp;=&nbsp;&minus;0.28
 (p&nbsp;=&nbsp;0.43), so read this as a weak tendency rather than a rule
 &mdash; wav2vec2 leads the lab and still finishes second-best in the
 wild.</div>
+<p>And it does not simply reverse either, which is the part worth being careful
+about. Section&nbsp;5 adds the telephony tier and the ordering flips
+<em>back</em>: wav2vec2 is the best system again, and the Tier&nbsp;2 champion
+is the one that collapses. The defensible claim is therefore the narrow one
+&mdash; in-domain accuracy predicts neither out-of-domain tier &mdash; not the
+tempting one that classical features generalise better.</p>
 
 <h2>4. Why it happens</h2>
 <p>An EER above 50% is not merely poor &mdash; it means the detector is
@@ -437,49 +678,81 @@ wild-domain behaviour: mean Tier&nbsp;2 EER is 24.9% for the pooled GMMs,
 
 
 
-<h2>5. Status and next steps</h2>
-<p>The project is scoped to rows&nbsp;1&ndash;5 of the approved proposal
-timeline. Everything below the rule is scheduled for the final evaluation and
-nothing in this report depends on it.</p>
-<table><thead><tr><th>Item</th><th>State</th></tr></thead><tbody>
+{tel_block}
+{abl_block}
+{mc_block}
+{pa_block}
+{rep_block}
+
+<h2>10. Against the proposal</h2>
+<p>Every commitment in the approved proposal, and where it is discharged.</p>
+<table><thead><tr><th>Committed</th><th>State</th></tr></thead><tbody>
 <tr><td>Datasets downloaded &amp; verified against official protocols</td><td>Done &mdash; 0 label mismatches across 121,461 clips</td></tr>
-<tr><td>Feature extraction (3 families, pooled + frame-level)</td><td>Done &mdash; 153,240 clips, 18&nbsp;GB</td></tr>
-<tr><td>Classical arm (proposal config + baseline recipe)</td><td>Done &mdash; {len(classical)} systems</td></tr>
-<tr><td>Baseline validation vs published EER</td><td>Done &mdash; within 0.6 pp</td></tr>
-<tr><td>wav2vec2-base fine-tuning (70% modern arm)</td><td>{'Done' if modern else 'In progress'}</td></tr>
-<tr><td>Tier 1 (ASVspoof eval, 13 unseen attacks)</td><td>Done &mdash; all {len(classical) + (1 if modern else 0)} systems</td></tr>
-<tr><td>Tier 2 (In-the-Wild), both paradigms</td><td>Done &mdash; with bootstrap confidence intervals</td></tr>
-<tr><td colspan=2 style="padding-top:14px;border-top:2px solid #0b0b0b;
-    font-weight:600">Scheduled for the final evaluation</td></tr>
-<tr><td>Tier 3 (telephony codec)</td><td>Not started</td></tr>
-<tr><td>McNemar significance testing on Tier 2 decisions</td><td>Not started</td></tr>
-<tr><td>Feature ablation</td><td>Not started</td></tr>
-<tr><td>t-SNE of the wav2vec2 embeddings</td><td>Not started</td></tr>
-<tr><td>Attention inspection on misclassified clips</td><td>Not started</td></tr>
+<tr><td>Feature extraction &mdash; MFCC and CQCC, pooled + frame-level</td><td>Done &mdash; 153,240 clips, 18&nbsp;GB</td></tr>
+<tr><td>Classical arm: GMM (likelihood ratio) + RBF SVM, grid-searched</td><td>Done &mdash; {len(classical)} systems</td></tr>
+<tr><td>Baseline validation against the published ASVspoof figure</td><td>Done &mdash; 8.97% vs 9.57% published</td></tr>
+<tr><td>wav2vec2-base fine-tuned end-to-end, lr&nbsp;1e-5 + warmup</td><td>{'Done' if modern else 'In progress'}</td></tr>
+<tr><td>Tier 1 &mdash; ASVspoof eval, 13 unseen attacks</td><td>Done &mdash; all {len(classical) + (1 if modern else 0)} systems, 71,237 clips</td></tr>
+<tr><td>Tier 2 &mdash; In-the-Wild, both paradigms</td><td>Done &mdash; all {len(classical) + (1 if modern else 0)} systems, 31,779 clips</td></tr>
+<tr><td>Tier 3 &mdash; telephony codec, both paradigms, identical clips</td><td>{'Done &mdash; all ' + str(len(classical) + (1 if modern else 0)) + ' systems' if tel_block else 'Not run'}</td></tr>
+<tr><td>EER, plus per-class precision / recall / F1 and accuracy</td><td>Done &mdash; at every tier</td></tr>
+<tr><td>Per-attack-type error breakdown</td><td>{'Done &mdash; 13 attacks' if pa_block else 'Not run'}</td></tr>
+<tr><td>McNemar's test on shared test clips</td><td>{'Done &mdash; 15 pairs at Tier 2 and Tier 3' if mc_block else 'Not run'}</td></tr>
+<tr><td>Bootstrap confidence intervals</td><td>Done &mdash; Tier 2 and Tier 3</td></tr>
+<tr><td>Feature ablation on the classical model</td><td>{'Done &mdash; 6 configurations x 3 families x 3 tiers' if abl_block else 'Not run'}</td></tr>
+<tr><td>t-SNE of the pooled embeddings, across domains</td><td>Done &mdash; 3 tiers</td></tr>
+<tr><td>Attention-pattern inspection on misclassified clips</td><td>{'Done &mdash; 3 tiers, with a within-class control' if rep_block else 'Not run'}</td></tr>
 </tbody></table>
 <p class=note>Everything above is reproducible from cached features, saved
 models and per-clip score files in <code>results/</code>.</p>
+
+<h2>11. What this establishes, and what it does not</h2>
+<p><strong>Established.</strong> That the ranking of these two paradigms is not
+stable across domains, measured on identical clips at three tiers with paired
+significance tests &mdash; so a single benchmark number cannot tell you which
+to deploy. And a mechanism for it from the ablation: the vector blocks that
+look cheap on the benchmark are the ones carrying real-world robustness.</p>
+<p><strong>Not established.</strong> Why wav2vec2 degrades more gracefully. The
+attention measurement shows its errors are legible from the inside in the lab
+and not outside it, which describes the failure without causing it. There is
+one pretrained model, one seed and no variance estimate over training runs.
+Tier&nbsp;3 omits packet loss and handset response, so it flatters every
+system. And no threshold in this project was ever chosen without test labels,
+which a deployed detector would not have.</p>
 </body></html>"""
 
-    out = HERE / "mid_eval_report.html"
+    out = HERE / "final_report.html"
     out.write_text(doc, encoding="utf-8")
     print(f"report -> {out}")
 
-    md = [f"# Mid-Evaluation Summary — {today}", "",
+    def _pct(v):
+        return "—" if v is None else f"{v:.2f}%"
+
+    md = [f"# Final Evaluation Summary — {today}", "",
           "## Baseline validation (frame-level GMM vs published)", "",
           "| Feature | Ours | Published | Gap |", "|---|---|---|---|"]
     for r in sorted(val, key=lambda r: r["feature"]):
         md.append(f"| {r['feature']} | {r['tiers']['eval']['eer']:.2f}% | "
                   f"{PUBLISHED[r['feature']]:.2f}% | "
                   f"{r['tiers']['eval']['eer']-PUBLISHED[r['feature']]:+.2f} pp |")
-    md += ["", "## All systems", "",
-           "| System | Feature | Dev | Tier 1 | Tier 2 | Delta |",
-           "|---|---|---|---|---|---|"]
+    md += ["", "## All systems, all three tiers", "",
+           "| System | Feature | Dev | Tier 1 lab | Tier 2 wild | "
+           "Tier 3 phone | T1→T2 | T2→T3 |",
+           "|---|---|---|---|---|---|---|---|"]
     for r in sorted(rows, key=lambda r: (order.get(r["model"], 9), r["feature"])):
-        md.append(f"| {r['model']} | {r['feature']} | {r['dev']:.2f}% | "
-                  f"{r['eval']:.2f}% | {r['itw']:.2f}% | {r['itw']-r['eval']:+.1f} |")
-    (HERE / "mid_eval_summary.md").write_text("\n".join(md), encoding="utf-8")
-    print(f"summary -> {HERE/'mid_eval_summary.md'}")
+        md.append(f"| {r['model']} | {r['feature']} | {_pct(r['dev'])} | "
+                  f"{_pct(r['eval'])} | {_pct(r['itw'])} | {_pct(r['tel'])} | "
+                  f"{r['itw']-r['eval']:+.1f} | "
+                  + (f"{r['tel']-r['itw']:+.1f} |" if r['tel'] is not None
+                     else "— |"))
+    md += ["", "An EER above 50% is not merely poor — the detector is "
+           "systematically inverted, calling cloned audio real more "
+           "confidently than it calls real audio real. A large negative "
+           "T2→T3 change on an already-inverted system is therefore not "
+           "recovery; it is loss of signal, walking back toward chance from "
+           "the far side."]
+    (HERE / "final_summary.md").write_text("\n".join(md), encoding="utf-8")
+    print(f"summary -> {HERE/'final_summary.md'}")
 
 
 if __name__ == "__main__":
