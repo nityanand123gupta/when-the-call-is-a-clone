@@ -162,14 +162,16 @@ systems do this at some point."
 ## 9 — How the settings were chosen *(~45s)*
 
 **Say:** Every setting was picked on the tuning set, never on a test set.
-This is the whole search, not just the winner.
+Both searches are on the slide.
 
-Point at the curve: "I tried 1, 2, 4, 8, 16 and 32 parts in the GMM. The
-rings are what I chose — 8 for CQCC-20 and MFCC, 16 for CQCC-30."
+**Left — the GMM.** "One setting: how many parts. I tried 1, 2, 4, 8, 16 and
+32. The rings are what I chose — 8 for MFCC and CQCC-20, 16 for CQCC-30."
 
-**Two things to say:** the curve is flat past 8, so the result doesn't depend
-on getting that number exactly right. And the SVM's two settings were
-searched on the same tuning set.
+**Right — the SVM.** "Two settings, so it's a grid instead of a curve. Nine
+combinations per feature set, red box is the one I took."
+
+**Then the point:** "The GMM curve is flat past 8, and four of the CQCC-20
+SVM cells tie — so neither choice is balanced on a knife edge." 
 
 *If asked "did you tune on the test set?"* — no. The test tiers were scored
 once, at the end.
@@ -186,8 +188,10 @@ score.
 **Say:** Three feature sets times three classical setups is nine systems,
 plus wav2vec2 makes ten. Every one tested on all three tiers.
 
-These are the lab scores. "wav2vec2 reads raw audio, so it has no feature
-column — it scores 0.64% on the same clips."
+"These are Tier 1 — the lab scores. Every column says EER, lower is better."
+
+Point at the purple card: "wav2vec2 isn't in the table because it reads raw
+audio — there's no feature column for it. It scores 0.64% on the same clips."
 
 **The point:** nine classical systems, not one. So a result can't be a lucky
 setup.

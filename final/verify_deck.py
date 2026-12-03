@@ -167,6 +167,11 @@ def facts():
         for feat in sw[fam]:
             for pt in sw[fam][feat]["points"]:
                 add(pt["dev_eer"])
+    # the largest dev swing past 8 components, quoted on the settings slide
+    for feat in sw["pooled_gmm"]:
+        tail = [q["dev_eer"] for q in sw["pooled_gmm"][feat]["points"]
+                if q["n_components"] >= 8]
+        add(max(tail) - min(tail))
 
     # per-attack accuracies
     for sysname, by_attack in ana["per_attack_eval"].items():
@@ -229,7 +234,7 @@ TERMS = {
     "GMM": "Gaussian mixture model",
     "SVM": "support vector machine",
     "G.711": "phone codec",
-    "POOLED": "turn the whole clip into one fixed list",
+    "POOLED": "one fixed list for the whole clip",
     "FRAME-LEVEL": "score every short slice",
     "domain shift": "domain shift",
     "t-SNE": "A map of what the model hears",

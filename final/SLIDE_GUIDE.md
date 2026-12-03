@@ -243,10 +243,17 @@ tiers were scored once, at the end.**
 pooled GMM is fitted to one vector per clip. More components than that cannot
 be estimated reliably.
 
-**The trade-off to state out loud:** the curve is **flat past 8**. Going from
-8 to 32 moves CQCC-20 by about 0.1 points. So the result does not balance on
-picking exactly the right number — which is also the honest reason not to
+**The trade-off to state out loud:** the curve is **flat past 8**. The largest
+swing beyond 8 components, across all three feature sets, is **0.74 points**
+(MFCC; CQCC-20 is 0.55 and CQCC-30 is 0.51). So the result does not balance
+on picking exactly the right number — which is also the honest reason not to
 over-claim the specific value.
+
+**Both searches are now on slide 9**, side by side: the GMM as a curve
+because its one setting is ordered, the SVM as a 9x3 heat map because its two
+settings are not. The heat map is per-column shaded — MFCC sits around 12%
+and CQCC around 1%, so one shared colour scale would paint the whole CQCC
+half flat.
 
 ### SVM grid — dev EER % on the search subsample
 
@@ -274,7 +281,7 @@ what makes the published-number comparison on slide 11 meaningful.
 
 ---
 
-## Slide 10 — Everything we ran
+## Slide 10 — Everything we ran, Tier 1 results
 
 3 feature sets × 3 setups = **9 classical systems**, + wav2vec2 = **10**.
 Each tested at all three tiers. Tier 1 EER %:

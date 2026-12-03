@@ -47,7 +47,8 @@ THREE_TIERS_IN = (10.0, 3.5)
 TSNE_IN = (5.3, 1.78)
 PIPELINE_IN = (8.3, 8.3 * 4.4 / 12)      # keeps the drawing's own aspect
 DUMBBELL_IN = (11.5, 3.7)
-SWEEP_IN = (7.4, 3.35)
+SWEEP_IN = (5.45, 2.55)
+SVM_IN = (5.45, 2.55)
 INVERSION_IN = (7.1, 2.75)
 VALIDATION_IN = (5.3, 2.15)
 CONFUSION_IN = (6.3, 2.25)
@@ -306,23 +307,87 @@ def fig_sweep_deck():
                    facecolor="none", edgecolor=col, lw=2.6)
     ax.set_xscale("log", base=2)
     ax.set_xticks(ks); ax.set_xticklabels([str(k) for k in ks])
-    ax.set_xlabel("Number of parts in the GMM", fontsize=12, color=INK2)
-    ax.set_ylabel("Score on the tuning set (%)\nlower is better",
-                  fontsize=11.5, color=INK2)
+    ax.set_xlabel("Number of parts in the GMM", fontsize=10.5, color=INK2)
+    ax.set_ylabel("Tuning-set score (%)\nlower is better", fontsize=10,
+                  color=INK2)
     ax.grid(color=GRID, lw=.9); ax.set_axisbelow(True)
     for sp in ("top", "right"):
         ax.spines[sp].set_visible(False)
-    ax.tick_params(colors=MUTED, labelsize=11)
+    ax.tick_params(colors=MUTED, labelsize=9.5)
     # centre right: every curve is low or flat there, so the box sits
     # in empty space instead of over the MFCC line
-    ax.legend(frameon=False, fontsize=11.5, loc="center right")
+    ax.legend(frameon=False, fontsize=10, loc="center right")
     # Bottom left: every curve starts high on the left, so this corner is
     # the only empty one. Under the legend it collided with it.
-    ax.annotate("ringed = the setting we chose", xy=(.02, .04),
-                xycoords="axes fraction", ha="left", fontsize=11,
+    ax.annotate("ringed = chosen", xy=(.02, .04),
+                xycoords="axes fraction", ha="left", fontsize=9.5,
                 color=MUTED)
     fig.tight_layout()
     out = FIGS / "sweep_deck.png"
+    fig.savefig(out, dpi=220, facecolor=PAPER)
+    plt.close(fig)
+    return out
+
+
+def fig_svm_deck():
+    """The SVM grid: nine settings, three feature sets, as a heat map.
+
+    The GMM search is a curve because its one setting is ordered. The SVM
+    has two settings and no natural ordering between them, so a grid of
+    cells is the honest shape -- and it shows at a glance that CQCC's cells
+    are nearly all equally good while MFCC's are nearly all equally poor.
+
+    The cells are SELECTION scores, measured on a subsample; the slide says
+    so. They are not the final dev figures.
+    """
+    sw = RESULTS / "hyperparam_sweep.json"
+    if not sw.exists():
+        return None
+    import json
+    d = json.load(open(sw))
+    feats = ("mfcc", "cqcc20", "cqcc30")
+    names = ("MFCC", "CQCC-20", "CQCC-30")
+    combos = [(C, gam) for C in (1.0, 10.0, 100.0)
+              for gam in ("scale", "0.001", "0.01")]
+
+    M = np.array([[next(p["dev_eer"] for p in d["pooled_svm"][f]["points"]
+                        if p["C"] == C and str(p["gamma"]) == gam)
+                   for f in feats] for C, gam in combos])
+
+    fig, ax = plt.subplots(figsize=SVM_IN)
+    # per-column normalisation: MFCC sits around 12% and CQCC around 1%, so
+    # one shared scale would paint the whole CQCC half a single flat colour
+    norm = (M - M.min(axis=0)) / np.ptp(M, axis=0)
+    ax.imshow(norm, cmap="Blues_r", aspect="auto", vmin=0, vmax=1)
+
+    best = {j: min(range(len(combos)), key=lambda i: M[i, j])
+            for j in range(len(feats))}
+    for i in range(len(combos)):
+        for j in range(len(feats)):
+            chosen = (d["pooled_svm"][feats[j]]["best"]["C"],
+                      str(d["pooled_svm"][feats[j]]["best"]["gamma"]))
+            is_pick = combos[i] == chosen
+            ax.text(j, i, f"{M[i, j]:.2f}", ha="center", va="center",
+                    fontsize=9, fontweight="bold" if is_pick else "normal",
+                    color="#ffffff" if norm[i, j] < .45 else INK)
+            if is_pick:
+                ax.add_patch(plt.Rectangle((j - .5, i - .5), 1, 1,
+                                           fill=False, edgecolor=CRIT,
+                                           lw=2.0, zorder=5))
+    ax.set_xticks(range(len(feats)))
+    ax.set_xticklabels(names, fontsize=10)
+    ax.set_yticks(range(len(combos)))
+    ax.set_yticklabels([f"C={C:g}   γ={gam}" for C, gam in combos],
+                       fontsize=8.5)
+    ax.set_xlabel("Tuning-set score (%) — lower is better        "
+                  "red = chosen", fontsize=9.5, color=INK2)
+    ax.tick_params(colors=MUTED, length=0)
+    for t in ax.get_yticklabels() + ax.get_xticklabels():
+        t.set_color(INK)
+    for sp in ax.spines.values():
+        sp.set_visible(False)
+    fig.tight_layout()
+    out = FIGS / "svm_deck.png"
     fig.savefig(out, dpi=220, facecolor=PAPER)
     plt.close(fig)
     return out
@@ -471,7 +536,7 @@ def build_deck_figures():
     """Regenerate every variant, so the deck can never ship a stale one."""
     cls, _, rows = load()
     made = [fig_three_tiers_deck(rows), fig_tsne_deck(), fig_pipeline_deck(),
-            fig_dumbbell_deck(rows), fig_sweep_deck(),
+            fig_dumbbell_deck(rows), fig_sweep_deck(), fig_svm_deck(),
             fig_inversion_deck(cls), fig_validation_deck(cls),
             fig_confusion_deck()]
     return [p for p in made if p]

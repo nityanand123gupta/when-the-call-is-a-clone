@@ -51,7 +51,7 @@ from pptx.util import Inches, Pt                              # noqa: E402
 from make_deck import disp, pic, RESULTS                      # noqa: E402
 from deck_figures import (                                    # noqa: E402
     build_deck_figures, THREE_TIERS_IN, TSNE_IN, PIPELINE_IN,
-    DUMBBELL_IN, SWEEP_IN, INVERSION_IN, VALIDATION_IN,
+    DUMBBELL_IN, SWEEP_IN, SVM_IN, INVERSION_IN, VALIDATION_IN,
     CONFUSION_IN)
 import style as st                                            # noqa: E402
 
@@ -415,30 +415,42 @@ def build(detailed=False):
     # ═══ 5. METHODOLOGY (3/3) ═════════════════════════════════════════════
     s = P("Methodology", "Settings", "How the settings were chosen",
           "Every setting was picked using the tuning set only, never a test "
-          "set. This is the whole GMM search, not just the winner.")
-    sw_w, sw_h = SWEEP_IN
-    st._rounded(s, Inches(.62), Inches(1.95), Inches(sw_w + .5),
-                Inches(sw_h + .45), st.CARD)
-    pic(s, "sweep_deck.png", Inches(.87), Inches(2.15), w=Inches(sw_w))
-    rx, rw = Inches(8.72), Inches(4.0)
-    st.card(s, rx, Inches(1.95), rw, Inches(1.25),
-            eyebrow="Picked on the tuning set", accent=st.GREEN,
-            body="The test tiers were scored once, right at the end. No "
-                 "test number ever chose a setting.", bsize=12.5)
-    st.card(s, rx, Inches(3.33), rw, Inches(1.35),
-            eyebrow="The curve is flat near the bottom", accent=st.BLUE,
-            body="Past 8 parts the score barely moves, so the result does "
-                 "not depend on getting that number exactly right.",
-            bsize=12.5)
-    st.card(s, rx, Inches(4.72), rw, Inches(1.42),
-            eyebrow="The SVM was chosen the same way", accent=st.ORANGE,
-            body="Its two settings were searched on the same tuning set — "
-                 "on a subsample, to keep the runtime down — and the "
-                 "winner was then refit on all of the training data.",
-            bsize=12.5)
-    st.band(s, Inches(.62), Inches(6.25), Inches(12.1), Inches(.62),
-            "Chosen: 8 parts for CQCC-20 and MFCC, 16 for CQCC-30.",
-            size=14, bold=True)
+          "set. Both halves of the search are here, not just the winners.")
+    # Both searches shown. The GMM has one ordered setting, so it is a
+    # curve; the SVM has two unordered ones, so it is a grid. Describing
+    # the SVM in prose while showing the GMM made the slide look like half
+    # an answer.
+    st.card(s, Inches(.62), Inches(1.88), Inches(5.95), Inches(3.3),
+            eyebrow="The GMM — how many parts", accent=st.BLUE, body="")
+    pic(s, "sweep_deck.png", Inches(.87), Inches(2.45),
+        w=Inches(SWEEP_IN[0]))
+    st.card(s, Inches(6.77), Inches(1.88), Inches(5.95), Inches(3.3),
+            eyebrow="The SVM — C and gamma", accent=st.ORANGE, body="")
+    pic(s, "svm_deck.png", Inches(7.02), Inches(2.45),
+        w=Inches(SVM_IN[0]))
+    # Three short bullet lists rather than three paragraphs. Each card makes
+    # three parallel statements, and as prose the reader has to work out
+    # where one ends and the next begins.
+    swing = max(max(q["dev_eer"] for q in sw["pooled_gmm"][f]["points"]
+                    if q["n_components"] >= 8)
+                - min(q["dev_eer"] for q in sw["pooled_gmm"][f]["points"]
+                      if q["n_components"] >= 8)
+                for f in ("mfcc", "cqcc20", "cqcc30"))
+    for i, (eye, col, pts) in enumerate([
+            ("Chosen on the tuning set", st.GREEN,
+             ["Picked on the tuning split only",
+              "Test tiers scored once, at the very end",
+              "GMM: 8 parts, or 16 for CQCC-30"]),
+            ("The choice is not fragile", st.BLUE,
+             ["Past 8 parts the GMM curve is flat",
+              f"Biggest swing past 8: {swing:.2f} points",
+              "Four SVM cells tie — we took the smallest C"]),
+            ("Why the SVM is a grid, not a curve", st.ORANGE,
+             ["Two settings, nine combinations each",
+              "Scored on a subsample, to save time",
+              "Winner refit on all the training data"])]):
+        st.card(s, Inches(.62 + i * 4.1), Inches(5.33), Inches(3.9),
+                Inches(1.3), eyebrow=eye, accent=col, points=pts, bsize=11.5)
 
     # ═══ DETAIL: three methodology slides ═════════════════════════════════
     if detailed:
@@ -549,15 +561,19 @@ def build(detailed=False):
                 "once, beside it, for completeness.", size=14, bold=True)
 
     # ═══ 6. EXPERIMENTS (1/2) ═════════════════════════════════════════════
-    s = P("Experiments", "Experiments", "Everything we ran",
+    s = P("Experiments", "Experiments", "Everything we ran — Tier 1 results",
           f"3 feature sets × 3 classical setups = 9 systems, plus wav2vec2 "
           f"= {n_sys}. Every one of them was tested on all three tiers.")
 
     def cell(model, feat):
         return f"{g(model, feat)['tiers']['eval']['eer']:.2f}"
 
-    st.grid(s, Inches(.62), Inches(2.0), Inches(12.1), Inches(1.9), [
-        ["Setup", "MFCC", "CQCC-20", "CQCC-30", "What it is for"],
+    # "EER %" in every score column: a bare "12.27" under "MFCC" does not
+    # say what it is, and the slide should not need a caption to explain
+    # its own table.
+    st.grid(s, Inches(.62), Inches(2.0), Inches(12.1), Inches(2.0), [
+        ["Setup", "MFCC\nEER %", "CQCC-20\nEER %", "CQCC-30\nEER %",
+         "What it is for"],
         ["Pooled GMM", cell("pooled-GMM", "mfcc"),
          cell("pooled-GMM", "cqcc20"), cell("pooled-GMM", "cqcc30"),
          "The main setup the proposal asked for"],
@@ -569,23 +585,24 @@ def build(detailed=False):
          "The official baseline recipe"],
     ], col_w=[Inches(2.3), Inches(1.2), Inches(1.35), Inches(1.35),
               Inches(5.9)], size=13, head=12.5, left_cols=(4,))
-    st.card(s, Inches(.62), Inches(4.15), Inches(5.95), Inches(1.5),
+    # wav2vec2 takes no handcrafted feature, so it cannot sit in a feature
+    # column without reading as though it had been run on MFCCs. Shown as
+    # its own figure instead of explained away in a caption.
+    # 1.8in, not 1.6: stat() anchors its caption to the bottom of the card,
+    # so a short card drives the caption up into the big number.
+    st.stat(s, Inches(.62), Inches(4.22), Inches(3.3), Inches(1.8),
+            "wav2vec2 — Tier 1", f"{w2v['t1']:.2f}%",
+            "reads raw audio, so it has\nno feature column above",
+            color=st.PURPLE, vsize=30)
+    st.card(s, Inches(4.25), Inches(4.22), Inches(8.47), Inches(1.8),
             eyebrow="Two words used in every table ahead", accent=st.ACCENT,
-            body="POOLED — turn the whole clip into one fixed list: the "
-                 "average and the spread of each coefficient (120 numbers, "
-                 "180 for CQCC-30).\n"
-                 "FRAME-LEVEL — score every short slice on its own (10 ms "
-                 "for MFCC, 16 ms for CQCC), then average them. This is "
-                 "the official baseline recipe.",
-            bsize=12.5)
-    st.card(s, Inches(6.77), Inches(4.15), Inches(5.95), Inches(1.5),
-            eyebrow="Reading the table", accent=st.ACCENT,
-            body="These are Tier 1 (lab) scores, EER %. Every number is a "
-                 "system that was really trained and really scored.\n"
-                 "wav2vec2 reads raw audio, so it has no feature column "
-                 f"here. It scores {w2v['t1']:.2f}% on the same clips.",
-            bsize=12.5)
-    st.band(s, Inches(.62), Inches(5.9), Inches(12.1), Inches(.85),
+            points=["POOLED — one fixed list for the whole clip: the "
+                    "average and the spread of each coefficient "
+                    "(120 numbers, 180 for CQCC-30)",
+                    "FRAME-LEVEL — score every short slice on its own "
+                    "(10 ms for MFCC, 16 ms for CQCC), then average them — "
+                    "the official baseline recipe"], bsize=12)
+    st.band(s, Inches(.62), Inches(6.14), Inches(12.1), Inches(.68),
             "Nine classical systems, not one — so a result cannot be a "
             "lucky setup.", size=14.5, bold=True)
 

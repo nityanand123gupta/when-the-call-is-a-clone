@@ -455,10 +455,16 @@ tiers were scored once, at the end.</strong></p>
 <p><strong>Why the grid stops at 32:</strong> only 2,580 bonafide training clips exist, and a
 pooled GMM is fitted to one vector per clip. More components than that cannot
 be estimated reliably.</p>
-<p><strong>The trade-off to state out loud:</strong> the curve is <strong>flat past 8</strong>. Going from
-8 to 32 moves CQCC-20 by about 0.1 points. So the result does not balance on
-picking exactly the right number — which is also the honest reason not to
+<p><strong>The trade-off to state out loud:</strong> the curve is <strong>flat past 8</strong>. The largest
+swing beyond 8 components, across all three feature sets, is <strong>0.74 points</strong>
+(MFCC; CQCC-20 is 0.55 and CQCC-30 is 0.51). So the result does not balance
+on picking exactly the right number — which is also the honest reason not to
 over-claim the specific value.</p>
+<p><strong>Both searches are now on slide 9</strong>, side by side: the GMM as a curve
+because its one setting is ordered, the SVM as a 9x3 heat map because its two
+settings are not. The heat map is per-column shaded — MFCC sits around 12%
+and CQCC around 1%, so one shared colour scale would paint the whole CQCC
+half flat.</p>
 <h3>SVM grid — dev EER % on the search subsample</h3>
 <table>
 <thead>
@@ -510,7 +516,7 @@ over-claim the specific value.</p>
 ASVspoof baseline recipe. Using the official value is the whole point: it is
 what makes the published-number comparison on slide 11 meaningful.</p>
 <hr />
-<h2>Slide 10 — Everything we ran</h2>
+<h2>Slide 10 — Everything we ran, Tier 1 results</h2>
 <p>3 feature sets × 3 setups = <strong>9 classical systems</strong>, + wav2vec2 = <strong>10</strong>.
 Each tested at all three tiers. Tier 1 EER %:</p>
 <table>

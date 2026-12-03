@@ -156,10 +156,33 @@ def foot(slide, n):
 
 
 # ── cards ──────────────────────────────────────────────────────────────────
+def _points(slide, x, y, w, h, items, size, accent):
+    """A bulleted list: a coloured bullet, then the text in body grey."""
+    box = slide.shapes.add_textbox(x, y, w, h)
+    tf = box.text_frame
+    tf.word_wrap = True
+    tf.margin_left = tf.margin_right = 0
+    tf.margin_top = tf.margin_bottom = 0
+    for i, item in enumerate(items):
+        p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+        p.space_after = Pt(5)
+        dot = p.add_run(); dot.text = "•  "
+        dot.font.size = Pt(size); dot.font.bold = True
+        dot.font.color.rgb = accent; dot.font.name = FONT
+        txt = p.add_run(); txt.text = item
+        txt.font.size = Pt(size); txt.font.color.rgb = INK2
+        txt.font.name = FONT
+    return box
+
+
 def card(slide, x, y, w, h, eyebrow=None, body=None, accent=ACCENT,
-         esize=11, bsize=13.5, lead=None, lsize=15.5):
+         esize=11, bsize=13.5, lead=None, lsize=15.5, points=None):
     """White card. Optional coloured eyebrow, optional bold lead line, then
-    body paragraphs split on newline."""
+    either body paragraphs (split on newline) or a bulleted list.
+
+    `points` is for a card making several short parallel statements. Prose
+    forces the reader to find the boundaries; bullets hand them over.
+    """
     _rounded(slide, x, y, w, h, CARD)
     runs = []
     if eyebrow:
@@ -168,12 +191,19 @@ def card(slide, x, y, w, h, eyebrow=None, body=None, accent=ACCENT,
         runs.append((lead, lsize, True, INK))
     if body:
         runs += [(ln, bsize, False, INK2) for ln in body.split("\n")]
+    if points:
+        top = y + Inches(.26) + (Inches(.3) if eyebrow else 0) \
+            + (Inches(.34) if lead else 0)
+        _points(slide, x + Inches(.3), top, w - Inches(.6),
+                h - (top - y) - Inches(.18), points, bsize, accent)
     if runs:
         # A card that holds only an eyebrow is a frame for a figure placed
         # inside it. Sizing its textbox to the whole card would make every
         # such figure look like it overlapped text; the box is sized to the
         # text instead, which is also what a geometry check needs to be true.
         th = (h - Inches(.45)) if (lead or body) else Inches(.32)
+        if points:
+            th = Inches(.32) + (Inches(.34) if lead else Inches(0))
         _text(slide, x + Inches(.3), y + Inches(.26), w - Inches(.6),
               th, runs, space=6)
 
