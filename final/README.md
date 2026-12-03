@@ -12,6 +12,7 @@ experiments.
 | `Final_Presentation.pdf` | Same deck, exported by PowerPoint |
 | `SPEAKER_NOTES.md` / `.html` / `.pdf` | What to say, per slide, with timings |
 | `make_final_deck.py` | Builds the deck |
+| `deck_figures.py` | Re-renders three figures at presentation size (below) |
 
 ## The structure
 
@@ -38,6 +39,30 @@ puts the sections out of order, the build fails rather than quietly producing
 a deck that breaks the brief.
 
 Speaking time is about **13m25s**, which leaves room for questions.
+
+## Why three figures are rendered twice
+
+The shared figures in `supporting_material/figures/` are drawn for a page —
+`three_tiers.png` is 11.8in wide, `tsne_embeddings.png` is 16.2in. This deck
+gives them a third of a slide, so python-pptx scales them down and every label
+inside scales with them: an 8.5pt axis label became 5pt, a panel title 2.8pt.
+That is decoration, not information.
+
+`deck_figures.py` re-renders those three *at the size the slide gives them*,
+so a matplotlib fontsize of 11 is 11pt on the slide. Same cached results, same
+colours, same ordering — only the drawing size and the division of labour
+between image and slide differ:
+
+| Figure | Change |
+|---|---|
+| `three_tiers_deck.png` | Legend by model family outside the axes, instead of ten 5pt labels inside it |
+| `tsne_deck.png` | All in-figure text removed — the slide draws the tier labels and names the colours |
+| `pipeline_deck.png` | Same diagram, 11.5pt headings instead of 6.6pt |
+
+`make_final_deck.py` calls `build_deck_figures()` itself, so the deck cannot
+ship a stale variant. The display widths live in `deck_figures.py` as
+`THREE_TIERS_IN`, `TSNE_IN` and `PIPELINE_IN`, and the `pic()` calls read
+them, so the 1:1 relationship cannot be broken by editing one of the two.
 
 ## Rebuilding
 

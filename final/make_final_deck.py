@@ -35,6 +35,8 @@ from make_deck import (                                        # noqa: E402
     deck, blank, bg, tb, header, pic, callout, table, disp,
     NAVY, WHITE, PALE, INK, INK2, BLUE, ORANGE, GREEN, PURPLE, RED,
     PALERED, LIGHT, W, H, RESULTS)
+from deck_figures import (                                     # noqa: E402
+    build_deck_figures, THREE_TIERS_IN, TSNE_IN, PIPELINE_IN)
 
 OUT = Path(__file__).resolve().parent / "Final_Presentation.pptx"
 
@@ -137,6 +139,12 @@ def note(slide, x, y, w, h, title, body, accent=ORANGE, tsize=14.5,
 
 # --------------------------------------------------------------------------
 def build():
+    # Three figures are re-rendered at the exact size this deck gives them,
+    # so the type inside them lands at readable point sizes rather than
+    # being scaled down to 3-5pt. Same cached results, same colours; see
+    # deck_figures.py. Built here so the deck can never ship a stale one.
+    build_deck_figures()
+
     cls = json.load(open(RESULTS / "classical_results.json"))
     mod = json.load(open(RESULTS / "modern_results.json"))
     ana = json.load(open(RESULTS / "analysis_results.json"))
@@ -198,18 +206,21 @@ def build():
     s = S("Motivation", 1, "Voice cloning is a fraud problem, not a lab problem",
           "Where the money actually goes, and why a benchmark score does not "
           "tell you whether a detector would have stopped it.")
-    stat(s, Inches(.7), Inches(2.0), Inches(3.7), "$893M",
+    stat(s, Inches(.7), Inches(2.25), Inches(3.7), "$893M",
          "lost to AI-enabled fraud in one year\nFBI IC3, 2025 report",
          color=RED, vsize=38, h=1.4)
-    stat(s, Inches(4.75), Inches(2.0), Inches(3.7), "22,364",
+    stat(s, Inches(4.75), Inches(2.25), Inches(3.7), "22,364",
          "complaints filed — and researchers\nestimate under 5% are reported",
          color=ORANGE, vsize=38, h=1.4)
     # No acronym this early: "EER" means nothing to someone meeting the
     # project for the first time, and it is not defined until slide 8.
-    stat(s, Inches(8.8), Inches(2.0), Inches(3.8), "<1%",
+    stat(s, Inches(8.8), Inches(2.25), Inches(3.8), "<1%",
          "error rate deep models report\non the standard lab benchmark",
          color=BLUE, vsize=38, h=1.4)
-    note(s, Inches(.7), Inches(3.9), Inches(11.9), Inches(1.5),
+    # Opening slide, so the composition matters: at y=3.9 with h=1.5 the
+    # content stopped 2.1in above the bottom edge and the slide read as
+    # top-heavy against every slide that follows it.
+    note(s, Inches(.7), Inches(4.3), Inches(11.9), Inches(1.5),
          "The gap this project is about",
          "Benchmarks use clean, lab-made speech from a known set of "
          "algorithms.\n"
@@ -339,10 +350,15 @@ def build():
           "The proposal fixes the split at 70% modern / 30% classical. Both "
           "arms train on the same clips, with the same labels, and are "
           "evaluated by the same code.")
-    # Sized so the diagram clears the two panels below it. At 11.8in wide
-    # the classical box sat underneath them.
-    pic(s, "pipeline.png", Inches(2.87), Inches(1.9), w=Inches(7.6))
-    note(s, Inches(.7), Inches(4.78), Inches(5.8), Inches(1.9),
+    # The deck variant is drawn at exactly this width, so its headings are
+    # 11.5pt on the slide. The shared 12in figure shown at 7.6in put them at
+    # 6.6pt — present, but not readable from the back of a room.
+    pw, ph = PIPELINE_IN
+    pic(s, "pipeline_deck.png", Inches((13.333 - pw) / 2), Inches(1.80),
+        w=Inches(pw))
+    # 1.86in, not 1.62: at 1.62 the last line of each panel sat on its own
+    # bottom border. The figure width is what gives this the room.
+    note(s, Inches(.7), Inches(4.98), Inches(5.8), Inches(1.86),
          "Classical arm — 30%",
          "Two feature sets: MFCC (mel-frequency cepstral coefficients) and "
          "CQCC (constant-Q cepstral coefficients), each with its 1st and 2nd "
@@ -352,13 +368,13 @@ def build():
          accent=ORANGE, tsize=15, bsize=13.5)
     # "Pooled" and "frame-level" label every row of every results table from
     # slide 9 onward, so they are defined here, before first use.
-    tb(s, Inches(.7), Inches(6.72), Inches(11.9), Inches(.5),
+    tb(s, Inches(.7), Inches(6.92), Inches(11.9), Inches(.5),
        "Two ways to summarise a clip — these labels appear in every table "
        "ahead.   POOLED = one 120-number summary of the whole clip (its "
        "average and its spread).   FRAME-LEVEL = score every 10 ms slice, "
        "then combine; this is the official baseline recipe.",
        size=12, color=INK2, space=2)
-    note(s, Inches(6.8), Inches(4.78), Inches(5.8), Inches(1.9),
+    note(s, Inches(6.8), Inches(4.98), Inches(5.8), Inches(1.86),
          "Modern arm — 70%",
          "wav2vec2-base: a speech transformer pretrained on 960 hours of "
          "unlabelled audio, 94.4M parameters.\n"
@@ -412,7 +428,9 @@ def build():
         ["Pooled SVM", cell("pooled-SVM", "mfcc"), cell("pooled-SVM",
          "cqcc20"), cell("pooled-SVM", "cqcc30"),
          "Discriminative counterpart on the same vector"],
-        ["Frame GMM (512)", cell("frame-GMM", "mfcc"), cell("frame-GMM",
+        # "Frame-level", not "Frame": slide 7 defines FRAME-LEVEL, and this
+        # is the first table the audience reads after that definition.
+        ["Frame-level GMM (512)", cell("frame-GMM", "mfcc"), cell("frame-GMM",
          "cqcc20"), cell("frame-GMM", "cqcc30"),
          "The official baseline recipe — gives a published number to check"],
     ], col_w=[Inches(2.3), Inches(1.2), Inches(1.3), Inches(1.3),
@@ -430,7 +448,7 @@ def build():
     # justification; this is a result the grid actually bought.
     fam_rows = [["Model family (mean EER %)", "Tier 1 lab", "Tier 2 wild",
                  "Tier 3 phone"]]
-    for model, label in (("frame-GMM", "Frame GMM"),
+    for model, label in (("frame-GMM", "Frame-level GMM"),
                          ("pooled-GMM", "Pooled GMM"),
                          ("pooled-SVM", "Pooled SVM")):
         rs = [r for r in cls if r["model"] == model]
@@ -469,7 +487,7 @@ def build():
        "Check 2 — did my 4-second window flatter me?", size=15.5, bold=True,
        color=INK)
     table(s, Inches(6.95), Inches(2.5), Inches(5.6), Inches(1.5), [
-        ["CQCC-30 frame GMM", "Tier 1 EER", "Gap to published"],
+        ["CQCC-30 frame-level GMM", "Tier 1 EER", "Gap to published"],
         ["4-second window", f"{win['windowed_eer']:.2f}%",
          f"{win['windowed_eer'] - win['published_eer']:+.2f}"],
         ["Native length", f"{win['fulllength_eer']:.2f}%",
@@ -477,7 +495,8 @@ def build():
     ], col_w=[Inches(2.5), Inches(1.5), Inches(1.6)], size=13.5,
        head_size=12.5)
     tb(s, Inches(6.95), Inches(4.15), Inches(5.6), Inches(1.0),
-       f"Both frame GMMs beat the published figure — so I tested it rather "
+       f"Both frame-level GMMs beat the published figure — so I tested it "
+       f"rather "
        f"than explained it away. The window COSTS "
        f"{abs(win['windowed_eer'] - win['fulllength_eer']):.1f} points.",
        size=13.5, color=INK2, space=4)
@@ -521,8 +540,12 @@ def build():
     s = S("Results", 7, "The main finding — the ordering flips twice",
           "Each system's trajectory across the three tiers. In-domain "
           "accuracy predicts neither later tier.")
-    # This is the slide the project turns on, so the chart gets the space.
-    pic(s, "three_tiers.png", Inches(3.18), Inches(1.86), h=Inches(3.5))
+    # This is the slide the project turns on, so the chart gets the space —
+    # and the deck variant, drawn at this exact size, so its axis labels and
+    # legend are 11-12pt instead of the 5pt the shared figure scaled down to.
+    tw, th = THREE_TIERS_IN
+    pic(s, "three_tiers_deck.png", Inches((13.333 - tw) / 2), Inches(1.84),
+        w=Inches(tw))
     rows = [["Tier", "wav2vec2", "Best classical", "Who leads"],
             ["1 — lab", f"{w2v['t1']:.2f}%",
              f"{best1['t1']:.2f}%  ({disp(best1)})", "Modern, by 12×"],
@@ -594,18 +617,20 @@ def build():
     tb(s, Inches(7.1), Inches(1.9), Inches(5.5), Inches(.38),
        "Evidence 2 — inside the modern model", size=15, bold=True, color=INK)
     tb(s, Inches(7.1), Inches(2.3), Inches(5.5), Inches(.34),
-       "t-SNE map of what the model sees, 3,000 clips per tier.",
+       "t-SNE map, 3,000 clips per tier — blue = real, orange = cloned.",
        size=11.5, color=INK2)
-    # The figure's own panel titles shrink to ~6pt at this width, so the tier
-    # labels are drawn here in deck type instead of relied on in the image.
+    # The figure's own labelling lands between 2.8 and 3.6pt at this width,
+    # so the deck variant drops it entirely: the tier labels are drawn here
+    # in deck type and the two colours are named in the line above. Without
+    # that line the audience sees two colours and no key.
     for i, lab in enumerate(("Tier 1 — lab", "Tier 2 — wild",
                              "Tier 3 — phone")):
         tb(s, Inches(7.2 + i * 1.77), Inches(2.68), Inches(1.77),
            Inches(.3), lab, size=11, bold=True, color=INK2,
            align=PP_ALIGN.CENTER)
-    # 5.3in wide gives h = 1.70in, so the image ends at 4.66 and clears the
+    # 5.3in wide gives h = 1.78in, so the image ends at 4.74 and clears the
     # bullets below. At 5.5in it ran into the first one.
-    pic(s, "tsne_embeddings.png", Inches(7.2), Inches(2.96), w=Inches(5.3))
+    pic(s, "tsne_deck.png", Inches(7.2), Inches(2.96), w=Inches(TSNE_IN[0]))
     bullets(s, Inches(7.1), Inches(4.9), Inches(5.5), [
         ("The classes stop separating", "— clean in the lab, smeared "
          "outside it."),
@@ -670,14 +695,16 @@ def build():
          "representation, not in the classifier — with the class-mix "
          "confound controlled for.", ORANGE),
     ]):
-        y = Inches(2.05 + i * 1.5)
+        # Row 1's body is one line and rows 2-3 wrap to two, so a uniform
+        # 1.5in pitch left row 1 visibly stranded. Pitch follows the row.
+        y = Inches([2.15, 3.45, 4.95][i])
         tb(s, Inches(.7), y, Inches(2.3), Inches(.38), when, size=14,
            bold=True, color=col)
         tb(s, Inches(3.0), y, Inches(9.6), Inches(.38), what, size=15,
            bold=True, color=INK)
         tb(s, Inches(3.0), y + Inches(.42), Inches(9.6), Inches(1.0), why,
            size=13, color=INK2, space=3)
-    callout(s, Inches(.7), Inches(6.5), Inches(11.9), Inches(.75),
+    callout(s, Inches(.7), Inches(6.35), Inches(11.9), Inches(.8),
             f"No system here is deployable on a phone line — "
             f"{w2v['t3']:.2f}% EER is one error in every 3.5 calls.",
             accent=RED, size=14.5, bold_first=False)

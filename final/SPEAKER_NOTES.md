@@ -259,7 +259,8 @@ line at 70.24%. The best wild system — CQCC-20 pooled GMM at 18.85% — is
 ## Slide 12 — Results: the main finding *(~70s)* ⭐
 
 **Say:** This is the slide the project is for. Each line is one system across
-the three tiers.
+the three tiers. Colour is the model family — the key is on the right — and
+the thick purple line is wav2vec2, the modern arm.
 
 In the lab, modern wins decisively: 0.64% against 7.91%, about twelve times
 better. On real-world audio it **loses** — 19.85% against the pooled CQCC-20
