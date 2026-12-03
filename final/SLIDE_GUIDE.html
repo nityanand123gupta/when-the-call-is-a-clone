@@ -336,8 +336,10 @@ classical.</strong></p>
   speech.</p>
 </li>
 <li>
-<p>Fine-tuned end to end with a linear classifier on top. The CNN feature
-  extractor at the very front is frozen — standard practice.</p>
+<p>A linear classifier on top, and the model keeps training on our data.
+  The CNN feature extractor at the very front is frozen — standard
+  practice. <strong>Say it as:</strong> "we add a small classifier on top and keep
+  training it very slowly; its first layers stay frozen."</p>
 </li>
 <li>
 <p>3 epochs, batch 16 × gradient accumulation 2 (effective batch 32), AdamW,

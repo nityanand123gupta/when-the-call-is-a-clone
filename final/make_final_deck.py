@@ -347,14 +347,16 @@ def build(detailed=False):
                  "machine).", bsize=12)
     st.card(s, Inches(6.77), Inches(5.45), Inches(5.95), Inches(1.35),
             eyebrow="Deep method — 70%", accent=st.PURPLE,
-            # "the whole model" overstated it: wav2vec2.py freezes the
-            # convolutional feature extractor (~4.2M of the 94.4M
-            # parameters) by default, which is standard practice.
+            # Plain words, but still true. "We fine-tune the whole model"
+            # was wrong -- wav2vec2.py freezes the convolutional feature
+            # extractor (~4.2M of the 94.4M parameters) by default. "Its
+            # first layers stay frozen" costs five words, says the same
+            # thing, and heads off the question.
             body="wav2vec2-base: a speech model already trained on 960 "
-                 "hours of audio, with 94.4 million settings. We fine-tune "
-                 "the transformer with a small classifier on top, at a very "
-                 "low learning rate so the earlier training survives. The "
-                 "convolutional front end stays frozen, as is standard.",
+                 "hours of audio, with 94.4 million settings. We add a "
+                 "small classifier on top and keep training it very "
+                 "slowly, so it does not forget what it already learned. "
+                 "Its first layers stay frozen.",
             bsize=12)
 
     # ═══ 5. METHODOLOGY (2/2) ═════════════════════════════════════════════

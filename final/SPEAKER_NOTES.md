@@ -122,9 +122,12 @@ how fast each one changes. Each clip becomes a fixed list of numbers, read by
 a GMM or an SVM.
 
 **Deep:** wav2vec2-base, a speech model already trained on 960 hours of
-audio. I fine-tune the transformer with a small classifier on top, at a very
-low learning rate so the earlier training survives. The convolutional front
-end stays frozen, which is standard.
+audio. I add a small classifier on top and keep training it very slowly, so
+it does not forget what it already learned. Its first layers stay frozen.
+
+*If asked which layers:* the convolutional front end — about 4 million of the
+94 million settings. Freezing it is standard practice when you fine-tune
+wav2vec2.
 
 Point at the diagram: same input, two arms, same three tests, same scoring.
 

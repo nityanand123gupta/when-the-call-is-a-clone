@@ -172,8 +172,10 @@ classical.**
 **Deep arm:**
 - `wav2vec2-base`, 94.4M parameters, pretrained on 960 hours of unlabelled
   speech.
-- Fine-tuned end to end with a linear classifier on top. The CNN feature
-  extractor at the very front is frozen — standard practice.
+- A linear classifier on top, and the model keeps training on our data.
+  The CNN feature extractor at the very front is frozen — standard
+  practice. **Say it as:** "we add a small classifier on top and keep
+  training it very slowly; its first layers stay frozen."
 - 3 epochs, batch 16 × gradient accumulation 2 (effective batch 32), AdamW,
   **lr 1e-5**, OneCycle schedule with 10% linear warmup, fp16.
 - Best checkpoint: **epoch 2**.

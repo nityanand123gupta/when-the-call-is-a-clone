@@ -185,9 +185,11 @@ the tool and the line all at once. Then I couldn't say what caused the drop.</p>
 how fast each one changes. Each clip becomes a fixed list of numbers, read by
 a GMM or an SVM.</p>
 <p><strong>Deep:</strong> wav2vec2-base, a speech model already trained on 960 hours of
-audio. I fine-tune the transformer with a small classifier on top, at a very
-low learning rate so the earlier training survives. The convolutional front
-end stays frozen, which is standard.</p>
+audio. I add a small classifier on top and keep training it very slowly, so
+it does not forget what it already learned. Its first layers stay frozen.</p>
+<p><em>If asked which layers:</em> the convolutional front end — about 4 million of the
+94 million settings. Freezing it is standard practice when you fine-tune
+wav2vec2.</p>
 <p>Point at the diagram: same input, two arms, same three tests, same scoring.</p>
 <hr />
 <h2>8 — How we kept the comparison fair <em>(~60s)</em></h2>
