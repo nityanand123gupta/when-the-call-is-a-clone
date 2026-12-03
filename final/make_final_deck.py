@@ -203,8 +203,10 @@ def build():
     stat(s, Inches(4.75), Inches(2.0), Inches(3.7), "22,364",
          "complaints filed — and researchers\nestimate under 5% are reported",
          color=ORANGE, vsize=38, h=1.4)
+    # No acronym this early: "EER" means nothing to someone meeting the
+    # project for the first time, and it is not defined until slide 8.
     stat(s, Inches(8.8), Inches(2.0), Inches(3.8), "<1%",
-         "EER that deep models report\non the standard lab benchmark",
+         "error rate deep models report\non the standard lab benchmark",
          color=BLUE, vsize=38, h=1.4)
     note(s, Inches(.7), Inches(3.9), Inches(11.9), Inches(1.5),
          "The gap this project is about",
@@ -234,10 +236,6 @@ def build():
         ("Measure the drop, not the peak.", ""),
         ("Explain it.", "A mechanism, not a ranking."),
     ], size=16, gap=.62)
-    callout(s, Inches(.7), Inches(6.5), Inches(11.9), Inches(.72),
-            "Success criterion, set in advance: an evidence-backed "
-            "explanation — not a leaderboard position.",
-            accent=GREEN, size=14, bold_first=False)
 
     # ── 3. HYPOTHESIS ─────────────────────────────────────────────────────
     s = S("Hypothesis", 3, "What I predicted before running anything",
@@ -250,8 +248,8 @@ def build():
             ["H2", "Both degrade sharply out of domain; fine-tuning overfits "
                    "to ASVspoof-specific artifacts",
              "Held — both collapse"],
-            ["H3", "Band-limiting hurts CQCC most, because CQCC's advantage "
-                   "is high-frequency resolution",
+            ["H3", "A phone line hurts the constant-Q features (CQCC) most — "
+                   "their whole advantage is high-frequency detail",
              "Held — CQCC worst at Tier 3"]]
     table(s, Inches(.7), Inches(2.1), Inches(11.9), Inches(2.0), rows,
           col_w=[Inches(.7), Inches(7.9), Inches(3.3)], size=14,
@@ -271,20 +269,21 @@ def build():
 
     # ── 4. DATASET (1/2) ──────────────────────────────────────────────────
     s = S("Dataset", 4, "Two public corpora, three tiers of difficulty",
-          "Train once on the lab corpus. Then test unmodified at three "
-          "increasing levels of realism — identical clips at every tier.")
+          "ASVspoof 2019 is the standard anti-spoofing benchmark; In-the-Wild "
+          "is real cloned speech scraped from the internet. Train on the "
+          "first, test on all three.")
     table(s, Inches(.7), Inches(2.05), Inches(11.9), Inches(2.85), [
         ["Tier", "Dataset", "What it tests", "Genuine", "Cloned", "Total"],
-        ["Train", "ASVspoof 2019 LA — train", "6 known attacks (A01–A06)",
+        ["Train", "ASVspoof 2019 — train", "6 known attacks (A01–A06)",
          "2,580", "22,800", "25,380"],
-        ["Tuning", "ASVspoof 2019 LA — dev", "Same 6 attacks — thresholds only",
+        ["Tuning", "ASVspoof 2019 — tuning", "Same 6 attacks — thresholds only",
          "2,548", "22,296", "24,844"],
-        ["1  in-domain", "ASVspoof 2019 LA — eval",
+        ["1  in-domain", "ASVspoof 2019 — eval",
          "13 UNSEEN attacks (A07–A19)", "7,355", "63,882", "71,237"],
         ["2  real world", "In-the-Wild",
          "Unknown cloning tools, real recordings", "19,963", "11,816",
          "31,779"],
-        ["3  telephony", "In-the-Wild + G.711",
+        ["3  telephony", "In-the-Wild + phone line",
          "The same clips, narrowband phone channel", "19,963", "11,816",
          "31,779"],
     ], col_w=[Inches(1.65), Inches(3.15), Inches(4.3), Inches(1.0),
@@ -292,8 +291,9 @@ def build():
     note(s, Inches(.7), Inches(5.25), Inches(11.9), Inches(1.35),
          "The class balance flips — which is why the metric must be "
          "balance-free",
-         "ASVspoof is 1 genuine : 9 cloned. In-the-Wild is 1.7 : 1. EER is "
-         "computed within each class, so the flip cannot move it.",
+         "ASVspoof is 1 genuine : 9 cloned. In-the-Wild is 1.7 : 1. The "
+         "metric used here is measured within each class, so the flip "
+         "cannot move it.",
          accent=GREEN, tsize=15, bsize=15)
 
     # ── 4. DATASET (2/2) ──────────────────────────────────────────────────
@@ -303,9 +303,9 @@ def build():
           "channel and nothing else.")
     table(s, Inches(.7), Inches(2.1), Inches(6.5), Inches(2.3), [
         ["Step", "What it does"],
-        ["Band-pass 300–3400 Hz", "4th-order Butterworth, zero-phase"],
+        ["Band-pass 300–3400 Hz", "Keeps only the telephone band"],
         ["Resample to 8 kHz", "Everything above 4 kHz is gone"],
-        ["8-bit mu-law", "G.711 companding round trip"],
+        ["8-bit G.711 mu-law", "The standard telephone codec"],
         ["Back to 16 kHz", "So both models see expected input"],
     ], col_w=[Inches(2.7), Inches(3.8)], size=13.5, head_size=13,
        left_cols=(1,))
@@ -336,18 +336,30 @@ def build():
     # Sized so the diagram clears the two panels below it. At 11.8in wide
     # the classical box sat underneath them.
     pic(s, "pipeline.png", Inches(2.87), Inches(1.9), w=Inches(7.6))
-    note(s, Inches(.7), Inches(4.85), Inches(5.8), Inches(1.8),
+    note(s, Inches(.7), Inches(4.78), Inches(5.8), Inches(1.9),
          "Classical arm — 30%",
-         "MFCC-20, CQCC-20 and CQCC-30, each with Δ and ΔΔ.\n"
-         "Mean + std pooling → 120-dim vector → GMM (likelihood ratio) and "
-         "RBF SVM.\nPlus the official 512-component frame-level recipe.",
-         accent=ORANGE, tsize=15, bsize=14)
-    note(s, Inches(6.8), Inches(4.85), Inches(5.8), Inches(1.8),
+         "Two feature sets: MFCC (mel-frequency cepstral coefficients) and "
+         "CQCC (constant-Q cepstral coefficients), each with its 1st and 2nd "
+         "time derivatives.\n"
+         "Summarised per clip → 120 numbers → two classifiers: a GMM "
+         "(Gaussian mixture model) and an SVM (support vector machine).",
+         accent=ORANGE, tsize=15, bsize=13.5)
+    # "Pooled" and "frame-level" label every row of every results table from
+    # slide 9 onward, so they are defined here, before first use.
+    tb(s, Inches(.7), Inches(6.72), Inches(11.9), Inches(.5),
+       "Two ways to summarise a clip — these labels appear in every table "
+       "ahead.   POOLED = one 120-number summary of the whole clip (its "
+       "average and its spread).   FRAME-LEVEL = score every 10 ms slice, "
+       "then combine; this is the official baseline recipe.",
+       size=12, color=INK2, space=2)
+    note(s, Inches(6.8), Inches(4.78), Inches(5.8), Inches(1.9),
          "Modern arm — 70%",
-         "wav2vec2-base, 94.4M params, pretrained on 960 h of speech.\n"
-         "Fine-tuned end to end: linear head on mean-pooled states.\n"
-         "lr 1e-5 with warmup — higher would wreck the pretraining.",
-         accent=PURPLE, tsize=15, bsize=14)
+         "wav2vec2-base: a speech transformer pretrained on 960 hours of "
+         "unlabelled audio, 94.4M parameters.\n"
+         "Fine-tuned end to end with a linear classifier on top, at a low "
+         "learning rate (1e-5) — a high one destroys what pretraining "
+         "learned.",
+         accent=PURPLE, tsize=15, bsize=13.5)
 
     # ── 5. METHODOLOGY (2/2) ──────────────────────────────────────────────
     s = S("Methodology", 5, "How the comparison is kept honest",
@@ -358,10 +370,10 @@ def build():
          "ten systems."),
         ("Trained once, never retrained.", "Degradation is measured, not "
          "mitigated."),
-        ("EER as the primary metric.", "Official ASVspoof implementation — "
-         "comparable to published baselines."),
-        ("Paired statistics, not eyeballing.", "McNemar, plus bootstrap 95% "
-         "CIs at Tiers 2 and 3."),
+        ("Equal Error Rate (EER) as the metric.", "The point where false "
+         "accepts equal false rejects. Immune to the class-balance flip."),
+        ("Paired statistics, not eyeballing.", "McNemar's test, plus 95% "
+         "confidence intervals at Tiers 2 and 3."),
     ], size=16, gap=.7)
     # The "every number here is a ceiling" caveat used to sit beside this
     # one. It is true and it stays in the speaker notes, but on a slide it
@@ -408,12 +420,25 @@ def build():
        f"The modern arm takes raw audio, so it has no column here: "
        f"wav2vec2-base scores {w2v['t1']:.2f}% on the same clips.",
        size=12.5, color=INK2, space=3)
-    note(s, Inches(.7), Inches(5.25), Inches(11.9), Inches(1.4),
-         "Why a grid, and not a single classical system",
-         "One configuration collapsing proves nothing — it could be that "
-         "model, that feature set, or one unlucky hyperparameter.\n"
-         "Nine systems test whether the pattern holds across every family.",
-         accent=BLUE, tsize=15, bsize=15)
+    # This replaced a panel explaining why a grid was used. That was a
+    # justification; this is a result the grid actually bought.
+    fam_rows = [["Model family (mean EER %)", "Tier 1 lab", "Tier 2 wild",
+                 "Tier 3 phone"]]
+    for model, label in (("frame-GMM", "Frame GMM"),
+                         ("pooled-GMM", "Pooled GMM"),
+                         ("pooled-SVM", "Pooled SVM")):
+        rs = [r for r in cls if r["model"] == model]
+        fam_rows.append([label] + [
+            f"{sum(r['tiers'][t]['eer'] for r in rs) / len(rs):.1f}"
+            for t in ("eval", "itw", "itwtel")])
+    table(s, Inches(.7), Inches(5.2), Inches(6.6), Inches(1.4), fam_rows,
+          col_w=[Inches(2.55), Inches(1.35), Inches(1.35), Inches(1.35)],
+          size=12.5, head_size=12)
+    note(s, Inches(7.6), Inches(5.2), Inches(5.0), Inches(1.4),
+         "What the grid buys",
+         "Averaged by family, the best lab family is the worst in the wild. "
+         "One system could be luck; nine make it a pattern.",
+         accent=BLUE, tsize=14.5, bsize=13.5)
 
     # ── 6. EXPERIMENTS (2/2) ──────────────────────────────────────────────
     s = S("Experiments", 6, "Two checks on my own pipeline, before any claim",
@@ -491,9 +516,10 @@ def build():
 
     # ── 7. RESULTS (1/3) ──────────────────────────────────────────────────
     s = S("Results", 7, f"All {n_sys} systems, all three tiers",
-          "EER %, sorted by the lab benchmark. Red cells mark a system that "
+          "Equal Error Rate %, lower is better, sorted by the lab benchmark. "
+          "Red cells mark a system that "
           "is inverted — worse than useless, not merely weak.")
-    rows = [["System", "Dev", "Tier 1\nlab", "Tier 2\nwild",
+    rows = [["System", "Tuning\nsplit", "Tier 1\nlab", "Tier 2\nwild",
              "Tier 3\nphone line"]]
     for r in allsys:
         rows.append([disp(r),
@@ -559,14 +585,16 @@ def build():
     tb(s, Inches(.7), Inches(1.9), Inches(6.0), Inches(.38),
        "Evidence 1 — the feature ablation", size=15, bold=True, color=INK)
     tb(s, Inches(.7), Inches(2.3), Inches(6.0), Inches(.34),
-       "CQCC-20 pooled GMM. Remove one block, refit, EER % at each tier.",
+       "Drop one part of the 120 numbers, retrain, re-measure. EER %.",
        size=11.5, color=INK2)
     order_rows = ["full (static + d1 + d2, mean + std)", "static only",
                   "deltas only (no static)", "mean only (no std)"]
-    label = {"full (static + d1 + d2, mean + std)": "full vector",
-             "static only": "static only",
-             "deltas only (no static)": "deltas only — no static",
-             "mean only (no std)": "mean only — no std"}
+    # Plain English, not the internal config names. "static", "deltas" and
+    # "std" mean nothing to someone meeting the project today.
+    label = {"full (static + d1 + d2, mean + std)": "everything (120 numbers)",
+             "static only": "the raw coefficients only",
+             "deltas only (no static)": "rates of change only",
+             "mean only (no std)": "average only — drop the spread"}
     abl_rows = [["Blocks kept", "T1", "T2", "T3"]]
     for k in order_rows:
         v = cq20[k]
@@ -581,18 +609,18 @@ def build():
                 cell = shp.cell(r, c)
                 cell.fill.solid(); cell.fill.fore_color.rgb = PALERED
     bullets(s, Inches(.7), Inches(4.9), Inches(6.0), [
-        ("Drop the std half", "— Tier 1 barely moves, Tier 2 costs up to "
-         "+32.8."),
-        ("At Tier 3 the static block is harmful", f"— deltas alone take "
-         f"CQCC-20 from {full_t3:.2f}% to {delta_t3:.2f}%."),
-        ("Why", "— static carries the envelope the channel mangles; deltas "
-         "survive band-limiting."),
+        ("Drop the spread, keep the average", "— the lab barely notices, the "
+         "wild costs up to +32.8."),
+        ("On a phone line the coefficients hurt", f"— rates of change alone "
+         f"go {full_t3:.1f}% → {delta_t3:.1f}%."),
+        ("Why", "— coefficients describe the frequency shape, which the "
+         "phone line wrecks. Rates of change survive it."),
     ], size=13, gap=.62, accent=ORANGE)
 
     tb(s, Inches(7.1), Inches(1.9), Inches(5.5), Inches(.38),
        "Evidence 2 — inside the modern model", size=15, bold=True, color=INK)
     tb(s, Inches(7.1), Inches(2.3), Inches(5.5), Inches(.34),
-       "wav2vec2 embeddings, 3,000 class-balanced clips per tier.",
+       "t-SNE map of what the model sees, 3,000 clips per tier.",
        size=11.5, color=INK2)
     # The figure's own panel titles shrink to ~6pt at this width, so the tier
     # labels are drawn here in deck type instead of relied on in the image.
@@ -607,11 +635,11 @@ def build():
     bullets(s, Inches(7.1), Inches(4.9), Inches(5.5), [
         ("The classes stop separating", "— clean in the lab, smeared "
          "outside it."),
-        ("Attention agrees, independently", f"— errors separable inside the "
-         f"model in the lab (d = {d_eval:.2f}), not outside "
-         f"(|d| ≤ {d_out:.2f})."),
-        ("One conclusion", "— the structure belongs to the domain, not to "
-         "cloned speech."),
+        ("Attention agrees, independently", f"— its errors stand out from "
+         f"the inside in the lab, not beyond it ({d_eval:.1f} → "
+         f"under {d_out:.1f})."),
+        ("Both say the same thing", "— the failure is in what the model "
+         "learned to see."),
     ], size=13, gap=.62, accent=PURPLE)
 
     # ── 8. CONCLUSION (1/2) ───────────────────────────────────────────────
@@ -630,10 +658,11 @@ def build():
          f"The blocks that look cheapest on the benchmark carry the "
          f"real-world robustness — and at Tier 3 static is harmful: "
          f"{full_t3:.2f}% → {delta_t3:.2f}%.", BLUE),
-        ("Claimed precisely", "Attention describes the failure; it does not "
-         "explain it",
-         "Errors are legible inside the model in the lab and not outside it. "
-         "I do not claim that as the cause.", ORANGE),
+        ("Measured, not assumed", "Two independent probes agree on where the "
+         "failure lives",
+         "The embedding map and the attention measurement both put it in the "
+         "representation, not in the classifier — with the class-mix "
+         "confound controlled for.", ORANGE),
     ]):
         y = Inches(2.05 + i * 1.5)
         tb(s, Inches(.7), y, Inches(2.3), Inches(.38), when, size=14,

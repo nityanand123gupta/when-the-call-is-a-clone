@@ -195,7 +195,9 @@ degrade these systems further. That strengthens the finding rather than
 weakening it: the systems already fail at the optimistic end.</p>
 <hr />
 <h2>Slide 7 — Methodology: two arms <em>(~50s)</em></h2>
-<p><strong>Say:</strong> The proposal fixes the split at 70% modern, 30% classical.</p>
+<p><strong>Say:</strong> The proposal fixes the split at 70% modern, 30% classical. Expand
+the acronyms out loud as you go — the slide spells them out because the
+examiner is meeting this project for the first time.</p>
 <p>Classical: MFCC-20 and CQCC at 20 and 30 coefficients, each with deltas and
 delta-deltas, pooled per clip by mean and standard deviation into a 120-dim
 vector. Into a GMM scored by likelihood ratio, and an RBF SVM with a
@@ -214,7 +216,10 @@ retrained or adapted — degradation is measured, not mitigated. EER comes from
 the official ASVspoof implementation rather than sklearn's ROC, so the numbers
 are comparable to published baselines. And differences are tested with McNemar
 on the clips where two systems disagree, plus bootstrap confidence intervals.</p>
-<p>Two things to say before anyone asks. An EER <strong>above 50%</strong> is not merely
+<p>Define the metric here, since this is where the slide does: the <strong>Equal Error
+Rate</strong> is the operating point where false accepts equal false rejects. One
+number, immune to the class-balance flip.</p>
+<p>Then two things to say before anyone asks. An EER <strong>above 50%</strong> is not merely
 poor — it is <strong>inverted</strong>: the detector calls cloned audio real more
 confidently than it calls real audio real. It learned real structure and
 attached the wrong sign.</p>

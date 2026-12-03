@@ -136,7 +136,9 @@ weakening it: the systems already fail at the optimistic end.
 
 ## Slide 7 — Methodology: two arms *(~50s)*
 
-**Say:** The proposal fixes the split at 70% modern, 30% classical.
+**Say:** The proposal fixes the split at 70% modern, 30% classical. Expand
+the acronyms out loud as you go — the slide spells them out because the
+examiner is meeting this project for the first time.
 
 Classical: MFCC-20 and CQCC at 20 and 30 coefficients, each with deltas and
 delta-deltas, pooled per clip by mean and standard deviation into a 120-dim
@@ -163,7 +165,11 @@ the official ASVspoof implementation rather than sklearn's ROC, so the numbers
 are comparable to published baselines. And differences are tested with McNemar
 on the clips where two systems disagree, plus bootstrap confidence intervals.
 
-Two things to say before anyone asks. An EER **above 50%** is not merely
+Define the metric here, since this is where the slide does: the **Equal Error
+Rate** is the operating point where false accepts equal false rejects. One
+number, immune to the class-balance flip.
+
+Then two things to say before anyone asks. An EER **above 50%** is not merely
 poor — it is **inverted**: the detector calls cloned audio real more
 confidently than it calls real audio real. It learned real structure and
 attached the wrong sign.
