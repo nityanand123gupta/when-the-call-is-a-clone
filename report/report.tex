@@ -1,0 +1,567 @@
+% ---------------------------------------------------------------------------
+% CS7.403 Statistical Methods in AI, Monsoon 2026 -- final project report
+% Single column, 8 page limit excluding references.
+% Compile: pdflatex report.tex  (twice, for references)
+% ---------------------------------------------------------------------------
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[margin=0.85in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage[hidelinks]{hyperref}
+\usepackage{titlesec}
+\usepackage{enumitem}
+
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\titlespacing*{\section}{0pt}{8pt}{4pt}
+\titlespacing*{\subsection}{0pt}{6pt}{3pt}
+\setlist{nosep,leftmargin=*}
+\setlength{\parskip}{2pt}
+\definecolor{bad}{RGB}{176,32,32}
+\newcommand{\inv}[1]{\textcolor{bad}{#1}}
+
+\title{\vspace{-1.2cm}\textbf{When the Call Is a Clone:}\\[2pt]
+\large Classical vs.\ Deep Learning for Voice-Deepfake Detection,
+From the Lab to the Phone Line}
+\author{Nityanand Gupta \quad 2024101147 \quad IIIT Hyderabad\\
+\small CS7.403 Statistical Methods in AI, Monsoon 2026 \quad$\cdot$\quad Solo project}
+\date{\vspace{-3mm}\small December 2026}
+
+\begin{document}
+\maketitle
+\vspace{-6mm}
+
+\begin{abstract}
+\noindent
+Audio anti-spoofing benchmarks are built from clean, laboratory-generated
+speech produced by a fixed, known set of algorithms, and deep models report
+under 1\% equal error rate (EER) on them. Real voice-cloning fraud arrives over
+a telephone line, from a cloning tool that was never catalogued. This project
+builds a classical acoustic-feature detector and a fine-tuned
+\texttt{wav2vec2} detector for the same task, trains \emph{both} only on
+ASVspoof 2019 LA, and then evaluates both unmodified at three increasing levels
+of realism on identical clips: in-domain, real-world (In-the-Wild), and the
+same real-world clips passed through a simulated G.711 telephone channel.
+Across ten systems the ranking of the two paradigms \textbf{reverses twice}:
+\texttt{wav2vec2} wins in-domain by a factor of twelve (0.64\% vs.\ 7.91\%),
+loses on real-world audio (19.85\% vs.\ 18.85\%), and wins again over the phone
+line (28.48\% vs.\ 33.09\%). In-domain accuracy therefore predicts neither
+out-of-domain tier. A feature ablation supplies a mechanism: the vector blocks
+that appear cheapest on the benchmark carry the out-of-domain robustness, and
+over a telephone channel the static cepstral coefficients become actively
+harmful for CQCC. No system tested is usable on a telephone channel.
+\end{abstract}
+
+\vspace{-2mm}
+\section{Introduction and objectives}
+
+The FBI's 2025 Internet Crime Report recorded \$893M in losses across 22{,}364
+AI-enabled fraud complaints in a single year, with voice-cloning
+``relative-in-distress'' calls among them; researchers estimate fewer than 5\%
+of victims ever report. Every academic anti-spoofing benchmark, however, is
+built and tested on clean, lab-generated synthetic speech from a fixed, known
+set of algorithms. A detector that is 99\% accurate in that setting can still
+fail on a cloning tool it has never seen, over a telephone line it was never
+tested on.
+
+This project asks a single question: \emph{which paradigm --- hand-designed
+acoustic features with a classical statistical model, or a fine-tuned
+self-supervised speech transformer --- degrades less as the test audio moves
+from the laboratory toward how voice-cloning fraud actually happens, and why?}
+It is deliberately framed as a controlled comparison in which the deliverable
+is the \emph{reasoning}, not a score.
+
+\textbf{Objectives.} (i)~Build both pipelines on an identical train/test
+protocol. (ii)~Validate the classical implementation against a published
+baseline before trusting any new number. (iii)~Evaluate both arms, unmodified,
+at three tiers on identical clips. (iv)~Report EER with per-class
+precision/recall/F1 and per-attack accuracy, with paired significance testing
+and bootstrap confidence intervals. (v)~Explain the outcome through a feature
+ablation and an error analysis, rather than asserting it.
+
+\textbf{Hypotheses, fixed in advance.} \textbf{H1:} the deep model wins
+decisively in-domain, because the benchmark rewards capacity. \textbf{H2:} both
+degrade sharply out of domain, because fine-tuning overfits to
+ASVspoof-specific artifacts. \textbf{H3:} band-limiting hurts CQCC most,
+because CQCC's advantage is high-frequency resolution. All three held; none of
+them predicted the double reversal that was actually observed.
+
+Recent work confirms that lab-trained detectors degrade on real-world
+audio~\cite{muller2022,muller2024} and further under codec and channel
+corruption~\cite{shi2025}, but the telephony-specific condition remains
+comparatively under-tested, which is where this project's evidence adds
+something beyond re-running an existing benchmark.
+
+\section{Data and the three-tier protocol}
+
+\textbf{ASVspoof 2019 LA}~\cite{todisco2019} supplies training, development and
+the in-domain test tier. It was chosen for three reasons that no other corpus
+satisfies together: it publishes official baseline numbers, so the
+implementation can be \emph{validated} rather than assumed correct; its
+evaluation split is spoofed by 13 algorithms that are \emph{entirely absent}
+from training, so a generalisation test is built into the corpus; and every
+spoofed clip carries the identity of the algorithm that produced it, which is
+what makes a per-attack error breakdown possible.
+
+\textbf{In-the-Wild}~\cite{muller2022} supplies the real-world tier: 31{,}779
+clips of 58 public figures collected from genuine online sources rather than
+generated in a laboratory, so the spoofing methods present are unknown and
+uncontrolled. Its class balance is \emph{inverted} relative to ASVspoof, which
+is methodologically useful: a metric that survives both must be balance-free.
+
+\textbf{Tier 3} reuses the Tier 2 clips with a simulated narrowband telephone
+channel, so Tier 2 and Tier 3 differ by \emph{the channel and nothing else} ---
+same clips, same speakers, same cloning tools. No public corpus of cloned
+speech over real telephone lines with reliable labels exists, and a real one
+would vary speakers, tools and channel simultaneously, making attribution
+impossible.
+
+\begin{table}[ht]
+\centering\small
+\caption{Splits and class balance. Labels were verified clip-by-clip against
+the official ASVspoof protocol files: 0 mismatches across 121{,}461 clips.}
+\label{tab:data}
+\begin{tabular}{llrrr}
+\toprule
+\textbf{Split} & \textbf{What it tests} & \textbf{Genuine} & \textbf{Cloned} & \textbf{Total}\\
+\midrule
+Train (ASVspoof LA)   & 6 known attacks, A01--A06        & 2{,}580  & 22{,}800 & 25{,}380\\
+Dev (ASVspoof LA)     & same 6 attacks; tuning only      & 2{,}548  & 22{,}296 & 24{,}844\\
+\textbf{Tier 1} eval  & \textbf{13 unseen} attacks, A07--A19 & 7{,}355  & 63{,}882 & 71{,}237\\
+\textbf{Tier 2} wild  & unknown cloning tools            & 19{,}963 & 11{,}816 & 31{,}779\\
+\textbf{Tier 3} phone & the same clips, G.711 channel    & 19{,}963 & 11{,}816 & 31{,}779\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Methodology}
+
+Every clip from every dataset is resampled to 16~kHz and forced to exactly
+4.0~seconds --- repeat-padded if shorter, randomly cropped in training and
+centre-cropped at evaluation. Both arms therefore see \emph{literally identical}
+waveforms, which is what makes the comparison controlled rather than merely
+parallel. Figure~\ref{fig:pipeline} shows the overall design.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.86\textwidth]{figures/pipeline.png}
+\caption{System overview. Both arms are trained only on ASVspoof 2019 LA
+(attacks A01--A06) and then evaluated unmodified at three tiers on identical
+clips. Neither arm is ever adapted to Tier 2 or Tier 3, so degradation is
+measured rather than mitigated.}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection{Classical arm}
+
+Two feature families are used, and the contrast between them is the point.
+\textbf{MFCC} (20 coefficients) uses mel-spaced filters, concentrating
+resolution at low frequencies. \textbf{CQCC}~\cite{todisco2019} (20 and 30
+coefficients) is a constant-Q cepstral representation whose geometric
+frequency spacing preserves fine resolution at \emph{high} frequencies, where
+vocoder artifacts concentrate. Having both makes H3 testable: if a telephone
+channel deletes everything above 4~kHz, CQCC should lose the most.
+
+Analysis uses a 512-point FFT, a 25~ms window and a 10~ms hop. Each feature is
+augmented with first and second temporal derivatives and pooled over frames by
+mean and standard deviation, giving a $6n_{c}$-dimensional vector (120-d for
+the 20-coefficient features):
+\begin{equation*}
+x \;=\; \big[\;\mu_{s}\;\big|\;\mu_{\Delta}\;\big|\;\mu_{\Delta\Delta}
+\;\big|\;\sigma_{s}\;\big|\;\sigma_{\Delta}\;\big|\;\sigma_{\Delta\Delta}\;\big].
+\end{equation*}
+
+Two back-ends are fitted on this vector. The \textbf{GMM} follows the official
+ASVspoof recipe: separate diagonal-covariance mixtures for the bonafide and
+spoof classes, scored by the log-likelihood ratio
+$s(x)=\log p(x\mid\theta_{\text{bona}})-\log p(x\mid\theta_{\text{spoof}})$.
+The \textbf{RBF SVM} is its discriminative counterpart on the identical
+vector, which separates a ``feature effect'' from a ``classifier effect''.
+A third configuration reproduces the official \emph{frame-level} 512-component
+GMM, which exists solely to provide a published number to validate against.
+
+Hyperparameters were selected on the development split only, which holds the
+same six attacks as training and therefore may select but must never be
+reported: $k=8$ (MFCC), $k=8$ (CQCC-20) and $k=16$ (CQCC-30) mixture
+components; $C=1,\gamma=0.01$ (MFCC) and $C=10,\gamma=\text{scale}$ (both CQCC)
+for the SVM.
+
+\subsection{Modern arm}
+
+\texttt{wav2vec2-base}~\cite{baevski2020} (94.4M parameters, pretrained on 960
+hours of unlabelled speech) is fine-tuned end-to-end as a binary classifier: a
+linear head on mean-pooled encoder hidden states, trained with learning rate
+$1\times10^{-5}$ and linear warmup, since a high rate is well known to destroy
+pretrained representations. A linear head is deliberate --- it keeps the
+comparison about the learned \emph{representation} rather than about a
+classifier bolted on top. The \texttt{base} variant was chosen over
+\texttt{large} or XLS-R because the comparison is between \emph{paradigms};
+using a larger model would confound ``deep learning generalises differently''
+with ``this model is bigger''. It also fits the available 8~GB of GPU memory.
+
+\subsection{The telephony channel}
+
+Tier 3 applies, in order: a 4th-order Butterworth band-pass at
+300--3400~Hz in second-order-section form with zero-phase filtering; resampling
+to 8~kHz, which removes everything above 4~kHz; an 8-bit G.711 $\mu$-law
+companding round trip; and resampling back to 16~kHz so both models receive
+their expected input format. Measured on a real clip, the passband survives at
+$-0.3$~dB while the 4--8~kHz band drops by 24.8~dB.
+
+\subsection{Evaluation}
+
+The primary metric is \textbf{EER}, computed with the official ASVspoof
+implementation so that results are directly comparable to published baselines.
+EER is used rather than accuracy because the class balance inverts between
+tiers (Table~\ref{tab:data}); accuracy would reward a model for matching the
+prior. An EER above 50\% is not merely poor --- it indicates a
+\textbf{systematically inverted} detector that scores cloned audio as genuine
+more confidently than genuine audio. Eight of the ten systems cross 50\% at
+some tier, so this distinction governs how the result tables are read.
+Per-class precision, recall and F1 are reported at every tier, together with
+per-attack accuracy, bootstrap 95\% confidence intervals at Tiers~2 and~3, and
+McNemar's paired test over the clips on which two systems disagree.
+
+\section{Implementation and validation}
+
+The project is implemented in Python (PyTorch, HuggingFace Transformers,
+librosa, scikit-learn) and runs on a single laptop with an RTX~5060 (8~GB).
+Features are extracted once and cached; all ten systems are scored from the
+same cache, and per-clip scores are saved so that every statistic is
+recomputable without re-running a model.
+
+\textbf{Check 1: reproduce a published number.} The official ASVspoof 2019~LA
+baseline B01 (CQCC-GMM) reports 9.57\% EER. The frame-level implementation here
+reaches \textbf{8.97\%} for CQCC-30 and 7.91\% for CQCC-20 --- within 0.60
+points of the published figure.
+
+\textbf{Check 2: does the 4-second window flatter the result?} Both frame-level
+GMMs came in \emph{better} than published, and two out of two in the same
+direction is systematic rather than coincidental, so it was tested. Rebuilding
+the CQCC-30 GMM on native-length audio, changing nothing else, gives
+\textbf{6.69\%} against 8.97\% windowed: the window \emph{costs} 2.3 points
+rather than buying them, and is therefore not the explanation. This check
+reversed a number that had already been presented at the mid-evaluation.
+
+\section{Results}
+
+\begin{table}[ht]
+\centering\small
+\caption{All ten systems at all three tiers (EER \%, lower is better), sorted
+by the in-domain benchmark. \inv{Red} marks an inverted detector
+(EER $>50\%$). Dev is the tuning split and is not a result.}
+\label{tab:main}
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{System} & \textbf{Dev} & \textbf{Tier 1} lab & \textbf{Tier 2} wild & \textbf{Tier 3} phone\\
+\midrule
+\texttt{wav2vec2-base}  & 0.13 & \textbf{0.64}  & 19.85 & \textbf{28.48}\\
+CQCC-20 frame GMM       & 0.21 & 7.91           & 49.21 & \inv{70.24}\\
+CQCC-30 frame GMM       & 0.04 & 8.97           & \inv{54.99} & \inv{70.93}\\
+CQCC-30 pooled SVM      & 0.50 & 11.51          & \inv{88.90} & 36.30\\
+CQCC-20 pooled GMM      & 3.41 & 12.27          & \textbf{18.85} & \inv{57.77}\\
+CQCC-20 pooled SVM      & 0.59 & 12.51          & \inv{85.23} & 33.09\\
+CQCC-30 pooled GMM      & 1.22 & 12.63          & 21.62 & \inv{52.76}\\
+MFCC frame GMM          & 8.60 & 13.57          & 35.54 & 42.92\\
+MFCC pooled SVM         & 10.94& 14.97          & 47.94 & \inv{51.37}\\
+MFCC pooled GMM         & 15.39& 17.13          & 34.23 & \inv{55.66}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{The ranking reverses twice}
+
+Table~\ref{tab:main} and Figure~\ref{fig:tiers} contain the central result.
+In-domain, the modern arm wins decisively, 0.64\% against 7.91\% --- a factor
+of twelve, consistent with H1. On real-world audio it \emph{loses}: 19.85\%
+[19.41, 20.26] against the pooled CQCC-20 GMM's 18.85\% [18.41, 19.31].
+McNemar confirms the classical system is genuinely ahead ($p=2.4\times10^{-3}$),
+but the effect is only 0.95 accuracy points, and with $n=31{,}779$ paired clips
+all 30 tested pairs across Tiers 2 and 3 reach significance --- so effect sizes
+must be quoted alongside $p$-values. Over the telephone channel the ordering
+reverses again: \texttt{wav2vec2} leads at 28.48\% against 33.09\%, while the
+Tier 2 champion collapses to \inv{57.77\%}, past chance.
+
+The defensible claim is therefore narrower, and more useful, than ``classical
+features generalise better'': \textbf{in-domain accuracy predicts neither
+out-of-domain tier}. The best classical system is a \emph{different} system at
+each tier, and the two strongest lab systems (7.91\%, 8.97\%) are the two
+\emph{worst} over a telephone line (70.24\%, 70.93\%), exactly as H3 predicts.
+
+\textbf{A reading trap worth stating explicitly.} The two CQCC SVMs appear to
+improve by 52 points between Tiers 2 and 3 (85--89\% $\rightarrow$ 33--36\%).
+This is not recovery. They were \emph{inverted} at Tier 2, and destroying an
+inverted detector's signal walks it back toward chance from the far side; only
+movement toward a low EER from \emph{below} 50\% is an improvement.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.74\textwidth]{figures/three_tiers.png}
+\caption{Every system across the three tiers. The dashed line at 50\% is
+chance; above it a detector is inverted. The lines cross repeatedly, which is
+the finding: no tier's ordering predicts the next.}
+\label{fig:tiers}
+\end{figure}
+
+\subsection{Per-class behaviour}
+
+EER summarises a detector at one operating point; Table~\ref{tab:prf} shows
+what happens to each class there. The degradation is not symmetric. For
+\texttt{wav2vec2}, spoof precision falls from 0.999 in-domain to 0.599 over the
+telephone channel, far faster than bonafide precision (0.947 to 0.810): on a
+phone line, two in every five clips it flags as cloned are in fact genuine. For
+a fraud-screening deployment that false-alarm rate, not the headline EER, is
+the binding constraint.
+
+\begin{table}[ht]
+\centering\small
+\caption{Per-class precision / recall / F1 for \texttt{wav2vec2} at each tier's
+own EER threshold, with overall accuracy.}
+\label{tab:prf}
+\begin{tabular}{lcccccc}
+\toprule
+& \multicolumn{3}{c}{\textbf{Genuine (bonafide)}} & \multicolumn{3}{c}{\textbf{Cloned (spoof)}}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+\textbf{Tier} & P & R & F1 & P & R & F1\\
+\midrule
+1 --- lab   (acc.\ 99\%) & 0.947 & 0.994 & 0.970 & 0.999 & 0.994 & 0.996\\
+2 --- wild  (acc.\ 80\%) & 0.872 & 0.803 & 0.836 & 0.706 & 0.800 & 0.750\\
+3 --- phone (acc.\ 72\%) & 0.810 & 0.717 & 0.761 & 0.599 & 0.715 & 0.652\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{What a single EER hides}
+
+Per-attack accuracy on Tier 1 shows that the attacks are nowhere near equally
+hard. A17, a waveform-filtering voice conversion that leaves no vocoder
+signature, is the worst attack for six of the nine classical systems and falls
+as low as 24.4\% (CQCC-30 pooled SVM); the CQCC-20 pooled GMM scores 36.9\% on
+A17 and 38.5\% on A18 while exceeding 88\% on every other attack.
+\texttt{wav2vec2} stays above 96\% on all thirteen. A headline EER averages
+over this entirely.
+
+\subsection{Why it happens: feature ablation}
+
+Each block of the pooled vector was removed in turn and the GMM refit at every
+tier (Table~\ref{tab:ablation}). Two results stand out, and neither is visible
+from the benchmark.
+
+First, \textbf{for CQCC the standard-deviation block appears nearly redundant
+in-domain yet carries the out-of-domain robustness}: removing it costs 3.4 and
+1.1 points at Tier~1, but 18.1 and 32.8 points at Tier~2. Pruning that block on
+benchmark evidence would have destroyed the generalisation invisibly. The
+effect is family-specific --- for MFCC, removing the standard deviation is
+neutral at Tier~2 ($-0.2$) and it is the \emph{mean} block that matters there
+($+11.5$ when removed). The lesson is that the benchmark cannot indicate which
+block to keep, not that one block is universally important.
+
+Second, and this is the mechanism behind H3, \textbf{at Tier~3 the static
+coefficients are actively harmful for CQCC}: keeping only the derivatives takes
+CQCC-20 from an inverted 57.77\% down to 37.90\%, and CQCC-30 from 52.76\% to
+35.39\%. The static coefficients encode the spectral envelope, which is
+precisely what a band-limiting channel destroys; the derivatives encode change
+over time, which survives it. The \textsc{full} row reproduces the main run
+exactly for all three families, which is the check that the ablation operates
+on the real system.
+
+\begin{table}[ht]
+\centering\small
+\caption{Feature ablation on the pooled GMM, EER \% reported as
+Tier~1 / Tier~2 / Tier~3. Hyperparameters are held at the dev-selected value
+per family rather than re-tuned, which is a stated limitation.}
+\label{tab:ablation}
+\begin{tabular}{llll}
+\toprule
+\textbf{Blocks kept} & \textbf{MFCC} & \textbf{CQCC-20} & \textbf{CQCC-30}\\
+\midrule
+full vector (120-d)     & 17.13 / 34.23 / \inv{55.66} & 12.27 / 18.85 / \inv{57.77} & 12.63 / 21.62 / \inv{52.76}\\
+static only             & 18.91 / 34.74 / \inv{56.40} & 14.68 / 23.40 / \inv{54.57} & 16.60 / 20.49 / 48.28\\
+static $+\Delta$        & 18.35 / 30.69 / \inv{58.17} & 12.48 / 31.49 / \inv{70.29} & 14.21 / 18.21 / \inv{53.17}\\
+\textbf{derivatives only} & 21.50 / 39.04 / \textbf{36.88} & 20.99 / 26.01 / \textbf{37.90} & 17.73 / 21.56 / \textbf{35.39}\\
+mean only (no $\sigma$) & 20.14 / 34.01 / \inv{57.29} & 15.70 / \textbf{36.95} / \inv{67.27} & 13.77 / \inv{54.39} / \inv{64.69}\\
+$\sigma$ only (no mean) & 21.86 / \inv{45.76} / 42.95 & 22.34 / 24.11 / 46.95 & 20.03 / 19.42 / 40.86\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Inside the modern model}
+
+Two inspections of \texttt{wav2vec2} were promised and both were run; they
+agree. A t-SNE projection of the mean-pooled embeddings
+(Figure~\ref{fig:tsne}) shows the two classes separating cleanly in-domain,
+smearing together on real-world audio, and smearing further through the
+telephone channel: the generalisation failure is visible in the representation
+itself, not only inferred from an EER.
+
+Attention entropy, measured per layer for clips the model classifies correctly
+against clips it misclassifies at each tier's own EER threshold, shows the same
+domain split. In-domain the two groups separate strongly --- Cohen's
+$d=2.58$ at layer 12 --- while out of domain the largest effect anywhere falls
+to $|d|\le0.83$. Because Tier~1 yields only 46 misclassified bonafide clips in
+the entire evaluation split, the correct and incorrect groups differ slightly
+in class composition (60/60 against 46/60), so a class-level difference could
+masquerade as an error-level one. Comparing \emph{within} a single class does
+not weaken the effect but strengthens it, to $d=4.02$ within bonafide clips
+alone. This is reported as a description of internal behaviour that tracks the
+failure; attention weights are not a faithful account of a decision, and no
+causal claim is made from them.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/tsne_embeddings.png}
+\caption{t-SNE of \texttt{wav2vec2} mean-pooled embeddings, 3{,}000
+class-balanced clips per tier (blue: genuine, orange: cloned). Left: Tier~1.
+Centre: Tier~2. Right: Tier~3.}
+\label{fig:tsne}
+\end{figure}
+
+\section{Challenges encountered}
+
+Five problems materially changed the implementation. Each is listed in
+Table~\ref{tab:challenges} with the resolution and, in the third column, the
+evidence that the fix actually worked rather than an assertion that it did.
+
+\begin{table}[!ht]
+\centering\small
+\caption{Implementation problems and how each was resolved and verified.}
+\label{tab:challenges}
+\begin{tabular}{p{0.3\textwidth}p{0.36\textwidth}p{0.26\textwidth}}
+\toprule
+\textbf{Problem} & \textbf{Resolution} & \textbf{Evidence it worked}\\
+\midrule
+At 96 bins/octave a plain constant-Q transform needs 8.83~s of audio; clips are 4~s
+& Used the variable-$Q$ formulation with the $\gamma$ bandwidth offset, as the
+reference implementation does rather than as the paper states
+& Required filter length falls to 0.29~s\\
+The ASVspoof origin server served at 0.08~MB/s
+& Downloaded from a mirror, then verified every clip and label against the
+official protocol files
+& 0 mismatches across 121{,}461 clips\\
+The telephony codec was silently bypassed; Tier~3 returned \emph{exactly} the
+Tier~2 number
+& A branch read audio directly instead of through the dataset's own
+\texttt{read()}; all tiers now share one code path
+& Tier~3 audio differs from Tier~2 on 100\% of clips\\
+A 512-component GMM cannot be fitted to 2{,}580 pooled bonafide vectors
+& Ran the official recipe frame-level for the baseline check and the
+proposal's pooled configuration separately
+& Both reported; 8.97\% vs.\ 9.57\% published\\
+Loading the evaluation audio column peaked at 4.4~GB of RAM
+& Load only the rows actually sampled and remap indices
+& Fits within 16~GB alongside GPU training\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The telephony-codec bug deserves emphasis as a methodological point. A
+bypassed codec raises no exception; it silently returns a plausible number. It
+was detected only because Tier~3 returned a figure \emph{identical} to
+Tier~2 --- two independent pipelines agreeing to four decimal places is a
+signature of a bug, not a result. Verification of the degradation is now an
+explicit step rather than an assumption, and the same reasoning motivated both
+validation checks in Section~4: a result that cannot be distinguished from a
+plausible artifact has not been measured.
+
+\section{Progress against the approved proposal}
+
+Every commitment in the approved proposal has been discharged
+(Table~\ref{tab:progress}). The success criteria set out at proposal stage
+were: both pipelines trained with the classical in-domain EER close to the
+published baseline; both evaluated at all three tiers on identical clips; and
+a specific, evidence-backed explanation of the outcome grounded in feature
+ablation and per-attack analysis rather than a score table. All three are met.
+
+\begin{table}[ht]
+\centering\small
+\caption{Proposal commitments and where each is discharged.}
+\label{tab:progress}
+\begin{tabular}{p{0.49\textwidth}p{0.44\textwidth}}
+\toprule
+\textbf{Committed} & \textbf{Status}\\
+\midrule
+Datasets downloaded and verified against official protocols & Done --- 0 mismatches, 121{,}461 clips\\
+MFCC and CQCC features, pooled and frame-level & Done --- 153{,}240 clips cached\\
+Classical arm: GMM (likelihood ratio) and RBF SVM, grid-searched & Done --- 9 systems\\
+Baseline validation against the published figure & Done --- 8.97\% vs.\ 9.57\%\\
+\texttt{wav2vec2-base} fine-tuned end-to-end, lr $10^{-5}$ with warmup & Done --- 0.64\% Tier 1 EER\\
+Tier 1 / Tier 2 / Tier 3, both paradigms, identical clips & Done --- 10 systems $\times$ 3 tiers\\
+EER plus per-class precision / recall / F1 and accuracy & Done --- Tables \ref{tab:main}, \ref{tab:prf}\\
+Per-attack-type error breakdown & Done --- all 13 unseen attacks\\
+McNemar's test on shared test clips & Done --- 15 pairs at Tier 2, 15 at Tier 3\\
+Bootstrap confidence intervals & Done --- Tiers 2 and 3\\
+Feature ablation on the classical model & Done --- 6 configurations $\times$ 3 families $\times$ 3 tiers\\
+t-SNE of pooled embeddings across domains & Done --- Figure~\ref{fig:tsne}\\
+Attention-pattern inspection on misclassified clips & Done --- 3 tiers, with a within-class control\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion, limitations and conclusion}
+
+\textbf{Established.} The relative ordering of these two paradigms depends on
+the evaluation domain, measured on identical clips at three tiers with 30 of 30
+paired McNemar tests significant and bootstrap confidence intervals throughout.
+A single benchmark number cannot indicate which paradigm to deploy. The
+ablation supplies a mechanism rather than only a correlation: the feature
+blocks that appear least valuable on the benchmark carry the out-of-domain
+robustness, and over a telephone channel the static coefficients are not merely
+uninformative but harmful.
+
+\textbf{Not established.} Why \texttt{wav2vec2} degrades more gracefully. The
+attention measurement describes a property that tracks the failure; converting
+it into a causal claim would require an intervention --- ablating the heads
+carrying the effect and showing the errors move --- which was not performed. A
+plausible but untested hypothesis is that 960 hours of varied pretraining
+speech included band-limited material, whereas the classical features were only
+ever exposed to clean studio recordings.
+
+\textbf{Limitations, stated plainly.} The EER operating point is computed on
+the test set itself, which is the standard ASVspoof protocol and is what makes
+the 8.97\% figure comparable to the published 9.57\%, but a deployed detector
+would have to fix a threshold in advance; every figure here is consequently a
+ceiling. It does not affect the \emph{comparison}, since all ten systems
+receive identical treatment. There is one pretrained checkpoint and one
+fine-tuning run, so the confidence intervals quantify test-set sampling noise
+and not training variance. Tier~3 omits packet loss, jitter, acoustic echo and
+handset response, each of which would make detection harder, so it is an
+optimistic estimate of telephony performance. Finally, In-the-Wild confounds
+unseen cloning tools with unseen recording conditions; Tier~3 partially
+addresses this by varying the channel while holding the cloning tools fixed.
+
+\textbf{Conclusion.} The question this project set out with was not which model
+scores higher on a benchmark, but whether either is ready for the way this
+fraud actually occurs: a cloned voice, from an uncatalogued tool, over a
+telephone line. That measurement now exists, and the answer is no. The best
+system on the telephony tier reaches 28.48\% EER --- roughly one error in every
+3.5 calls. The contribution is not a better detector but evidence that
+in-domain accuracy predicts neither out-of-domain tier, together with a
+feature-level mechanism for why.
+
+\begin{thebibliography}{9}
+\small
+\bibitem{todisco2019} M.~Todisco \emph{et al.}, ``ASVspoof 2019: Future
+Horizons in Spoofed and Fake Audio Detection,'' \emph{Interspeech}, 2019.
+\bibitem{muller2022} N.~M\"uller \emph{et al.}, ``Does Audio Deepfake Detection
+Generalize?'' \emph{Interspeech}, 2022.
+\bibitem{muller2024} N.~M\"uller, N.~Evans, H.~Tak, P.~Sperl and
+K.~B\"ottinger, ``Harder or Different? Understanding Generalization of Audio
+Deepfake Detection,'' \emph{Interspeech}, 2024, arXiv:2406.03512.
+\bibitem{shi2025} Y.~Shi \emph{et al.}, ``Benchmarking Audio Deepfake Detection
+Robustness in Real-world Communication Scenarios,'' \emph{EUSIPCO}, 2025,
+arXiv:2504.12423.
+\bibitem{baevski2020} A.~Baevski, H.~Zhou, A.~Mohamed and M.~Auli, ``wav2vec
+2.0: A Framework for Self-Supervised Learning of Speech Representations,''
+\emph{NeurIPS}, 2020.
+\bibitem{fbi2025} Federal Bureau of Investigation, Internet Crime Complaint
+Center, ``2025 Internet Crime Report,'' 2026.
+\end{thebibliography}
+
+\end{document}
