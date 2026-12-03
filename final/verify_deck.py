@@ -241,6 +241,34 @@ TERMS = {
 }
 
 
+# The deck is written in an impersonal register: the work is described, not
+# narrated. "We measure the damage" becomes "the drop is measured". This is
+# easy to undo by accident in a later edit, so it is checked.
+_FIRST_PERSON = re.compile(r"\b(we|our|ours|my|mine|us)\b", re.I)
+_BARE_I = re.compile(r"(?<![A-Za-z])I(?![A-Za-z])")
+
+
+def check_person(DECK):
+    """Report any first-person wording on a slide."""
+    prs = Presentation(DECK)
+    out = []
+    for i, s in enumerate(prs.slides, 1):
+        for sh in s.shapes:
+            if sh.top is not None and sh.top > 6_350_000:
+                continue
+            if sh.has_text_frame:
+                text = sh.text_frame.text
+            elif getattr(sh, "has_table", False):
+                text = " ".join(c.text for r in sh.table.rows
+                                for c in r.cells)
+            else:
+                continue
+            for line in text.split("\n"):
+                if _FIRST_PERSON.search(line) or _BARE_I.search(line):
+                    out.append((i, line.strip()))
+    return out
+
+
 def check_terms(DECK):
     """Report any short form used before the slide that defines it."""
     prs = Presentation(DECK)
@@ -306,6 +334,15 @@ def check(DECK, known):
     else:
         print(f"{name}: all {len(TERMS)} short forms are spelled "
               f"out at or before first use")
+
+    person = check_person(DECK)
+    if person:
+        print(f"{name}: FIRST-PERSON WORDING ON SLIDES:")
+        for slide, line in person:
+            print(f"  slide {slide:2d}  {line[:76]!r}")
+        rc = 1
+    else:
+        print(f"{name}: no first-person wording")
     return rc
 
 

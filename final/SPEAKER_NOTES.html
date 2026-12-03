@@ -57,7 +57,10 @@ hr { border: none; border-top: 1px solid #d8d8d8; margin: 14pt 0; }
 strong { color: #10233d; }
 </style></head><body><h1>Speaker notes — When the Call Is a Clone</h1>
 <p>18 slides, about <strong>13 minutes</strong>, leaving room for questions.</p>
-<p>Everything here is written to be <strong>said</strong>, not read. Short sentences. If a
+<p>The slides are written in an impersonal register — the work is
+described, not narrated. What you <em>say</em> out loud can be first person;
+that is natural in a viva. Everything here is written to be <strong>said</strong>,
+not read. Short sentences. If a
 line feels awkward in your mouth, change it — the slide is what the examiner
 reads; this is just for you.</p>
 <p><strong>The one sentence to land, if nothing else:</strong></p>
@@ -159,7 +162,7 @@ early makes the rest of the talk easier to follow.</p>
 <p><em>The experimental controls — same clips, trained once, one score — are slide 8.
 Don't pre-empt them here.</em></p>
 <hr />
-<h2>5 — What I predicted <em>(~40s)</em></h2>
+<h2>5 — Three predictions, stated before any result <em>(~40s)</em></h2>
 <p><strong>Say:</strong> I wrote all three in the proposal, before I had a single result.</p>
 <p>Read them. All three came out right.</p>
 <p><strong>The last line matters:</strong> "But none of them predicted that the two
@@ -198,7 +201,7 @@ it does not forget what it already learned. Its first layers stay frozen.</p>
 wav2vec2.</p>
 <p>Point at the diagram: same input, two arms, same three tests, same scoring.</p>
 <hr />
-<h2>8 — How we kept the comparison fair <em>(~60s)</em></h2>
+<h2>8 — What was held constant <em>(~60s)</em></h2>
 <p>Four cards, quickly: same clips for every system; trained once, never
 retrained; one score, EER; and gaps are tested, not eyeballed.</p>
 <p><strong>On EER:</strong> "Equal Error Rate — the point where the two kinds of mistake
@@ -228,7 +231,7 @@ subsample to keep the runtime manageable, then the winner was refit on the
 full training set. That's why its final dev number differs from the search
 score.</p>
 <hr />
-<h2>10 — Everything we ran <em>(~50s)</em></h2>
+<h2>10 — The full experimental grid, Tier 1 <em>(~50s)</em></h2>
 <p><strong>Say:</strong> Three feature sets times three classical setups is nine systems,
 plus wav2vec2 makes ten. Every one tested on all three tiers.</p>
 <p>"These are Tier 1 — the lab scores. Every column says EER, lower is better."</p>
@@ -240,7 +243,7 @@ setup.</p>
 whole clip; FRAME-LEVEL scores every short slice on its own — 10 ms for
 MFCC, 16 ms for CQCC — and averages them.</p>
 <hr />
-<h2>11 — Two checks on my own code <em>(~55s)</em></h2>
+<h2>11 — Two checks on the implementation <em>(~55s)</em></h2>
 <p><strong>Say:</strong> If the code is wrong, every number after it is wrong too.</p>
 <p><strong>Check 1:</strong> both of my frame-level systems land close to the published
 ASVspoof baseline — within 1.7 points — so the code reproduces somebody
@@ -288,7 +291,7 @@ point, and I'd never call it a win for classical. What matters is that the
 <strong>ordering</strong> changed at all: the model that was twelve times better is now
 behind.</p>
 <hr />
-<h2>14 — The full scoreboard <em>(~55s)</em></h2>
+<h2>14 — Accuracy and F1, alongside the EER <em>(~55s)</em></h2>
 <p><strong>Say:</strong> EER is one number at one operating point, so here is everything
 else — accuracy and F1 for both classes, for the two headline systems, at all
 three tiers.</p>
@@ -304,7 +307,7 @@ gamed that way.</p>
 flips between the two datasets, so an averaged F1 would move with the mix
 rather than with the system.</p>
 <hr />
-<h2>15 — Problems we hit <em>(~50s)</em></h2>
+<h2>15 — Problems encountered, and how each was resolved <em>(~50s)</em></h2>
 <p>Walk the table quickly. <strong>Then stop on row 2</strong> — the phone-line bug.</p>
 <p><strong>Say:</strong> "The phone-line step was being skipped, and it raised no error. It
 just returned a believable number. I only caught it because Tier 3 came back

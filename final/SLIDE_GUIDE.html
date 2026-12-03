@@ -227,7 +227,7 @@ them here too, which made slides 4 and 8 read as the same slide twice. A
 problem statement says what is being asked; the methodology says how it was
 kept fair.</p>
 <hr />
-<h2>Slide 5 — What I predicted before running anything</h2>
+<h2>Slide 5 — Three predictions, stated before any result existed</h2>
 <p><strong>On it:</strong> H1, H2, H3 with "Yes" badges, and the band.</p>
 <table>
 <thead>
@@ -317,7 +317,7 @@ channel.</p>
 a narrowband channel. It does <strong>not</strong> cover packet loss, jitter or handset
 response. Say this if pushed — it is a scope limit, not a flaw.</p>
 <hr />
-<h2>Slide 7 — The two methods we compare</h2>
+<h2>Slide 7 — The two methods under comparison</h2>
 <p><strong>The split (fixed by the approved proposal): 70% deep learning, 30%
 classical.</strong></p>
 <p><strong>Classical arm:</strong></p>
@@ -360,7 +360,7 @@ That is the whole value of starting from a pretrained model.</p>
 <p><strong>Shared across both arms:</strong> the same 4-second clip, 16 kHz, the same clip
 lists at every tier, and the same scoring code.</p>
 <hr />
-<h2>Slide 8 — How we kept the comparison fair</h2>
+<h2>Slide 8 — What was held constant</h2>
 <p>Four controls, then the inversion histogram.</p>
 <table>
 <thead>
@@ -516,7 +516,7 @@ half flat.</p>
 ASVspoof baseline recipe. Using the official value is the whole point: it is
 what makes the published-number comparison on slide 11 meaningful.</p>
 <hr />
-<h2>Slide 10 — Everything we ran, Tier 1 results</h2>
+<h2>Slide 10 — The full experimental grid, Tier 1 results</h2>
 <p>3 feature sets × 3 setups = <strong>9 classical systems</strong>, + wav2vec2 = <strong>10</strong>.
 Each tested at all three tiers. Tier 1 EER %:</p>
 <table>
@@ -553,7 +553,7 @@ Each tested at all three tiers. Tier 1 EER %:</p>
 <p><strong>Why nine and not one:</strong> one system's behaviour could be luck. Nine moving
 the same way is a pattern.</p>
 <hr />
-<h2>Slide 11 — Two checks on my own code</h2>
+<h2>Slide 11 — Two checks on the implementation</h2>
 <p><strong>Check 1 — reproducing a published number.</strong>
 Official ASVspoof 2019 LA baseline (B01, CQCC-GMM): <strong>9.57% EER</strong>.
 Ours: CQCC-30 frame-GMM <strong>8.97%</strong> (−0.60), CQCC-20 frame-GMM <strong>7.91%</strong>
@@ -731,7 +731,7 @@ changed at all.</p>
 Tier 2 to Tier 3 (85.23 → 33.09). They were <strong>backwards</strong> at Tier 2. That is
 lost signal, not recovery.</p>
 <hr />
-<h2>Slide 14 — The full scoreboard, not just one number</h2>
+<h2>Slide 14 — Accuracy and F1, alongside the EER</h2>
 <p>All at each system's own equal-error threshold.</p>
 <table>
 <thead>
@@ -804,7 +804,7 @@ saved per-clip scores at that tier's own equal-error threshold. Rows sum to
 100%. The two error rates stay nearly equal across tiers — that is exactly
 what operating at the equal-error point means.</p>
 <hr />
-<h2>Slide 15 — Problems we hit, and how we fixed them</h2>
+<h2>Slide 15 — Problems encountered, and how each was resolved</h2>
 <table>
 <thead>
 <tr>

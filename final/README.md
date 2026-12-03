@@ -79,6 +79,15 @@ cold.
 The closing slide does **not** advertise that backup material. Telling a room
 that everything is in the backup slides is an invitation to go and look at it.
 
+## Register
+
+The slides describe the work rather than narrate it: "the drop is measured
+rather than repaired", not "we measure the damage, we do not repair it". No
+first person appears on any slide in either deck, and `verify_deck.py`
+enforces that — it is easy to undo by accident in a later edit.
+
+Plain vocabulary, but complete sentences. Simple is not the same as clipped.
+
 ## Design
 
 An off-white canvas, a thin accent strip, a small coloured eyebrow over a

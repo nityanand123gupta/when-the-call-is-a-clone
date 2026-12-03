@@ -2,7 +2,10 @@
 
 18 slides, about **13 minutes**, leaving room for questions.
 
-Everything here is written to be **said**, not read. Short sentences. If a
+The slides are written in an impersonal register — the work is
+described, not narrated. What you *say* out loud can be first person;
+that is natural in a viva. Everything here is written to be **said**,
+not read. Short sentences. If a
 line feels awkward in your mouth, change it — the slide is what the examiner
 reads; this is just for you.
 
@@ -82,7 +85,7 @@ Don't pre-empt them here.*
 
 ---
 
-## 5 — What I predicted *(~40s)*
+## 5 — Three predictions, stated before any result *(~40s)*
 
 **Say:** I wrote all three in the proposal, before I had a single result.
 
@@ -141,7 +144,7 @@ Point at the diagram: same input, two arms, same three tests, same scoring.
 
 ---
 
-## 8 — How we kept the comparison fair *(~60s)*
+## 8 — What was held constant *(~60s)*
 
 Four cards, quickly: same clips for every system; trained once, never
 retrained; one score, EER; and gaps are tested, not eyeballed.
@@ -183,7 +186,7 @@ score.
 
 ---
 
-## 10 — Everything we ran *(~50s)*
+## 10 — The full experimental grid, Tier 1 *(~50s)*
 
 **Say:** Three feature sets times three classical setups is nine systems,
 plus wav2vec2 makes ten. Every one tested on all three tiers.
@@ -202,7 +205,7 @@ MFCC, 16 ms for CQCC — and averages them.
 
 ---
 
-## 11 — Two checks on my own code *(~55s)*
+## 11 — Two checks on the implementation *(~55s)*
 
 **Say:** If the code is wrong, every number after it is wrong too.
 
@@ -269,7 +272,7 @@ behind.
 
 ---
 
-## 14 — The full scoreboard *(~55s)*
+## 14 — Accuracy and F1, alongside the EER *(~55s)*
 
 **Say:** EER is one number at one operating point, so here is everything
 else — accuracy and F1 for both classes, for the two headline systems, at all
@@ -292,7 +295,7 @@ rather than with the system.
 
 ---
 
-## 15 — Problems we hit *(~50s)*
+## 15 — Problems encountered, and how each was resolved *(~50s)*
 
 Walk the table quickly. **Then stop on row 2** — the phone-line bug.
 

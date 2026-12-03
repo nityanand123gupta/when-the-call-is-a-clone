@@ -156,7 +156,7 @@ def build(detailed=False):
     st._text(s, Inches(.75), Inches(2.45), Inches(11.8), Inches(1.1),
              [("When the Call Is a Clone", 46, True, st.WHITE)], space=0)
     st._text(s, Inches(.75), Inches(3.62), Inches(11.8), Inches(.5),
-             [("Can we catch a fake voice once it reaches a real phone call?",
+             [("Can a fake voice still be caught once it reaches a real phone call?",
                19, False, st.RGBColor(0x7F, 0xB2, 0xDC))], space=0)
     st._text(s, Inches(.75), Inches(4.5), Inches(11.8), Inches(.5),
              [("Nityanand Gupta  ·  2024101147", 16, False, st.WHITE)],
@@ -187,8 +187,9 @@ def build(detailed=False):
                  eyebrow="So why is this still happening?",
                  lead="If these models are over 99% right, this fraud should "
                       "be easy to stop.",
-                 body="It is not. The lab test looks nothing like a real "
-                      "fraud call. That gap is what I measured.",
+                 body="It is not, because the lab test looks nothing like a "
+                      "real fraud call. That gap is what this project "
+                      "sets out to measure.",
                  lsize=18)
 
     # ═══ 1. MOTIVATION (2/2) ══════════════════════════════════════════════
@@ -197,14 +198,14 @@ def build(detailed=False):
           "real call. Here are the two situations side by side.")
     st.card(s, Inches(.62), Inches(2.0), Inches(5.95), Inches(2.0),
             eyebrow="What a lab test gives the model", accent=st.BLUE,
-            body="Clean studio recordings.\n"
-                 "Fake voices made by tools we already have.\n"
-                 "One dataset, all recorded the same way.", bsize=14.5)
+            points=["Clean studio recordings",
+                    "Fake voices made by tools that are already catalogued",
+                    "One dataset, all recorded the same way"], bsize=14.5)
     st.card(s, Inches(6.77), Inches(2.0), Inches(5.95), Inches(2.0),
             eyebrow="What real fraud actually sounds like", accent=st.RED,
-            body="A phone call, not a studio.\n"
-                 "A cloning tool nobody has seen before.\n"
-                 "Any speaker, any room, any microphone.", bsize=14.5)
+            points=["A phone call, not a studio",
+                    "A cloning tool nobody has seen before",
+                    "Any speaker, any room, any microphone"], bsize=14.5)
     st.band(s, Inches(.62), Inches(4.35), Inches(12.1), Inches(1.55),
             "So every system in this project is tested on three kinds of "
             "audio, not one.\n"
@@ -215,8 +216,8 @@ def build(detailed=False):
     # ═══ 2. PROBLEM STATEMENT ═════════════════════════════════════════════
     s = P("Problem statement", "Problem statement",
           "The question this project answers",
-          "One fair comparison between the old way and the new way — and "
-          "the four things a useful answer has to give you.")
+          "One controlled comparison between the old way and the new "
+          "way, and the four things a useful answer has to provide.")
     st.dark_card(s, Inches(.62), Inches(2.0), Inches(12.1), Inches(1.75),
                  eyebrow="The question",
                  lead="Two ways to catch a fake voice: hand-made sound "
@@ -228,24 +229,28 @@ def build(detailed=False):
     # slide 8's job, and stating them here as well made the two slides read
     # as the same slide twice.
     for i, (lead, body) in enumerate([
-            ("Which one holds up", "Not which one peaks highest. Which one "
-             "loses least when the audio changes."),
-            ("By how much", "A number you could act on, not a direction."),
-            ("Why", "A reason inside the model, not a ranking."),
-            ("Whether either is usable", "A straight yes or no about a real "
-             "phone line.")]):
+            ("Which one holds up", "Not which one peaks highest, but "
+             "which one loses least when the audio changes."),
+            ("By how much", "A figure precise enough to act on, not "
+             "merely a direction."),
+            ("Why", "A reason located inside the model, not a "
+             "ranking."),
+            ("Whether either is usable", "A clear verdict on whether "
+             "either could be deployed on a real phone line.")]):
         st.card(s, Inches(.62 + i * 3.08), Inches(4.05), Inches(2.9),
                 Inches(1.65), lead=lead, body=body, lsize=14.5, bsize=12.5)
     st.band(s, Inches(.62), Inches(5.95), Inches(12.1), Inches(.8),
-            "If the answer turns out to be “neither is ready”, that is "
-            "still an answer — and it is the one we reached.",
+            "If the answer turns out to be that neither approach is ready, "
+            "that is still an answer — and it is the answer this project "
+            "reaches.",
             size=14.5, bold=True)
 
     # ═══ 3. HYPOTHESIS ════════════════════════════════════════════════════
-    s = P("Hypothesis", "Hypothesis", "What I predicted before running "
-          "anything",
-          "I wrote all three in the proposal, before I had a single result. "
-          "That is what makes them predictions and not hindsight.")
+    s = P("Hypothesis", "Hypothesis",
+          "Three predictions, stated before any result existed",
+          "All three were written into the approved proposal before the "
+          "first experiment was run, which is what makes them predictions "
+          "rather than hindsight.")
     for i, (lead, body) in enumerate([
             ("In the lab, the deep model wins easily",
              "That is exactly what a lab test rewards."),
@@ -259,14 +264,14 @@ def build(detailed=False):
                     Inches(1.25), f"H{i + 1}", lead, body, badge="Yes",
                     accent=st.ACCENT, badge_fill=st.GREEN)
     st.band(s, Inches(.62), Inches(6.18), Inches(12.1), Inches(.64),
-            "All three turned out right — but none of them predicted that the "
-            "two approaches would swap places, and then swap back.",
+            "All three held. None of them, however, predicted that the two "
+            "approaches would swap places and then swap back.",
             size=14)
 
     # ═══ 4. DATASET ═══════════════════════════════════════════════════════
     s = P("Dataset", "Data", "Two public datasets, three kinds of test audio",
-          "We train on one dataset, then test on three kinds of audio — "
-          "each one a step further from the lab.")
+          "Training uses a single dataset. Testing then moves through "
+          "three kinds of audio, each one a step further from the lab.")
     st.grid(s, Inches(.62), Inches(2.0), Inches(12.1), Inches(2.6), [
         ["Used for", "Dataset", "What is in it", "Clips"],
         ["Training", "ASVspoof 2019",
@@ -287,8 +292,9 @@ def build(detailed=False):
             body="ASVspoof is mostly fake: about 1 real clip for every 9 "
                  "fake ones. In-the-Wild is the other way round, 1.7 real "
                  "for every 1 fake.\n"
-                 "Our score looks at each group on its own, so this flip "
-                 "cannot change it.", bsize=12.5)
+                 "The score used here is measured within each group "
+                 "separately, so the flip "
+                 "cannot move it.", bsize=12.5)
     st.card(s, Inches(6.77), Inches(4.85), Inches(5.95), Inches(1.9),
             eyebrow="How the phone line is made", accent=st.ORANGE,
             body="In software, so only the channel changes: keep 300–3400 "
@@ -333,7 +339,7 @@ def build(detailed=False):
                 bold=True)
 
     # ═══ 5. METHODOLOGY (1/2) ═════════════════════════════════════════════
-    s = P("Methodology", "Method", "The two methods we compare",
+    s = P("Methodology", "Method", "The two methods under comparison",
           "The proposal set the split at 70% deep learning, 30% classical. "
           "Both arms use the same training split and the same scoring "
           "code.")
@@ -358,27 +364,30 @@ def build(detailed=False):
             # first layers stay frozen" costs five words, says the same
             # thing, and heads off the question.
             body="wav2vec2-base: a speech model already trained on 960 "
-                 "hours of audio, with 94.4 million settings. We add a "
-                 "small classifier on top and keep training it very "
-                 "slowly, so it does not forget what it already learned. "
-                 "Its first layers stay frozen.",
+                 "hours of audio, with 94.4 million settings. A small "
+                 "classifier is added on top and the model continues "
+                 "training at a very low learning rate, so that what it "
+                 "already learned is preserved. Its first layers remain "
+                 "frozen.",
             bsize=12)
 
     # ═══ 5. METHODOLOGY (2/2) ═════════════════════════════════════════════
-    s = P("Methodology", "Fairness", "How we kept the comparison fair",
-          "A comparison is only as good as what you hold constant. These are "
-          "the four things I fixed.")
+    s = P("Methodology", "Controls", "What was held constant",
+          "A comparison is only as good as the things it holds constant. "
+          "These four were fixed before any result was produced.")
     for i, (lead, body) in enumerate([
             ("The same clips for every system",
              "71,237 then 31,779 then 31,779 — all ten systems see "
              "exactly these."),
             ("Trained once, never retrained",
-             "We measure the damage. We do not repair it."),
+             "No model is refitted for the harder tiers, so the drop is "
+             "measured rather than repaired."),
             ("One score: Equal Error Rate, or EER",
-             "The point where both kinds of mistake happen equally "
-             "often. Lower is better."),
-            ("We test the gaps, we do not eyeball them",
-             "Paired tests, run on the same clips.")]):
+             "The point at which both kinds of mistake occur equally "
+             "often; lower is better."),
+            ("Differences are tested, not eyeballed",
+             "Every comparison is a paired test run on the same "
+             "clips.")]):
         st.card(s, Inches(.62 + i * 3.08), Inches(1.95), Inches(2.9),
                 Inches(1.5), lead=lead, body=body, lsize=14, bsize=12)
     # The inversion histogram does in one picture what three sentences did
@@ -405,10 +414,10 @@ def build(detailed=False):
                       # SVM", and POOLED is not defined until slide 10.
                       # There is only one CQCC-30 SVM in the project, so
                       # this names it unambiguously without the jargon.
-                      f"This is the worst case — a "
+                      f"This is the most extreme case: a "
                       f"{worst_itw['feature'][:4].upper()}-"
-                      f"{worst_itw['feature'][4:]} SVM on real-world audio. "
-                      f"{n_back} of our {n_sys} systems go "
+                      f"{worst_itw['feature'][4:]} SVM on real-world "
+                      f"audio. {n_back} of the {n_sys} systems go "
                       f"backwards on real audio or down a phone line.",
                  lsize=16, bsize=12.5)
 
@@ -444,7 +453,7 @@ def build(detailed=False):
             ("The choice is not fragile", st.BLUE,
              ["Past 8 parts the GMM curve is flat",
               f"Biggest swing past 8: {swing:.2f} points",
-              "Four SVM cells tie — we took the smallest C"]),
+              "Four SVM cells tie; the smallest C was taken"]),
             ("Why the SVM is a grid, not a curve", st.ORANGE,
              ["Two settings, nine combinations each",
               "Scored on a subsample, to save time",
@@ -487,8 +496,8 @@ def build(detailed=False):
         ], col_w=[Inches(6.1), Inches(2.0), Inches(2.0), Inches(2.0)],
             size=13, head=12.5)
         st.band(s, Inches(.62), Inches(5.95), Inches(12.1), Inches(.85),
-                "CQCC beats MFCC in the lab by about five points — and we "
-                "keep both, because they fail differently outside it.",
+                "CQCC beats MFCC in the lab by about five points. Both are "
+                "kept, because they fail differently outside it.",
                 size=14, bold=True)
 
         s = P("Methodology", "Detail", "CQCC needs its variable-Q form",
@@ -498,7 +507,8 @@ def build(detailed=False):
                 ("The problem",
                  "A plain constant-Q transform needs 8.83 s of audio",
                  "At 96 bins per octave the lowest filter needs a window "
-                 "that long to resolve its frequency. Our clips are 4 s.",
+                 "that long to resolve its frequency, and the clips here "
+                 "are 4 s.",
                  st.RED),
                 ("The fix",
                  "The variable-Q form, with the γ bandwidth offset",
@@ -561,7 +571,7 @@ def build(detailed=False):
                 "once, beside it, for completeness.", size=14, bold=True)
 
     # ═══ 6. EXPERIMENTS (1/2) ═════════════════════════════════════════════
-    s = P("Experiments", "Experiments", "Everything we ran — Tier 1 results",
+    s = P("Experiments", "Experiments", "The full experimental grid — Tier 1 results",
           f"3 feature sets × 3 classical setups = 9 systems, plus wav2vec2 "
           f"= {n_sys}. Every one of them was tested on all three tiers.")
 
@@ -607,20 +617,20 @@ def build(detailed=False):
             "lucky setup.", size=14.5, bold=True)
 
     # ═══ 6. EXPERIMENTS (2/2) ═════════════════════════════════════════════
-    s = P("Experiments", "Validation", "Two checks on my own code",
-          "If the code is wrong, every number after it is wrong too. Both "
-          "checks were run before reporting anything.")
+    s = P("Experiments", "Validation", "Two checks on the implementation",
+          "If the code is wrong, every number that follows it is wrong "
+          "too. Both checks were run before any result was reported.")
     st.card(s, Inches(.62), Inches(1.95), Inches(5.95), Inches(3.5),
-            eyebrow="Check 1 — can I reproduce a published number?",
+            eyebrow="Check 1 — does the pipeline reproduce a published figure?",
             accent=st.ACCENT, body="")
     vw, vh = VALIDATION_IN
     pic(s, "validation_deck.png", Inches(.92), Inches(2.58), w=Inches(vw))
     st._text(s, Inches(.92), Inches(4.78), Inches(5.35), Inches(.6),
              [("Both land within 1.7 points of the official ASVspoof "
-               "baseline, so the code reproduces somebody else's published "
-               "number.", 12.5, False, st.INK2)], space=3)
+               "baseline, so the pipeline reproduces a figure published "
+               "by someone else.", 12.5, False, st.INK2)], space=3)
     st.card(s, Inches(6.77), Inches(1.95), Inches(5.95), Inches(3.5),
-            eyebrow="Check 2 — did my 4-second clips flatter me?",
+            eyebrow="Check 2 — does the 4-second window flatter the result?",
             accent=st.ACCENT, body="")
     st.grid(s, Inches(7.07), Inches(2.55), Inches(5.35), Inches(1.5), [
         ["CQCC-30 frame-level GMM", "Tier 1 score", "vs published"],
@@ -638,15 +648,16 @@ def build(detailed=False):
         "comparison controlled",
         "wav2vec2 trains on fixed-length input, so 4 seconds is the "
         "common ground",
-        f"And it COSTS us "
-        f"{abs(win['windowed_eer'] - win['fulllength_eer']):.1f} points — "
-        f"it is not a choice that flatters the result",
+        f"It costs "
+        f"{abs(win['windowed_eer'] - win['fulllength_eer']):.1f} points, "
+        f"so it is not a choice that flatters the result",
     ], 11.5, st.ACCENT)
     st.dark_card(s, Inches(.62), Inches(5.65), Inches(12.1), Inches(1.15),
-                 lead="Both checks were looking for a reason to distrust my "
-                      "own result — not for a reason to trust it.",
-                 body="Our numbers beat the published baseline, so the "
-                      "first thing to suspect was our own preprocessing.",
+                 lead="Both checks were run to find a reason to distrust the "
+                      "result, not a reason to trust it.",
+                 body="The figures here beat the published baseline, "
+                      "which made the preprocessing the first thing to "
+                      "suspect.",
                  lsize=16, bsize=12.5)
 
     # ═══ DETAIL: the whole hyperparameter search ══════════════════════════
@@ -716,8 +727,8 @@ def build(detailed=False):
                      "24,844 dev clips — which is why the final dev figures "
                      "differ from the cells on the left.", bsize=12.5)
         st.band(s, Inches(.62), Inches(5.75), Inches(12.1), Inches(1.0),
-                "For CQCC-20 four cells tie at 0.67. We took the smallest "
-                "C of the tied set, which is the more conservative choice.",
+                "For CQCC-20 four cells tie at 0.67. The smallest C of the "
+                "tied set was taken, as the more conservative choice.",
                 size=14, bold=True)
 
     # ═══ 7. RESULTS (1/3) ═════════════════════════════════════════════════
@@ -729,8 +740,8 @@ def build(detailed=False):
     # worse, and the order changes" is read rather than explained. The
     # table is still in the long deck for a question about an exact value.
     s = P("Results", "Results", "Every system gets worse outside the lab",
-          "One line per system: it starts at the lab score and ends at the "
-          "real-world score. Lower is better, so shorter is better.")
+          "Each line runs from a system's lab score to its real-world "
+          "score. Lower is better, so a shorter line is a better system.")
     dw, dh = DUMBBELL_IN
     st._rounded(s, Inches(.62), Inches(1.9), Inches(12.1),
                 Inches(dh + .42), st.CARD)
@@ -762,15 +773,16 @@ def build(detailed=False):
     ], col_w=[Inches(2.2), Inches(1.6), Inches(1.9), Inches(1.9)],
         size=12.5, head=12, left_cols=(3,))
     st.dark_card(s, Inches(8.45), Inches(5.72), Inches(4.27), Inches(1.12),
-                 lead="One test cannot tell you what to deploy.",
-                 body="Best in the lab predicted neither other test.",
+                 lead="A single benchmark cannot indicate what to deploy.",
+                 body="Being best in the lab predicted neither of the "
+                      "other two tiers.",
                  lsize=14.5, bsize=12)
 
     # ═══ 7. RESULTS (3/3) ═════════════════════════════════════════════
     # The proposal promised EER *plus* per-class precision, recall, F1 and
     # accuracy. EER alone is one number at one operating point; an examiner
     # is entitled to ask what the system actually does to each class.
-    s = P("Results", "Results", "The full scoreboard, not just one number",
+    s = P("Results", "Results", "Accuracy and F1, alongside the EER",
           "Accuracy and F1 at each system's own equal-error threshold. "
           "Two headline systems, all three tiers.")
     def mrow(name, r, tier):
@@ -900,7 +912,7 @@ def build(detailed=False):
                 "deltas only (no static)": "rates of change only",
                 "mean only (no std)": "average only (drop the spread)",
                 "std only (no mean)": "spread only (drop the average)"}
-        rows = [["What we kept", "MFCC", "CQCC-20", "CQCC-30"]]
+        rows = [["What was kept", "MFCC", "CQCC-20", "CQCC-30"]]
         for k in order_rows:
             row = [nice[k]]
             for f in ("mfcc", "cqcc20", "cqcc30"):
@@ -918,9 +930,11 @@ def build(detailed=False):
                 "not remove how that shape moves.", size=14, bold=True)
 
     # ═══ 8. CHALLENGES ════════════════════════════════════════════════════
-    s = P("Challenges", "Challenges", "Problems we hit, and how we fixed them",
-          "Each one of these changed the code. The last column is the proof "
-          "the fix actually worked.")
+    s = P("Challenges", "Challenges",
+          "Problems encountered, and how each was resolved",
+          "Each of these changed the implementation. The final column is "
+          "the evidence that the fix worked, rather than an assertion "
+          "that it did.")
     # Four rows, not five. The CQCC one -- a plain constant-Q transform needs
     # 8.83 s of audio at 96 bins/octave and the clips are 4 s -- cannot be
     # defended without explaining time/frequency resolution, so it stays in
@@ -934,12 +948,12 @@ def build(detailed=False):
         ["The phone-line step was being skipped, with no error",
          "Removed the shortcut that bypassed the audio loading",
          "Tier 3 audio now differs on 100% of clips"],
-        ["The official baseline recipe did not fit our setup",
-         "Ran it the official way for the check, and our way for the "
+        ["The official baseline recipe did not fit the proposal's setup",
+         "Ran frame-level for the baseline check and pooled for the "
          "proposal",
-         "Reported both — 8.97% the official way, 12.63% ours"],
+         "Both reported — 8.97% frame-level, 12.63% pooled"],
         ["Loading the test audio used 4.4 GB of memory",
-         "Load only the clips we actually need",
+         "Load only the clips actually sampled",
          "Now runs inside 16 GB"],
     ], col_w=[Inches(4.4), Inches(4.5), Inches(3.2)], size=13, head=12.5,
         left_cols=(1, 2))
@@ -947,20 +961,22 @@ def build(detailed=False):
                  eyebrow="Row 2 is the one worth talking about",
                  lead="Skipped code gives no error — it just returns a "
                       "believable number.",
-                 body="We only caught it because Tier 3 came back exactly "
-                      "equal to Tier 2. Two separate runs agreeing to four "
-                      "decimal places is a bug, not a result.",
+                 body="It was caught only because Tier 3 returned a figure "
+                      "exactly equal to Tier 2, and two separate runs "
+                      "agreeing to four decimal places is a bug rather "
+                      "than a result.",
                  lsize=16, bsize=12.5)
 
     # ═══ 9. CONCLUSION (1/3) ══════════════════════════════════════════════
     s = P("Conclusion", "Why", "Why the scores fall outside the lab",
-          "This gap has a name — domain shift. The proposal asked me to "
-          "explain where it comes from, so I ran two separate checks.")
+          "This gap has a name: domain shift. The proposal required an "
+          "explanation of where it comes from, which two separate checks "
+          "address.")
     st.card(s, Inches(.62), Inches(2.0), Inches(5.95), Inches(3.5),
             eyebrow="Check 1 — take parts of the features away",
             accent=st.ORANGE, body="")
     st.grid(s, Inches(.92), Inches(2.62), Inches(5.35), Inches(1.5), [
-        ["What we kept", "Tier 1", "Tier 2", "Tier 3"],
+        ["What was kept", "Tier 1", "Tier 2", "Tier 3"],
         ["Everything (120 numbers)",
          f"{cq20['full (static + d1 + d2, mean + std)']['eval']:.1f}",
          f"{full_t2:.1f}", f"{full_t3:.1f}"],
@@ -975,9 +991,10 @@ def build(detailed=False):
     ], col_w=[Inches(2.45), Inches(.97), Inches(.97), Inches(.96)],
         size=12, head=11.5)
     st._text(s, Inches(.92), Inches(4.28), Inches(5.35), Inches(1.1),
-             [(f"Drop the spread: the lab moves {mean_t1 - full_t1:.1f} "
-               f"points, but real audio gets {mean_t2 - full_t2:.1f} points "
-               f"worse.", 12.5, False, st.INK2),
+             [(f"Dropping the spread moves the lab score by "
+               f"{mean_t1 - full_t1:.1f} points, but costs "
+               f"{mean_t2 - full_t2:.1f} points on real audio.",
+               12.5, False, st.INK2),
               (f"On a phone line the opposite helps: keeping only the rates "
                f"of change takes Tier 3 from {full_t3:.1f}% to "
                f"{delta_t3:.1f}%.", 12.5, False, st.INK2)], space=5)
@@ -1013,10 +1030,11 @@ def build(detailed=False):
              # Scoped precisely: analysis.run_mcnemar(top=6) tests 15 pairs
              # per tier at Tiers 2 and 3 only. "All 30 comparisons" without
              # that scope implies every pair at every tier was tested.
-             f"On the two real-audio tiers I ran a paired test over the six "
-             f"strongest systems. All {sig} of those {tot} comparisons were "
-             f"real differences, not noise.", st.GREEN),
-            ("We can explain why, not just that it happens",
+             f"On the two real-audio tiers, a paired test over the six "
+             f"strongest systems found all {sig} of those {tot} "
+             f"comparisons to be real differences rather than noise.",
+             st.GREEN),
+            ("The cause is identified, not just the effect",
              "The parts of the features that look least useful in the lab "
              "are the ones that survive outside it.", st.BLUE),
             ("None of these systems is ready for a real phone line",
@@ -1031,8 +1049,8 @@ def build(detailed=False):
                  lead="Not a better detector — evidence that one benchmark "
                       "cannot tell you what to use.",
                  body="A system can be twelve times better in the lab and "
-                      "still lose on real audio. The only way to know is to "
-                      "test on the audio you actually care about.",
+                      "still lose on real audio. The only way to know is "
+                      "to test on the audio that actually matters.",
                  lsize=18)
 
     # ═══ DETAIL: two conclusion slides ════════════════════════════════════
@@ -1068,10 +1086,10 @@ def build(detailed=False):
                      lsize=15, bsize=12.5)
         st.card(s, Inches(.62), Inches(5.78), Inches(12.1), Inches(1.0),
                 eyebrow="The caveat, stated plainly", accent=st.ORANGE,
-                body="Attention is descriptive, not an explanation. A head "
+                body="Attention is descriptive, not an explanation: a head "
                      "attending to a region does not prove the decision "
-                     "came from it. We also checked the class mix is not "
-                     "driving this, by measuring within real voices alone.",
+                     "came from it. The class mix was also ruled out, by "
+                     "measuring within real voices alone.",
                 bsize=12.5)
 
         s = P("Conclusion", "Detail", "Work completed, against the proposal",
@@ -1115,11 +1133,11 @@ def build(detailed=False):
     st._text(s, Inches(.75), Inches(2.4), Inches(11.8), Inches(1.0),
              [("Thank you", 44, True, st.WHITE)], space=0)
     st._text(s, Inches(.75), Inches(3.6), Inches(11.8), Inches(1.4),
-             [("The question I started with was not which model scores "
-               "higher on a test set,", 16, False, st.PALE),
-              ("but whether either one is ready for how this fraud really "
-               "happens. The answer is no —", 16, False, st.PALE),
-              (f"and the useful part is knowing why.", 16, False, st.PALE)],
+             [("The question was never which model scores higher on a "
+               "test set,", 16, False, st.PALE),
+              ("but whether either one is ready for the way this fraud "
+               "actually happens. The answer is no —", 16, False, st.PALE),
+              ("and the useful part is knowing why.", 16, False, st.PALE)],
              space=6)
     rule = s.shapes.add_shape(1, 0, Inches(5.95), st.W, Inches(.05))
     rule.fill.solid(); rule.fill.fore_color.rgb = st.ACCENT

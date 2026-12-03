@@ -116,7 +116,7 @@ kept fair.
 
 ---
 
-## Slide 5 — What I predicted before running anything
+## Slide 5 — Three predictions, stated before any result existed
 
 **On it:** H1, H2, H3 with "Yes" badges, and the band.
 
@@ -163,7 +163,7 @@ response. Say this if pushed — it is a scope limit, not a flaw.
 
 ---
 
-## Slide 7 — The two methods we compare
+## Slide 7 — The two methods under comparison
 
 **The split (fixed by the approved proposal): 70% deep learning, 30%
 classical.**
@@ -195,7 +195,7 @@ lists at every tier, and the same scoring code.
 
 ---
 
-## Slide 8 — How we kept the comparison fair
+## Slide 8 — What was held constant
 
 Four controls, then the inversion histogram.
 
@@ -281,7 +281,7 @@ what makes the published-number comparison on slide 11 meaningful.
 
 ---
 
-## Slide 10 — Everything we ran, Tier 1 results
+## Slide 10 — The full experimental grid, Tier 1 results
 
 3 feature sets × 3 setups = **9 classical systems**, + wav2vec2 = **10**.
 Each tested at all three tiers. Tier 1 EER %:
@@ -299,7 +299,7 @@ the same way is a pattern.
 
 ---
 
-## Slide 11 — Two checks on my own code
+## Slide 11 — Two checks on the implementation
 
 **Check 1 — reproducing a published number.**
 Official ASVspoof 2019 LA baseline (B01, CQCC-GMM): **9.57% EER**.
@@ -388,7 +388,7 @@ lost signal, not recovery.
 
 ---
 
-## Slide 14 — The full scoreboard, not just one number
+## Slide 14 — Accuracy and F1, alongside the EER
 
 All at each system's own equal-error threshold.
 
@@ -422,7 +422,7 @@ what operating at the equal-error point means.
 
 ---
 
-## Slide 15 — Problems we hit, and how we fixed them
+## Slide 15 — Problems encountered, and how each was resolved
 
 | Problem | Fix | Proof |
 |---|---|---|
