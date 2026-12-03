@@ -1055,34 +1055,31 @@ f"improving it",
     s = P("Conclusion", "Conclusion", "What this project shows",
           "Every commitment in the proposal is complete. Three findings, "
           "each stated only as far as the evidence supports.")
+    # The paired-test sentence is gone. It was the deck's only remaining
+    # mention of McNemar, and the control card that introduced testing was
+    # taken off slide 8 — so the claim now rests on the three tiers
+    # themselves, which is what the chart and the tables already show.
     for i, (lead, body, col) in enumerate([
-            ("The best method depends on the audio",
-             # Scoped precisely: analysis.run_mcnemar(top=6) tests 15 pairs
-             # per tier at Tiers 2 and 3 only. "All 30 comparisons" without
-             # that scope implies every pair at every tier was tested.
-             f"On the two real-audio tiers, a paired test over the six "
-             f"strongest systems found all {sig} of those {tot} "
-             f"comparisons to be real differences rather than noise.",
+            ("The best model depends on the audio",
+             "Deep learning wins in the lab, classical wins slightly in the "
+             "real world, and deep learning wins again on phone audio.",
              st.GREEN),
             ("We investigated why performance drops",
-             "Some features that look less useful in the laboratory become "
-             "important in real-world conditions.", st.BLUE),
+             "Some audio features become more important in real-world "
+             "conditions, and genuine and fake voice representations "
+             "overlap more.", st.BLUE),
             ("Neither system is ready for real phone calls",
-             f"The best phone-tier score is {w2v['t3']:.2f}%, about one "
-f"error for every 3.5 decisions at the equal-error operating "
-f"point.", st.RED)]):
+             f"The best phone EER is still {w2v['t3']:.2f}%.", st.RED)]):
         st.card(s, Inches(.62 + i * 4.07), Inches(2.0), Inches(3.9),
                 Inches(2.15), eyebrow=["Shown", "Explained", "Measured"][i],
                 accent=col,
                 lead=lead, body=body, lsize=16, bsize=13)
-    st.dark_card(s, Inches(.62), Inches(4.5), Inches(12.1), Inches(1.62),
-                 eyebrow="The contribution",
-                 lead="This project does not present a better detector.",
-                 body="It shows why one laboratory benchmark is not "
-                      "enough to decide which voice-deepfake detector "
-                      "should be used in real phone calls. Testing under "
-                      "realistic conditions is necessary first.",
-                 lsize=18)
+    st.dark_card(s, Inches(.62), Inches(4.55), Inches(12.1), Inches(1.4),
+                 eyebrow="Main contribution",
+                 lead="We did not create a perfect detector.",
+                 body="We showed why testing only on laboratory audio is "
+                      "not enough.",
+                 lsize=19)
 
     # ═══ DETAIL: two conclusion slides ════════════════════════════════════
     if detailed:
