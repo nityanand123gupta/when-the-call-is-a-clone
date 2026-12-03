@@ -122,6 +122,10 @@ def facts():
                 for m in ("precision", "recall", "f1"):
                     add(t[cl][m])
                     vals.add(f"{t[cl][m]:.3f}")
+            # macro F1 — the single column on the metrics slide
+            macro = (t["bonafide"]["f1"] + t["spoof"]["f1"]) / 2
+            add(macro)
+            vals.add(f"{macro:.3f}")
 
     w2v = rows[-1]
     classical = rows[:-1]
@@ -234,17 +238,18 @@ TERMS = {
     "GMM": "Gaussian mixture model",
     "SVM": "support vector machine",
     "G.711": "phone codec",
-    "POOLED": "one fixed list for the whole clip",
-    "FRAME-LEVEL": "score every short slice",
+    "POOLED": "summarises the whole clip into one fixed list",
+    "FRAME-LEVEL": "divides the audio into short sections",
     "domain shift": "domain shift",
     "t-SNE": "A map of what the model hears",
 }
 
 
-# The deck is written in an impersonal register: the work is described, not
-# narrated. "We measure the damage" becomes "the drop is measured". This is
-# easy to undo by accident in a later edit, so it is checked.
-_FIRST_PERSON = re.compile(r"\b(we|our|ours|my|mine|us)\b", re.I)
+# "We" and "our" are the ordinary academic voice and are fine. The singular
+# first person is not: a solo project still reports its work, it does not
+# narrate the author's experience of doing it. Checked because it is easy to
+# slip back in during a later edit.
+_FIRST_PERSON = re.compile(r"\b(my|mine)\b", re.I)
 _BARE_I = re.compile(r"(?<![A-Za-z])I(?![A-Za-z])")
 
 
@@ -337,12 +342,12 @@ def check(DECK, known):
 
     person = check_person(DECK)
     if person:
-        print(f"{name}: FIRST-PERSON WORDING ON SLIDES:")
+        print(f"{name}: SINGULAR FIRST PERSON ON SLIDES:")
         for slide, line in person:
             print(f"  slide {slide:2d}  {line[:76]!r}")
         rc = 1
     else:
-        print(f"{name}: no first-person wording")
+        print(f"{name}: no singular first person")
     return rc
 
 

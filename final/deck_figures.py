@@ -47,8 +47,8 @@ THREE_TIERS_IN = (10.0, 3.5)
 TSNE_IN = (5.3, 1.78)
 PIPELINE_IN = (8.3, 8.3 * 4.4 / 12)      # keeps the drawing's own aspect
 DUMBBELL_IN = (11.5, 3.7)
-SWEEP_IN = (5.45, 2.55)
-SVM_IN = (5.45, 2.55)
+SWEEP_IN = (5.45, 2.75)
+SVM_IN = (5.45, 2.75)
 INVERSION_IN = (7.1, 2.75)
 VALIDATION_IN = (5.3, 2.15)
 CONFUSION_IN = (6.3, 2.25)
@@ -307,8 +307,9 @@ def fig_sweep_deck():
                    facecolor="none", edgecolor=col, lw=2.6)
     ax.set_xscale("log", base=2)
     ax.set_xticks(ks); ax.set_xticklabels([str(k) for k in ks])
-    ax.set_xlabel("Number of parts in the GMM", fontsize=10.5, color=INK2)
-    ax.set_ylabel("Tuning-set score (%)\nlower is better", fontsize=10,
+    ax.set_xlabel("Number of components in the GMM", fontsize=10.5,
+                  color=INK2)
+    ax.set_ylabel("Tuning-set EER (%)\nlower is better", fontsize=10,
                   color=INK2)
     ax.grid(color=GRID, lw=.9); ax.set_axisbelow(True)
     for sp in ("top", "right"):
@@ -368,7 +369,7 @@ def fig_svm_deck():
                       str(d["pooled_svm"][feats[j]]["best"]["gamma"]))
             is_pick = combos[i] == chosen
             ax.text(j, i, f"{M[i, j]:.2f}", ha="center", va="center",
-                    fontsize=9, fontweight="bold" if is_pick else "normal",
+                    fontsize=9.5, fontweight="bold" if is_pick else "normal",
                     color="#ffffff" if norm[i, j] < .45 else INK)
             if is_pick:
                 ax.add_patch(plt.Rectangle((j - .5, i - .5), 1, 1,
@@ -378,9 +379,9 @@ def fig_svm_deck():
     ax.set_xticklabels(names, fontsize=10)
     ax.set_yticks(range(len(combos)))
     ax.set_yticklabels([f"C={C:g}   γ={gam}" for C, gam in combos],
-                       fontsize=8.5)
-    ax.set_xlabel("Tuning-set score (%) — lower is better        "
-                  "red = chosen", fontsize=9.5, color=INK2)
+                       fontsize=9)
+    ax.set_xlabel("Every cell is a tuning-set EER (%) — lower is better",
+                  fontsize=9.5, color=INK2)
     ax.tick_params(colors=MUTED, length=0)
     for t in ax.get_yticklabels() + ax.get_xticklabels():
         t.set_color(INK)
