@@ -318,9 +318,21 @@ clever we tested the obvious suspect: clip length.
 Full-length is **2.3 points better**. So the 4-second window **costs** us — it
 is not what makes us look good. (Mean frames: 251 windowed vs 195 full.)
 
-**Why 4 seconds at all:** a fixed clip length is what makes the comparison
-with wav2vec2 like-for-like, and it bounds memory. We pay 2.3 points for it
-and we say so.
+**Why 4 seconds at all — the question this check invites, now answered on
+the slide itself:**
+
+1. **Both arms must see the same clip.** Otherwise the two systems differ in
+   their input as well as their method, and nothing can be attributed to the
+   method. This is the same control the pipeline diagram states.
+2. **wav2vec2 trains on fixed-length input**, batched as a dense tensor, so
+   4 seconds is the common ground between the two arms.
+3. **It costs us.** 8.97% windowed against 6.69% full-length. A preprocessing
+   choice that makes your own numbers worse is not one you picked to flatter
+   yourself.
+
+*If pushed — "so your classical numbers could be better?"* Yes: 6.69%. It
+would not change the finding, because the finding is about what happens
+**between tiers**, and every tier uses the same 4-second clip.
 
 **The line to land:** "Both checks were looking for a reason to distrust my
 own result. The second one overturned a number I had already shown."

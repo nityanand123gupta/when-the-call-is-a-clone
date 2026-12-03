@@ -215,6 +215,21 @@ number. Rather than assume I'd been clever, I asked whether cutting clips to
 4 seconds was flattering me. It isn't — the short clips actually **cost** 2.3
 points.
 
+**The follow-up is obvious, so answer it before it is asked** — the three
+bullets are on the slide, say them:
+
+> "Then why use the fixed window at all? Because both arms have to see the
+> same clip — that's what makes it a controlled comparison rather than two
+> different experiments. wav2vec2 trains on fixed-length input, so 4 seconds
+> is the common ground. And notice which way it goes: the fixed window costs
+> me 2.3 points. If I'd been picking settings to flatter myself, I'd have
+> used full length."
+
+*If pushed further — "so your classical numbers could be better?"* — yes, and
+that is in the deck: 6.69% instead of 8.97%. It would not change the finding,
+because the finding is about what happens between tiers, and every tier uses
+the same 4-second clip.
+
 **Then:** "Both checks were looking for a reason to distrust my own result.
 The second one overturned a number I'd already shown."
 

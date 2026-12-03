@@ -607,7 +607,7 @@ def build(detailed=False):
             "lucky setup.", size=14.5, bold=True)
 
     # ═══ 6. EXPERIMENTS (2/2) ═════════════════════════════════════════════
-    s = P("Experiments", "Sanity checks", "Two checks on my own code",
+    s = P("Experiments", "Validation", "Two checks on my own code",
           "If the code is wrong, every number after it is wrong too. Both "
           "checks were run before reporting anything.")
     st.card(s, Inches(.62), Inches(1.95), Inches(5.95), Inches(3.5),
@@ -620,7 +620,7 @@ def build(detailed=False):
                "baseline, so the code reproduces somebody else's published "
                "number.", 12.5, False, st.INK2)], space=3)
     st.card(s, Inches(6.77), Inches(1.95), Inches(5.95), Inches(3.5),
-            eyebrow="Check 2 — did 4-second clips make me look good?",
+            eyebrow="Check 2 — did my 4-second clips flatter me?",
             accent=st.ACCENT, body="")
     st.grid(s, Inches(7.07), Inches(2.55), Inches(5.35), Inches(1.5), [
         ["CQCC-30 frame-level GMM", "Tier 1 score", "vs published"],
@@ -629,19 +629,25 @@ def build(detailed=False):
         ["Full-length clips", f"{win['fulllength_eer']:.2f}%",
          f"{win['fulllength_eer'] - win['published_eer']:+.2f}"],
     ], col_w=[Inches(2.55), Inches(1.5), Inches(1.3)], size=13, head=12)
-    st._text(s, Inches(7.07), Inches(4.3), Inches(5.35), Inches(1.0),
-             [(f"Both of mine beat the published number, so I checked why "
-               f"instead of assuming I was lucky.", 12.5, False, st.INK2),
-              (f"Cutting clips to 4 seconds actually COSTS "
-               f"{abs(win['windowed_eer'] - win['fulllength_eer']):.1f} "
-               f"points — it does not flatter me.", 12.5, False, st.INK2)],
-             space=5)
-    st.dark_card(s, Inches(.62), Inches(5.6), Inches(12.1), Inches(1.2),
+    # The obvious follow-up is "then why use the fixed window at all?", so
+    # the answer is on the slide rather than left to be improvised. It is a
+    # good answer: the fixed clip is what makes the two arms comparable,
+    # and it costs us points rather than winning them.
+    st._points(s, Inches(7.07), Inches(4.2), Inches(5.35), Inches(1.15), [
+        "Both arms must see the same clip — that is what makes the "
+        "comparison controlled",
+        "wav2vec2 trains on fixed-length input, so 4 seconds is the "
+        "common ground",
+        f"And it COSTS us "
+        f"{abs(win['windowed_eer'] - win['fulllength_eer']):.1f} points — "
+        f"it is not a choice that flatters the result",
+    ], 11.5, st.ACCENT)
+    st.dark_card(s, Inches(.62), Inches(5.65), Inches(12.1), Inches(1.15),
                  lead="Both checks were looking for a reason to distrust my "
-                      "own result.",
-                 body="The second one overturned a number I had already "
-                      "shown. That is exactly why it is worth running.",
-                 lsize=17, bsize=13)
+                      "own result — not for a reason to trust it.",
+                 body="Our numbers beat the published baseline, so the "
+                      "first thing to suspect was our own preprocessing.",
+                 lsize=16, bsize=12.5)
 
     # ═══ DETAIL: the whole hyperparameter search ══════════════════════════
     if detailed:
