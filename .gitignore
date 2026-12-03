@@ -1,0 +1,23 @@
+# Datasets and derived features — ~48 GB, regenerable with run_all.py
+data/
+
+# Trained models — ~360 MB. Available on request; see README.
+checkpoints/
+
+# Per-clip scores and embeddings ARE committed (~9 MB): they are what makes
+# every statistic in the report recomputable without re-running a model.
+results/*.log
+
+# LaTeX build by-products
+project_report/*.aux
+project_report/*.log
+project_report/*.out
+project_report/*.synctex.gz
+
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+.DS_Store
+Thumbs.db

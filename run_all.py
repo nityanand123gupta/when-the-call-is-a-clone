@@ -16,7 +16,7 @@ Expected wall-clock from scratch, on the development machine
     extract          ~35 min    <- the long pole, writes 18 GB
     classical        ~12 min    GMMs and SVMs
     wav2vec2         ~45 min    fine-tune, then score Tier 1 and Tier 2
-    report             <1 min   build the HTML report
+    analysis          ~3 min    per-attack breakdown, McNemar, ablation
 
 With caches present, everything except scoring is skipped and a re-run takes
 a few minutes.
@@ -114,9 +114,6 @@ STAGES = [
      [[PY, "-u", str(SRC / "attention.py")]],
      lambda: (RESULTS / "attention_results.json").exists()),
 
-    ("report", "Build the HTML results report",
-     [[PY, "-u", str(ROOT.parent / "supporting_material" / "make_report.py")]],
-     lambda: False),
 ]
 
 
@@ -169,7 +166,7 @@ def main():
     print(f"ran: {', '.join(ran) or 'nothing'}")
     print(f"skipped (cached): {', '.join(skipped) or 'none'}")
     print(f"total {(time.time()-t_all)/60:.1f} min")
-    print(f"report -> {ROOT.parent / 'supporting_material' / 'final_report.html'}")
+    print(f"results -> {RESULTS}")
     return 0
 
 

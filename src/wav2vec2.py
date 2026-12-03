@@ -30,7 +30,8 @@ import torch
 import torch.nn as nn
 from torch.utils.data import Dataset, DataLoader
 
-from config import CHECKPOINTS, RESULTS, SEED, BONAFIDE, SPOOF
+from pathlib import Path
+from config import CHECKPOINTS, RESULTS, ROOT, SEED, BONAFIDE, SPOOF
 from data import (ASVspoofSplit, InTheWild, InTheWildTelephony,
                   decode, fix_length)
 from metrics import compute_eer, classification_report_at, bootstrap_eer_ci
@@ -338,7 +339,13 @@ def main():
     want = {s.strip() for s in args.tiers.split(",") if s.strip()}
     # Keep tiers we are not re-scoring: each one costs 3-20 minutes and
     # nothing about them changes when only a new tier is added.
-    results = dict(model="wav2vec2-base", checkpoint=args.checkpoint,
+    # Record the checkpoint relative to the project root. Storing the absolute
+    # path would bake this machine's directory layout into a published result.
+    try:
+        ckpt_rel = Path(args.checkpoint).resolve().relative_to(ROOT).as_posix()
+    except ValueError:
+        ckpt_rel = Path(args.checkpoint).name
+    results = dict(model="wav2vec2-base", checkpoint=ckpt_rel,
                    epoch=ck["epoch"], history=history, tiers={})
     prev_path = RESULTS / "modern_results.json"
     if prev_path.exists():

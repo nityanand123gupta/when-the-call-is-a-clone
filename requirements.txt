@@ -1,8 +1,8 @@
 # Versions this project was actually developed and run against.
 #
-# This file covers the research project only. The scripts in
-# supporting_material/ that build the deck, report and documents have their
-# own requirements.txt — none of them are needed to reproduce the results.
+# This file covers everything needed to reproduce the results. The scripts
+# that typeset the report and build the slide deck are kept outside this
+# repository; none of them are needed to reproduce anything here.
 #
 # PyTorch: install the CUDA build first, from https://pytorch.org — the plain
 # PyPI wheel is CPU-only and wav2vec2 fine-tuning will be unusably slow.
