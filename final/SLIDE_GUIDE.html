@@ -1,0 +1,1146 @@
+<!DOCTYPE html><html><head><meta charset='utf-8'><title>SLIDE_GUIDE</title><style>
+@page { size: A4; margin: 18mm 20mm; }
+
+body {
+  font-family: "Segoe UI", -apple-system, system-ui, sans-serif;
+  font-size: 10.5pt;
+  line-height: 1.45;
+  color: #1a1a1a;
+  margin: 0;
+}
+
+h1 {
+  font-size: 20pt; color: #10233d; margin: 0 0 4pt;
+  border-bottom: 2px solid #10233d; padding-bottom: 5pt;
+}
+h2 {
+  font-size: 14pt; color: #10233d; margin: 18pt 0 6pt;
+  border-bottom: 1px solid #d8d8d8; padding-bottom: 3pt;
+  page-break-after: avoid;
+}
+h3 { font-size: 11.5pt; color: #2a4a6d; margin: 12pt 0 4pt;
+     page-break-after: avoid; }
+h1 + p, h2 + p, h3 + p { margin-top: 0; }
+
+p { margin: 0 0 6pt; orphans: 3; widows: 3; }
+
+/* The notes are mostly bullet lists. Tight, hanging-indent, no gap before
+   the first item -- the heading above it is its label. */
+ul, ol { margin: 0 0 7pt; padding-left: 17pt; }
+li { margin: 0 0 2.5pt; }
+li > ul, li > ol { margin-top: 2.5pt; }
+
+table {
+  border-collapse: collapse; width: 100%; margin: 7pt 0 10pt;
+  font-size: 9pt; page-break-inside: avoid;
+}
+th, td { border: 1px solid #d8d8d8; padding: 3.5pt 6pt; text-align: left;
+         vertical-align: top; }
+th { background: #10233d; color: #fff; font-weight: 600; }
+tr:nth-child(even) { background: #f7f7f5; }
+
+code { background: #eef0f2; padding: 0.5pt 3pt; border-radius: 2px;
+       font-family: Consolas, "Courier New", monospace; font-size: 9pt; }
+pre { background: #f4f5f7; padding: 7pt 9pt; border-radius: 3px;
+      border-left: 3px solid #c3c2b7; font-size: 8.5pt; line-height: 1.35;
+      overflow-wrap: break-word; white-space: pre-wrap;
+      page-break-inside: avoid; }
+pre code { background: none; padding: 0; font-size: inherit; }
+
+blockquote {
+  border-left: 3px solid #2a78d6; margin: 7pt 0; padding: 5pt 11pt;
+  background: #f3f6fa; page-break-inside: avoid;
+}
+blockquote p { margin: 0; }
+
+hr { border: none; border-top: 1px solid #d8d8d8; margin: 14pt 0; }
+strong { color: #10233d; }
+</style></head><body><h1>Slide guide — everything behind each slide</h1>
+<p><strong>When the Call Is a Clone</strong> · Nityanand Gupta · 2024101147 · CS7.403 SMAI</p>
+<p>This is the study document. For every slide it gives you: what is on it, what
+to say, <strong>where every number came from</strong>, the choice that was made and what it
+cost, and the question most likely to follow.</p>
+<p>Read it once end to end, then use the per-slide "If asked" lines as flashcards.</p>
+<ul>
+<li>The deck itself: <code>Final_Presentation.pptx</code> (18 slides)</li>
+<li>What to say out loud, timed: <code>SPEAKER_NOTES.md</code></li>
+<li>Deeper backup: <code>../supporting_material/VIVA_QUESTIONS.md</code> (58 Q&amp;A)</li>
+</ul>
+<hr />
+<h2>The whole project in one paragraph</h2>
+<p>A voice-deepfake detector is trained on a standard lab benchmark (ASVspoof
+2019). It is then tested three times without retraining: on that benchmark's
+own held-out set (<strong>Tier 1</strong>), on real cloned speech from the internet
+(<strong>Tier 2</strong>, In-the-Wild), and on those same real clips pushed through a
+simulated phone line (<strong>Tier 3</strong>). Ten systems run this gauntlet — nine
+classical ones (hand-made features + GMM/SVM) and one deep one (wav2vec2).
+The finding is that the ranking <strong>changes between tiers</strong>: the deep model is
+12× better in the lab, loses on real audio, and wins again on the phone line.
+So a single benchmark score does not tell you what to deploy. The ablation and
+the embedding map explain where the failure sits: in the representation, not
+in the classifier.</p>
+<hr />
+<h2>Vocabulary — say these in plain words</h2>
+<table>
+<thead>
+<tr>
+<th>Term</th>
+<th>Say it like this</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>EER</strong> (Equal Error Rate)</td>
+<td>"The point where the two kinds of mistake happen equally often. Lower is better."</td>
+</tr>
+<tr>
+<td><strong>Above 50% EER</strong></td>
+<td>"Backwards. The system is more sure about the fakes than the real voices."</td>
+</tr>
+<tr>
+<td><strong>MFCC</strong></td>
+<td>"Mel-frequency cepstral coefficients — a standard summary of the shape of a sound, spaced the way human hearing is."</td>
+</tr>
+<tr>
+<td><strong>CQCC</strong></td>
+<td>"Constant-Q cepstral coefficients — same idea, but with finer detail at low pitches. The standard choice for spoof detection."</td>
+</tr>
+<tr>
+<td><strong>CQCC-20 / CQCC-30</strong></td>
+<td>"20 or 30 coefficients kept."</td>
+</tr>
+<tr>
+<td><strong>GMM</strong></td>
+<td>"Gaussian mixture model — it learns what 'real' sounds like and what 'fake' sounds like, then asks which is more likely."</td>
+</tr>
+<tr>
+<td><strong>SVM</strong></td>
+<td>"Support vector machine — it draws the boundary between the two classes directly."</td>
+</tr>
+<tr>
+<td><strong>POOLED</strong></td>
+<td>"One fixed list of numbers for the whole clip: the average and the spread of each coefficient."</td>
+</tr>
+<tr>
+<td><strong>FRAME-LEVEL</strong></td>
+<td>"Score every short slice on its own — 10 ms for MFCC, 16 ms for CQCC — then average them. This is the official baseline recipe."</td>
+</tr>
+<tr>
+<td><strong>wav2vec2</strong></td>
+<td>"A speech model already trained on 960 hours of audio. We fine-tune it for this task."</td>
+</tr>
+<tr>
+<td><strong>Domain shift</strong></td>
+<td>"The audio at test time is not the kind of audio the model learned from."</td>
+</tr>
+<tr>
+<td><strong>Tuning / dev split</strong></td>
+<td>"A separate slice used only to choose settings. Never reported as a result."</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h1>Slide by slide</h1>
+<h2>Slide 1 — Title</h2>
+<p>Nothing to defend. One line: <em>"This project asks whether a detector that looks
+almost perfect in a lab still works on a real phone call."</em></p>
+<hr />
+<h2>Slide 2 — Fake voices are already stealing real money</h2>
+<p><strong>On it:</strong> three numbers, then the "so why is this still happening" card.</p>
+<table>
+<thead>
+<tr>
+<th>Number</th>
+<th>Where it comes from</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>$893M</td>
+<td>FBI IC3 2025 report — losses to AI-enabled fraud in one year</td>
+</tr>
+<tr>
+<td>22,364</td>
+<td>FBI IC3 2025 report — complaints filed</td>
+</tr>
+<tr>
+<td>under 1%</td>
+<td>Our own Tier 1 result: wav2vec2 scores <strong>0.64% EER</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>The move:</strong> set up a contradiction. Huge losses, yet the models claim to be
+over 99% right. Something is wrong with how we test them.</p>
+<p><strong>If asked "is the &lt;1% your number or a citation?"</strong> — it is <em>our</em> number.
+wav2vec2 scores 0.64% on the lab benchmark. The published literature reports
+the same order of magnitude.</p>
+<hr />
+<h2>Slide 3 — Why a good lab score is not enough</h2>
+<p><strong>On it:</strong> two cards (lab vs real fraud), then the band naming the three tiers.</p>
+<p><strong>The move:</strong> this is the backbone of the talk. Make sure they leave this slide
+knowing there are three tests and what each one is.</p>
+<p><strong>The trade-off here:</strong> we could have made one harder test instead of three.
+Three tiers were chosen because <strong>each step changes exactly one thing</strong> —
+Tier 1→2 changes the recording conditions and the attack tools; Tier 2→3
+changes <em>only</em> the channel, on the same clips. That isolation is what lets us
+attribute a drop to a cause.</p>
+<hr />
+<h2>Slide 4 — The question this project answers</h2>
+<p><strong>On it:</strong> the question card, four method commitments, one closing band.</p>
+<p><strong>The four commitments and why each matters:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Commitment</th>
+<th>Why it is there</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Train on lab data only</td>
+<td>If you train on the test domain you are measuring something else</td>
+</tr>
+<tr>
+<td>Test, never retrain</td>
+<td>We want to measure the damage, not repair it</td>
+</tr>
+<tr>
+<td>Measure what they lose</td>
+<td>The drop is the finding, not the peak score</td>
+</tr>
+<tr>
+<td>Explain the reason</td>
+<td>The proposal promised a mechanism, not a leaderboard</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>Slide 5 — What I predicted before running anything</h2>
+<p><strong>On it:</strong> H1, H2, H3 with "Yes" badges, and the band.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Prediction</th>
+<th>Outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>H1</td>
+<td>Deep model wins easily in the lab</td>
+<td>Held — 0.64% vs 7.91%, ~12×</td>
+</tr>
+<tr>
+<td>H2</td>
+<td>Both get much worse on real audio</td>
+<td>Held — every one of the 10 systems degrades</td>
+</tr>
+<tr>
+<td>H3</td>
+<td>A phone line hurts the high-pitch features most</td>
+<td>Held — CQCC frame-GMMs are worst at Tier 3 (70.24%, 70.93%)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The honest point to make:</strong> all three are predictions about <strong>how much each
+side loses</strong> — the easy direction to get right. The thing I did <em>not</em> predict
+is the double swap, and that is the actual contribution.</p>
+<p><strong>If asked "isn't it suspicious all three held?"</strong> — use exactly that answer.</p>
+<hr />
+<h2>Slide 6 — Two public datasets, three kinds of test audio</h2>
+<table>
+<thead>
+<tr>
+<th>Used for</th>
+<th>Dataset</th>
+<th>Clips</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Training</td>
+<td>ASVspoof 2019 LA train</td>
+<td>25,380</td>
+<td>6 attack tools (A01–A06)</td>
+</tr>
+<tr>
+<td>Tuning</td>
+<td>ASVspoof 2019 LA dev</td>
+<td>24,844</td>
+<td>same 6 tools, settings only</td>
+</tr>
+<tr>
+<td>Tier 1</td>
+<td>ASVspoof 2019 LA eval</td>
+<td>71,237</td>
+<td>13 <strong>unseen</strong> tools (A07–A19)</td>
+</tr>
+<tr>
+<td>Tier 2</td>
+<td>In-the-Wild</td>
+<td>31,779</td>
+<td>real recordings, unknown tools</td>
+</tr>
+<tr>
+<td>Tier 3</td>
+<td>In-the-Wild + phone line</td>
+<td>31,779</td>
+<td>the same clips, narrowband</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Class balance:</strong> ASVspoof is about <strong>1 real : 9 fake</strong>. In-the-Wild is
+<strong>1.7 real : 1 fake</strong>. EER is computed within each class, so the flip cannot
+move it — this is the reason EER is the headline metric and not accuracy.</p>
+<p><strong>The phone line, exactly:</strong> 300–3400 Hz band-pass → resample to 8 kHz →
+8-bit G.711 mu-law → back to 16 kHz. Measured on a real clip: the passband
+loses <strong>0.3 dB</strong>, the 4–8 kHz band loses <strong>24.8 dB</strong>.</p>
+<p><strong>Why simulated and not recorded:</strong> no public corpus of cloned speech over
+real phone lines exists. A real one would change the speaker, the cloning tool
+<em>and</em> the channel at once, and then no drop could be attributed to the
+channel.</p>
+<p><strong>Trade-off we accepted:</strong> the simulation covers the three effects that define
+a narrowband channel. It does <strong>not</strong> cover packet loss, jitter or handset
+response. Say this if pushed — it is a scope limit, not a flaw.</p>
+<hr />
+<h2>Slide 7 — The two methods we compare</h2>
+<p><strong>The split (fixed by the approved proposal): 70% deep learning, 30%
+classical.</strong></p>
+<p><strong>Classical arm:</strong></p>
+<ul>
+<li>
+<p>Features: MFCC (20 coefficients), CQCC-20 (20), CQCC-30 (30), each plus its
+  1st and 2nd time derivatives.</p>
+</li>
+<li>
+<p>Pooled vector = mean and standard deviation of static + Δ + ΔΔ
+  = <strong>6 × n_ceps</strong> → <strong>120 numbers</strong> for MFCC and CQCC-20, <strong>180</strong> for CQCC-30.</p>
+</li>
+<li>
+<p>Classifiers: GMM (likelihood ratio between a real-model and a fake-model)
+  and RBF SVM.</p>
+</li>
+</ul>
+<p><strong>Deep arm:</strong></p>
+<ul>
+<li>
+<p><code>wav2vec2-base</code>, 94.4M parameters, pretrained on 960 hours of unlabelled
+  speech.</p>
+</li>
+<li>
+<p>Fine-tuned end to end with a linear classifier on top. The CNN feature
+  extractor at the very front is frozen — standard practice.</p>
+</li>
+<li>
+<p>3 epochs, batch 16 × gradient accumulation 2 (effective batch 32), AdamW,
+  <strong>lr 1e-5</strong>, OneCycle schedule with 10% linear warmup, fp16.</p>
+</li>
+<li>
+<p>Best checkpoint: <strong>epoch 2</strong>.</p>
+</li>
+</ul>
+<p><strong>Why the low learning rate:</strong> a high one destroys what pretraining learned.
+That is the whole value of starting from a pretrained model.</p>
+<p><strong>Shared across both arms:</strong> the same 4-second clip, 16 kHz, the same clip
+lists at every tier, and the same scoring code.</p>
+<hr />
+<h2>Slide 8 — How we kept the comparison fair</h2>
+<p>Four controls, then the inversion histogram.</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>The detail</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Same clips</td>
+<td>71,237 / 31,779 / 31,779 at Tiers 1/2/3, for all ten systems</td>
+</tr>
+<tr>
+<td>Trained once</td>
+<td>No model is refit for Tier 2 or Tier 3</td>
+</tr>
+<tr>
+<td>One score, EER</td>
+<td>Immune to the real/fake balance flip between datasets</td>
+</tr>
+<tr>
+<td>Gaps are tested</td>
+<td>McNemar's test on the same clips, plus 95% intervals</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The histogram is the most valuable picture in the deck.</strong> Blue = clips that
+really are real voices. Orange = clips that really are fakes. The orange hump
+sits to the <strong>right</strong>, on the "sounds real" side. That is what above-50% means.</p>
+<p><strong>Which system is it?</strong> CQCC-30 pooled SVM on Tier 2 — at 88.90% EER it is the
+single most extreme case in the project, and the slide says so. Note that only
+3 of the 8 backwards systems invert at Tier 2; the other 5 invert only at
+Tier 3, which this picture does not show.</p>
+<p><strong>8 of the 10 systems go backwards on real audio or down a phone line.</strong> This is not hidden — it is
+part of the finding: most of these systems are not merely weak outside the lab,
+they are anti-correlated.</p>
+<hr />
+<h2>Slide 9 — How the settings were chosen</h2>
+<p><strong>Rule: every setting was chosen on the ASVspoof dev (tuning) split. The test
+tiers were scored once, at the end.</strong></p>
+<h3>GMM component sweep — dev EER %, chosen value in bold</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align: right;">Parts</th>
+<th style="text-align: right;">MFCC</th>
+<th style="text-align: right;">CQCC-20</th>
+<th style="text-align: right;">CQCC-30</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">18.18</td>
+<td style="text-align: right;">13.85</td>
+<td style="text-align: right;">10.48</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">16.48</td>
+<td style="text-align: right;">7.69</td>
+<td style="text-align: right;">5.61</td>
+</tr>
+<tr>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">18.13</td>
+<td style="text-align: right;">5.22</td>
+<td style="text-align: right;">3.30</td>
+</tr>
+<tr>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;"><strong>15.39</strong></td>
+<td style="text-align: right;"><strong>3.41</strong></td>
+<td style="text-align: right;">1.72</td>
+</tr>
+<tr>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">16.13</td>
+<td style="text-align: right;">3.96</td>
+<td style="text-align: right;"><strong>1.22</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">32</td>
+<td style="text-align: right;">16.09</td>
+<td style="text-align: right;">3.49</td>
+<td style="text-align: right;">1.73</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Chosen: 8 parts for MFCC and CQCC-20, 16 for CQCC-30.</strong></p>
+<p><strong>Why the grid stops at 32:</strong> only 2,580 bonafide training clips exist, and a
+pooled GMM is fitted to one vector per clip. More components than that cannot
+be estimated reliably.</p>
+<p><strong>The trade-off to state out loud:</strong> the curve is <strong>flat past 8</strong>. Going from
+8 to 32 moves CQCC-20 by about 0.1 points. So the result does not balance on
+picking exactly the right number — which is also the honest reason not to
+over-claim the specific value.</p>
+<h3>SVM grid — dev EER % on the search subsample</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>MFCC</th>
+<th>CQCC-20</th>
+<th>CQCC-30</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Chosen</td>
+<td><strong>C=1, γ=0.01</strong></td>
+<td><strong>C=10, γ=scale</strong></td>
+<td><strong>C=10, γ=scale</strong></td>
+</tr>
+<tr>
+<td>Its score</td>
+<td>11.27</td>
+<td>0.666</td>
+<td>0.967</td>
+</tr>
+<tr>
+<td>Range over the 9 cells</td>
+<td>11.27–12.77</td>
+<td>0.666–1.77</td>
+<td>0.967–1.17</td>
+</tr>
+</tbody>
+</table>
+<p>Grid: C ∈ {1, 10, 100} × γ ∈ {scale, 0.001, 0.01} — 9 cells per feature.</p>
+<p><strong>Two honest details, if asked:</strong></p>
+<ol>
+<li>
+<p>The SVM search was run on a <strong>6,000-clip subsample</strong>, because fitting an
+   RBF SVM at all nine points on the full training set would have dominated
+   the runtime of the whole classical arm. The winner was then refit on the
+   full training set — which is why the final dev EERs (0.59 / 0.50 / 10.94)
+   differ from the search scores above.</p>
+</li>
+<li>
+<p>For CQCC-20, <strong>four cells tie</strong> at 0.666. We took the smallest C of the
+   tied set, which is the more conservative (less overfit) choice.</p>
+</li>
+</ol>
+<h3>Frame-level GMM</h3>
+<p><strong>512 components, not searched</strong> — that number is fixed by the official
+ASVspoof baseline recipe. Using the official value is the whole point: it is
+what makes the published-number comparison on slide 11 meaningful.</p>
+<hr />
+<h2>Slide 10 — Everything we ran</h2>
+<p>3 feature sets × 3 setups = <strong>9 classical systems</strong>, + wav2vec2 = <strong>10</strong>.
+Each tested at all three tiers. Tier 1 EER %:</p>
+<table>
+<thead>
+<tr>
+<th>Setup</th>
+<th style="text-align: right;">MFCC</th>
+<th style="text-align: right;">CQCC-20</th>
+<th style="text-align: right;">CQCC-30</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Pooled GMM</td>
+<td style="text-align: right;">17.13</td>
+<td style="text-align: right;">12.27</td>
+<td style="text-align: right;">12.63</td>
+</tr>
+<tr>
+<td>Pooled SVM</td>
+<td style="text-align: right;">14.97</td>
+<td style="text-align: right;">12.51</td>
+<td style="text-align: right;">11.51</td>
+</tr>
+<tr>
+<td>Frame-level GMM</td>
+<td style="text-align: right;">13.57</td>
+<td style="text-align: right;">7.91</td>
+<td style="text-align: right;">8.97</td>
+</tr>
+</tbody>
+</table>
+<p>wav2vec2 has no feature column — it reads raw audio. It scores <strong>0.64%</strong>.</p>
+<p><strong>Why nine and not one:</strong> one system's behaviour could be luck. Nine moving
+the same way is a pattern.</p>
+<hr />
+<h2>Slide 11 — Two checks on my own code</h2>
+<p><strong>Check 1 — reproducing a published number.</strong>
+Official ASVspoof 2019 LA baseline (B01, CQCC-GMM): <strong>9.57% EER</strong>.
+Ours: CQCC-30 frame-GMM <strong>8.97%</strong> (−0.60), CQCC-20 frame-GMM <strong>7.91%</strong>
+(−1.66). So the pipeline reproduces someone else's published figure.</p>
+<p><strong>Check 2 — did 4-second clips flatter me?</strong>
+Both of ours <em>beat</em> the published number, so rather than assume we had been
+clever we tested the obvious suspect: clip length.</p>
+<table>
+<thead>
+<tr>
+<th>CQCC-30 frame-GMM</th>
+<th style="text-align: right;">Tier 1 EER</th>
+<th style="text-align: right;">vs published</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>4-second clips</td>
+<td style="text-align: right;">8.97%</td>
+<td style="text-align: right;">−0.60</td>
+</tr>
+<tr>
+<td>Full-length clips</td>
+<td style="text-align: right;">6.69%</td>
+<td style="text-align: right;">−2.88</td>
+</tr>
+</tbody>
+</table>
+<p>Full-length is <strong>2.3 points better</strong>. So the 4-second window <strong>costs</strong> us — it
+is not what makes us look good. (Mean frames: 251 windowed vs 195 full.)</p>
+<p><strong>Why 4 seconds at all:</strong> a fixed clip length is what makes the comparison
+with wav2vec2 like-for-like, and it bounds memory. We pay 2.3 points for it
+and we say so.</p>
+<p><strong>The line to land:</strong> "Both checks were looking for a reason to distrust my
+own result. The second one overturned a number I had already shown."</p>
+<hr />
+<h2>Slide 12 — Every system gets worse outside the lab</h2>
+<p>The dumbbell chart. Each line runs from the Tier 1 score to the Tier 2 score.
+Tier 3 is deliberately <strong>not</strong> on this chart: for the two pooled SVMs it sits
+far to the left of Tier 2, which made "shorter is better" point at the wrong
+conclusion. Tier 3 arrives on the next slide, where the whole trajectory is
+the point.</p>
+<table>
+<thead>
+<tr>
+<th>System</th>
+<th style="text-align: right;">Tier 1</th>
+<th style="text-align: right;">Tier 2</th>
+<th style="text-align: right;">Tier 3</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>wav2vec2-base</td>
+<td style="text-align: right;">0.64</td>
+<td style="text-align: right;">19.85</td>
+<td style="text-align: right;">28.48</td>
+</tr>
+<tr>
+<td>CQCC-20 frame-GMM</td>
+<td style="text-align: right;">7.91</td>
+<td style="text-align: right;">49.21</td>
+<td style="text-align: right;">70.24</td>
+</tr>
+<tr>
+<td>CQCC-30 frame-GMM</td>
+<td style="text-align: right;">8.97</td>
+<td style="text-align: right;">54.99</td>
+<td style="text-align: right;">70.93</td>
+</tr>
+<tr>
+<td>CQCC-30 pooled SVM</td>
+<td style="text-align: right;">11.51</td>
+<td style="text-align: right;">88.90</td>
+<td style="text-align: right;">36.30</td>
+</tr>
+<tr>
+<td>CQCC-20 pooled GMM</td>
+<td style="text-align: right;">12.27</td>
+<td style="text-align: right;">18.85</td>
+<td style="text-align: right;">57.77</td>
+</tr>
+<tr>
+<td>CQCC-20 pooled SVM</td>
+<td style="text-align: right;">12.51</td>
+<td style="text-align: right;">85.23</td>
+<td style="text-align: right;">33.09</td>
+</tr>
+<tr>
+<td>CQCC-30 pooled GMM</td>
+<td style="text-align: right;">12.63</td>
+<td style="text-align: right;">21.62</td>
+<td style="text-align: right;">52.76</td>
+</tr>
+<tr>
+<td>MFCC frame-GMM</td>
+<td style="text-align: right;">13.57</td>
+<td style="text-align: right;">35.54</td>
+<td style="text-align: right;">42.92</td>
+</tr>
+<tr>
+<td>MFCC pooled SVM</td>
+<td style="text-align: right;">14.97</td>
+<td style="text-align: right;">47.94</td>
+<td style="text-align: right;">51.37</td>
+</tr>
+<tr>
+<td>MFCC pooled GMM</td>
+<td style="text-align: right;">17.13</td>
+<td style="text-align: right;">34.23</td>
+<td style="text-align: right;">55.66</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Every single system degrades.</strong> The best in the lab (7.91%) lands at 49.21%
+on real audio — a coin flip.</p>
+<hr />
+<h2>Slide 13 — The main finding: the order flips twice ⭐</h2>
+<table>
+<thead>
+<tr>
+<th>Test</th>
+<th style="text-align: right;">Deep model</th>
+<th style="text-align: right;">Best classical</th>
+<th>Who wins</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Tier 1 — lab</td>
+<td style="text-align: right;">0.64%</td>
+<td style="text-align: right;">7.91% (CQCC-20 frame-GMM)</td>
+<td>Deep, by ~12×</td>
+</tr>
+<tr>
+<td>Tier 2 — real world</td>
+<td style="text-align: right;">19.85%</td>
+<td style="text-align: right;">18.85% (CQCC-20 pooled GMM)</td>
+<td>Classical, by 1.0</td>
+</tr>
+<tr>
+<td>Tier 3 — phone</td>
+<td style="text-align: right;">28.48%</td>
+<td style="text-align: right;">33.09% (CQCC-20 pooled SVM)</td>
+<td>Deep again</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The claim is deliberately narrow.</strong> Not "classical generalises better" — the
+Tier 2 gap is one point and we would never call that a win. The claim is:
+<strong>being best in the lab predicted neither of the other two tiers.</strong></p>
+<p><strong>If asked "one point is nothing, is it even real?"</strong> — McNemar on the shared
+clips gives p = 0.0024, so the difference is not noise; but the effect is
+about one accuracy point, so quote both. What matters is that the <em>ordering</em>
+changed at all.</p>
+<p><strong>The trap on this slide:</strong> the CQCC pooled SVMs look like they <em>improve</em> from
+Tier 2 to Tier 3 (85.23 → 33.09). They were <strong>backwards</strong> at Tier 2. That is
+lost signal, not recovery.</p>
+<hr />
+<h2>Slide 14 — The full scoreboard, not just one number</h2>
+<p>All at each system's own equal-error threshold.</p>
+<table>
+<thead>
+<tr>
+<th>System and test</th>
+<th style="text-align: right;">EER %</th>
+<th style="text-align: right;">Accuracy %</th>
+<th style="text-align: right;">F1 real</th>
+<th style="text-align: right;">F1 fake</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>wav2vec2 — lab</td>
+<td style="text-align: right;">0.64</td>
+<td style="text-align: right;">99.4</td>
+<td style="text-align: right;">0.970</td>
+<td style="text-align: right;">0.996</td>
+</tr>
+<tr>
+<td>wav2vec2 — real world</td>
+<td style="text-align: right;">19.85</td>
+<td style="text-align: right;">80.2</td>
+<td style="text-align: right;">0.836</td>
+<td style="text-align: right;">0.750</td>
+</tr>
+<tr>
+<td>wav2vec2 — phone</td>
+<td style="text-align: right;">28.48</td>
+<td style="text-align: right;">71.6</td>
+<td style="text-align: right;">0.761</td>
+<td style="text-align: right;">0.652</td>
+</tr>
+<tr>
+<td>CQCC-20 pooled GMM — lab</td>
+<td style="text-align: right;">12.27</td>
+<td style="text-align: right;">87.7</td>
+<td style="text-align: right;">0.596</td>
+<td style="text-align: right;">0.928</td>
+</tr>
+<tr>
+<td>CQCC-20 pooled GMM — real world</td>
+<td style="text-align: right;">18.85</td>
+<td style="text-align: right;">81.1</td>
+<td style="text-align: right;">0.844</td>
+<td style="text-align: right;">0.762</td>
+</tr>
+<tr>
+<td>CQCC-20 pooled GMM — phone</td>
+<td style="text-align: right;">57.77</td>
+<td style="text-align: right;">42.2</td>
+<td style="text-align: right;">0.479</td>
+<td style="text-align: right;">0.352</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Why F1 per class and not one averaged F1:</strong> the real/fake mix flips between
+the two datasets (1:9 vs 1.7:1). A single averaged F1 would move with the mix
+rather than with the system.</p>
+<p><strong>The caveat the slide now states:</strong> every threshold is each tier's own
+equal-error point, read off the tier being reported. So the accuracy and F1
+here are an <strong>optimistic upper bound</strong> — a deployed system would have to pick
+a threshold in advance. Only the EER is threshold-free. (<code>classical.summarise</code>
+and <code>wav2vec2.summarise</code> both carry this note in the source.)</p>
+<p><strong>Why accuracy is not the headline:</strong> at Tier 1 a model could score 90%
+accuracy by calling everything fake, because 90% of the clips <em>are</em> fake. EER
+cannot be gamed that way.</p>
+<p><strong>The confusion matrices</strong> are wav2vec2 at each tier, recomputed from the
+saved per-clip scores at that tier's own equal-error threshold. Rows sum to
+100%. The two error rates stay nearly equal across tiers — that is exactly
+what operating at the equal-error point means.</p>
+<hr />
+<h2>Slide 15 — Problems we hit, and how we fixed them</h2>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Fix</th>
+<th>Proof</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Official download server too slow</td>
+<td>Mirror, then verify every file against the official protocol lists</td>
+<td>0 mismatches in 121,461 clips</td>
+</tr>
+<tr>
+<td>Phone-line step silently skipped</td>
+<td>Removed the shortcut that bypassed the dataset's own audio loading</td>
+<td>Tier 3 audio now differs from Tier 2 on 100% of clips</td>
+</tr>
+<tr>
+<td>Official baseline recipe did not fit our setup</td>
+<td>Ran it frame-level for the check, pooled for the proposal</td>
+<td>Both reported — 8.97% the official way, 12.63% ours (9.57% is the <em>published</em> figure, not one of ours)</td>
+</tr>
+<tr>
+<td>Test audio used 4.4 GB of RAM</td>
+<td>Load only the clips actually sampled</td>
+<td>Runs inside 16 GB</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Row 2 is the one to dwell on.</strong> Skipped code raises no exception — it
+returns a plausible number. It was caught only because Tier 3 came back
+<em>exactly</em> equal to Tier 2, and two independent runs agreeing to four decimal
+places is a signature of a bug, not a result.</p>
+<p><strong>Not on the slide, but in the report — be ready for it:</strong> at 96 bins/octave a
+plain constant-Q transform needs 8.83 s of audio and our clips are 4 s. We
+used the <strong>variable-Q</strong> formulation with the γ bandwidth offset (what the
+reference implementation actually does, as opposed to what the paper states),
+which drops the required filter length to <strong>0.29 s</strong>.
+<em>Short answer:</em> "CQCC needs a long window to resolve low frequencies. The
+standard implementation has a variant that doesn't, and that's the one I
+used."</p>
+<hr />
+<h2>Slide 16 — Why the scores fall outside the lab</h2>
+<p>Two independent checks that agree.</p>
+<h3>Check 1 — feature ablation (CQCC-20 pooled GMM, EER %)</h3>
+<table>
+<thead>
+<tr>
+<th>What we kept</th>
+<th style="text-align: right;">Tier 1</th>
+<th style="text-align: right;">Tier 2</th>
+<th style="text-align: right;">Tier 3</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Everything (120 numbers)</td>
+<td style="text-align: right;">12.27</td>
+<td style="text-align: right;">18.85</td>
+<td style="text-align: right;">57.77</td>
+</tr>
+<tr>
+<td>The average only (drop the spread)</td>
+<td style="text-align: right;">15.70</td>
+<td style="text-align: right;">36.95</td>
+<td style="text-align: right;">67.27</td>
+</tr>
+<tr>
+<td>Rates of change only (drop the raw coefficients)</td>
+<td style="text-align: right;">20.99</td>
+<td style="text-align: right;">26.01</td>
+<td style="text-align: right;">37.90</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Two readings:</strong></p>
+<ol>
+<li>
+<p>Drop the spread: Tier 1 moves 3.4 points, Tier 2 gets <strong>18.1 points
+   worse</strong>. The block that looks nearly free in the lab is carrying the
+   real-world performance.</p>
+</li>
+<li>
+<p>On a phone line, dropping the raw coefficients <strong>helps</strong>: 57.77 → 37.90.
+   The coefficients describe the shape of the spectrum, which the phone line
+   destroys; the rates of change survive it.</p>
+</li>
+</ol>
+<h3>Check 2 — t-SNE of the deep model's embeddings</h3>
+<p>3,000 clips per tier, balanced. Blue = real, orange = fake. Two clean groups
+at Tier 1; outside the lab the boundary blurs and they overlap far more.</p>
+<p><strong>Do not say "it can no longer tell them apart."</strong> Slide 14 shows the same
+model is still 80.2% accurate at Tier 2 and 71.6% at Tier 3. The separation
+degrades; it does not vanish.</p>
+<p><strong>The conclusion both support:</strong> the failure is in the <strong>representation</strong> —
+what the model learned to hear — not in the classifier on top of it.</p>
+<hr />
+<h2>Slide 17 — What this project shows</h2>
+<p>Three claims, each pegged to its evidence:</p>
+<ol>
+<li>
+<p><strong>Shown</strong> — which method is better depends on the audio. All <strong>30 of 30</strong>
+   paired comparisons came out significant — 15 pairs at Tier 2 and 15 at
+   Tier 3, over the six systems with the best Tier 2 scores
+   (<code>analysis.run_mcnemar(..., top=6)</code>). <strong>Tier 1 was not significance-tested,
+   and the Tier 3 winner pair is not among the 30</strong>, because the pooled SVMs
+   were filtered out on their Tier 2 ranking. Say that if pushed — the slide
+   is scoped to match.</p>
+</li>
+<li>
+<p><strong>Explained</strong> — the blocks that look least useful in the lab carry the
+   real-world robustness.</p>
+</li>
+<li>
+<p><strong>Measured</strong> — none of these systems is deployable on a phone line. The
+   best is 28.48% EER, about <strong>one mistake in every 3.5 calls</strong>.</p>
+</li>
+</ol>
+<p><strong>Say the third one plainly.</strong> A negative deployment result that is honestly
+measured is a result. Softening it is what would look weak.</p>
+<hr />
+<h2>Slide 18 — Thank you</h2>
+<p>One sentence, then questions.</p>
+<hr />
+<h1>Appendix A — every system, every number</h1>
+<table>
+<thead>
+<tr>
+<th>System</th>
+<th>Setting chosen</th>
+<th style="text-align: right;">Dev EER</th>
+<th style="text-align: right;">Tier 1</th>
+<th style="text-align: right;">Tier 2</th>
+<th style="text-align: right;">Tier 3</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MFCC pooled GMM</td>
+<td>8 components</td>
+<td style="text-align: right;">15.39</td>
+<td style="text-align: right;">17.13</td>
+<td style="text-align: right;">34.23</td>
+<td style="text-align: right;">55.66</td>
+</tr>
+<tr>
+<td>CQCC-20 pooled GMM</td>
+<td>8 components</td>
+<td style="text-align: right;">3.41</td>
+<td style="text-align: right;">12.27</td>
+<td style="text-align: right;">18.85</td>
+<td style="text-align: right;">57.77</td>
+</tr>
+<tr>
+<td>CQCC-30 pooled GMM</td>
+<td>16 components</td>
+<td style="text-align: right;">1.22</td>
+<td style="text-align: right;">12.63</td>
+<td style="text-align: right;">21.62</td>
+<td style="text-align: right;">52.76</td>
+</tr>
+<tr>
+<td>MFCC pooled SVM</td>
+<td>C=1, γ=0.01</td>
+<td style="text-align: right;">10.94</td>
+<td style="text-align: right;">14.97</td>
+<td style="text-align: right;">47.94</td>
+<td style="text-align: right;">51.37</td>
+</tr>
+<tr>
+<td>CQCC-20 pooled SVM</td>
+<td>C=10, γ=scale</td>
+<td style="text-align: right;">0.59</td>
+<td style="text-align: right;">12.51</td>
+<td style="text-align: right;">85.23</td>
+<td style="text-align: right;">33.09</td>
+</tr>
+<tr>
+<td>CQCC-30 pooled SVM</td>
+<td>C=10, γ=scale</td>
+<td style="text-align: right;">0.50</td>
+<td style="text-align: right;">11.51</td>
+<td style="text-align: right;">88.90</td>
+<td style="text-align: right;">36.30</td>
+</tr>
+<tr>
+<td>MFCC frame-GMM</td>
+<td>512 (official)</td>
+<td style="text-align: right;">8.60</td>
+<td style="text-align: right;">13.57</td>
+<td style="text-align: right;">35.54</td>
+<td style="text-align: right;">42.92</td>
+</tr>
+<tr>
+<td>CQCC-20 frame-GMM</td>
+<td>512 (official)</td>
+<td style="text-align: right;">0.21</td>
+<td style="text-align: right;">7.91</td>
+<td style="text-align: right;">49.21</td>
+<td style="text-align: right;">70.24</td>
+</tr>
+<tr>
+<td>CQCC-30 frame-GMM</td>
+<td>512 (official)</td>
+<td style="text-align: right;">0.04</td>
+<td style="text-align: right;">8.97</td>
+<td style="text-align: right;">54.99</td>
+<td style="text-align: right;">70.93</td>
+</tr>
+<tr>
+<td>wav2vec2-base</td>
+<td>lr 1e-5, 3 epochs</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">0.64</td>
+<td style="text-align: right;">19.85</td>
+<td style="text-align: right;">28.48</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Note the dev column.</strong> Several systems are near-perfect on dev (0.04%,
+0.21%, 0.50%) and then collapse. Dev holds the <em>same six attacks as training</em>,
+so it can choose settings but must never be read as a result. This is a good
+thing to volunteer — it shows you know what the split is for.</p>
+<hr />
+<h1>Appendix B — full ablation (all three feature sets)</h1>
+<p>Pooled GMM. EER %, Tier 1 / Tier 2 / Tier 3.</p>
+<table>
+<thead>
+<tr>
+<th>Kept</th>
+<th>MFCC</th>
+<th>CQCC-20</th>
+<th>CQCC-30</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>full (static + Δ + ΔΔ, mean + std)</td>
+<td>17.13 / 34.23 / 55.66</td>
+<td>12.27 / 18.85 / 57.77</td>
+<td>12.63 / 21.62 / 52.76</td>
+</tr>
+<tr>
+<td>static only</td>
+<td>18.91 / 34.74 / 56.40</td>
+<td>14.68 / 23.40 / 54.57</td>
+<td>16.60 / 20.49 / 48.28</td>
+</tr>
+<tr>
+<td>static + Δ</td>
+<td>18.35 / 30.69 / 58.17</td>
+<td>12.48 / 31.49 / 70.29</td>
+<td>14.21 / 18.21 / 53.17</td>
+</tr>
+<tr>
+<td>deltas only (no static)</td>
+<td>21.50 / 39.04 / 36.88</td>
+<td>20.99 / 26.01 / 37.90</td>
+<td>17.73 / 21.56 / 35.39</td>
+</tr>
+<tr>
+<td>mean only (no std)</td>
+<td>20.14 / 34.01 / 57.29</td>
+<td>15.70 / 36.95 / 67.27</td>
+<td>13.77 / 54.39 / 64.69</td>
+</tr>
+<tr>
+<td>std only (no mean)</td>
+<td>21.86 / 45.76 / 42.95</td>
+<td>22.34 / 24.11 / 46.95</td>
+<td>20.03 / 19.42 / 40.86</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The pattern that holds across all three:</strong> "deltas only" is the best Tier 3
+configuration every time (36.88 / 37.90 / 35.39) while being the worst or
+near-worst at Tier 1. A phone line removes the spectral shape; it does not
+remove how that shape changes.</p>
+<hr />
+<h1>Appendix C — configuration constants</h1>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sample rate</td>
+<td>16 kHz</td>
+</tr>
+<tr>
+<td>Clip length</td>
+<td>4.0 s (64,000 samples)</td>
+</tr>
+<tr>
+<td>MFCC</td>
+<td>20 coefficients, 401 frames</td>
+</tr>
+<tr>
+<td>CQCC-20 / CQCC-30</td>
+<td>20 / 30 coefficients, 251 frames</td>
+</tr>
+<tr>
+<td>Frame hop</td>
+<td>10 ms</td>
+</tr>
+<tr>
+<td>Pooled vector</td>
+<td>6 × n_ceps → 120 (MFCC, CQCC-20), 180 (CQCC-30)</td>
+</tr>
+<tr>
+<td>Random seed</td>
+<td>1337</td>
+</tr>
+<tr>
+<td>wav2vec2</td>
+<td>3 epochs, batch 16 × accum 2, AdamW lr 1e-5, 10% warmup, fp16</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h1>Appendix D — what is deliberately NOT on the slides</h1>
+<p>Real, finished work, kept off the slides because it cannot be defended in one
+or two spoken sentences. It is in the report and the 30-slide backup deck, and
+it is there to <strong>answer</strong> a question, not to be presented cold.</p>
+<table>
+<thead>
+<tr>
+<th>Work</th>
+<th>Where it lives</th>
+<th>One-line answer if asked</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Attention-pattern analysis across tiers</td>
+<td>report §5, <code>supporting_material/</code></td>
+<td>"A third check inside the model: in the lab its mistakes are distinguishable from the inside; outside the lab they are not."</td>
+</tr>
+<tr>
+<td>Per-attack breakdown, all 13 unseen attacks</td>
+<td>report, backup deck</td>
+<td>"A07–A19 individually — the hardest are the waveform-concatenation attacks."</td>
+</tr>
+<tr>
+<td>Bootstrap 95% confidence intervals</td>
+<td><code>results/*.json</code>, report</td>
+<td>"Reported at Tiers 2 and 3; wav2vec2's Tier 2 interval is 19.41–20.26."</td>
+</tr>
+<tr>
+<td>Variable-Q / γ derivation behind CQCC</td>
+<td>report §6</td>
+<td>See slide 15 above.</td>
+</tr>
+<tr>
+<td>DET curves, score distributions, full McNemar matrix</td>
+<td>backup deck</td>
+<td>"Every operating point, not just the EER."</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h1>Appendix E — rebuilding any of this</h1>
+<pre><code class="language-bash">python final/deck_figures.py      # the 8 presentation-sized figures
+python final/make_final_deck.py   # the deck (calls the above itself)
+python final/verify_deck.py       # checks every number against results/*.json
+python supporting_material/pptx_to_pdf.py \
+       final/Final_Presentation.pptx final/Final_Presentation.pdf
+</code></pre>
+<p><code>verify_deck.py</code> is the one that matters: it extracts <strong>every number</strong> from the
+finished deck and checks it against <code>voice_deepfake_detection/results/*.json</code>,
+or against an explicitly listed external source. If you change a result, run
+it — it will tell you which slide went stale.</p></body></html>

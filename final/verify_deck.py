@@ -1,0 +1,265 @@
+"""Check every number on every slide against results/*.json.
+
+    python final/verify_deck.py
+
+The deck is generated from the result files, so most numbers cannot drift.
+This catches the ones that can: anything typed as a literal in the slide
+text, anything derived by hand, and anything that was true once and stopped
+being true when a figure or a configuration changed. It found "each clip
+becomes 120 numbers" (true for MFCC and CQCC-20, wrong for CQCC-30, which
+pools to 180).
+
+Every number found in the deck must be either
+  * present in the computed set of facts below, or
+  * listed in ALLOWED as a literal with a stated source.
+Anything else is reported and the script exits non-zero.
+"""
+import sys
+import json
+import re
+from pathlib import Path
+
+from pptx import Presentation
+
+ROOT = Path(__file__).resolve().parent.parent
+RESULTS = ROOT / "voice_deepfake_detection" / "results"
+DECK = Path(__file__).resolve().parent / "Final_Presentation.pptx"
+
+# Literals that are not derived from results/*.json, each with its source.
+# A number may only be here if a human has checked it against that source.
+ALLOWED = {
+    "893": "FBI IC3 2025 report — $893M lost to AI-enabled fraud",
+    "22,364": "FBI IC3 2025 report — complaints filed",
+    "2025": "year of the FBI IC3 report",
+    "2019": "ASVspoof 2019 LA — dataset name",
+    "25,380": "ASVspoof 2019 LA train split size",
+    "24,844": "ASVspoof 2019 LA dev split size",
+    "71,237": "ASVspoof 2019 LA eval split size",
+    "31,779": "In-the-Wild size",
+    "121,461": "clips verified against the official protocols",
+    "9.57": "published ASVspoof 2019 LA B01 baseline EER",
+    "960": "hours of unlabelled audio wav2vec2-base was pretrained on",
+    "94.4": "wav2vec2-base parameter count, millions",
+    "300": "telephone band lower edge, Hz",
+    "3400": "telephone band upper edge, Hz",
+    "8": "kHz — telephony sample rate (also the GMM component count)",
+    "16": "kHz — project sample rate (also a GMM component count)",
+    "711": "G.711, the telephone codec",
+    "4": "seconds per clip / kHz band edge / number of fairness points",
+    "0.3": "passband loss, dB, measured on a real clip",
+    "24.8": "4-8 kHz band loss, dB, measured on a real clip",
+    "10": "ms frame hop (also the number of systems)",
+    "120": "pooled vector length for 20-coefficient features (6 x 20)",
+    "180": "pooled vector length for CQCC-30 (6 x 30)",
+    "70": "% of the work on the deep arm, fixed by the proposal",
+    "30": "% of the work on the classical arm, fixed by the proposal",
+    "1.7": "In-the-Wild real:fake ratio, and the CQCC-20 baseline gap",
+    "9": "ASVspoof real:fake ratio 1:9, and the 9 classical systems",
+    "4.4": "peak RAM in GB before the loader was fixed",
+    "99": "'over 99% right' — restates the sub-1% lab error rate",
+    "1": "ratio components, tier numbers, '1 in 20'",
+    "2": "tier numbers, 'two methods', '2,580'",
+    "3": "tier numbers, 'three tests'",
+    "5": "'3.5 calls'",
+    "20": "'fewer than 1 in 20', CQCC-20, MFCC coefficient count",
+    "32": "GMM sweep grid point",
+    "512": "components in the official frame-level baseline recipe",
+    "2,580": "bonafide training clips — caps the pooled GMM size",
+    "50": "% — the random-guessing line",
+    "0": "mismatches found when verifying against the protocols",
+    "100": "% of Tier 3 clips that differ from Tier 2 after the fix",
+    "12": "'twelve times better' — restates the Tier 1 ratio",
+    "7": "CS7.403 course code",
+    "403": "CS7.403 course code",
+    "2024101147": "roll number",
+    "2026": "Monsoon 2026",
+    "17": "slide count in the footer",
+    "11": "slide number", "13": "slide number", "14": "slide number",
+    "15": "slide number", "6": "slide number",
+}
+
+
+def facts():
+    """Every number the deck is allowed to state, computed from results."""
+    cls = json.load(open(RESULTS / "classical_results.json"))
+    mod = json.load(open(RESULTS / "modern_results.json"))
+    ana = json.load(open(RESULTS / "analysis_results.json"))
+    win = json.load(open(RESULTS / "fulllength_check_cqcc30.json"))
+    abl = json.load(open(RESULTS / "ablation_results.json"))
+
+    vals = set()
+
+    def add(x):
+        for p in (0, 1, 2):
+            vals.add(f"{x:.{p}f}")
+
+    rows = [dict(t1=r["tiers"]["eval"]["eer"], t2=r["tiers"]["itw"]["eer"],
+                 t3=r["tiers"]["itwtel"]["eer"], dev=r.get("dev_eer"))
+            for r in cls]
+    rows.append(dict(t1=mod["tiers"]["eval"]["eer"],
+                     t2=mod["tiers"]["itw"]["eer"],
+                     t3=mod["tiers"]["itwtel"]["eer"], dev=None))
+    for r in rows:
+        for k in ("t1", "t2", "t3", "dev"):
+            if r[k] is not None:
+                add(r[k])
+
+    # per-class metrics at each system's own equal-error threshold
+    for r in cls + [mod]:
+        for tier in ("eval", "itw", "itwtel"):
+            t = r["tiers"][tier]
+            add(100 * t["accuracy"])
+            for cl in ("bonafide", "spoof"):
+                for m in ("precision", "recall", "f1"):
+                    add(t[cl][m])
+                    vals.add(f"{t[cl][m]:.3f}")
+
+    w2v = rows[-1]
+    classical = rows[:-1]
+    b1 = min(classical, key=lambda r: r["t1"])
+    b2 = min(classical, key=lambda r: r["t2"])
+    b3 = min(classical, key=lambda r: r["t3"])
+    add(b1["t1"] / w2v["t1"])                     # "12x better"
+    add(w2v["t2"] - b2["t2"])                     # "classical, by 1.0"
+    add(100 / w2v["t3"])                          # "one in 3.5 calls"
+    for r in (b1, b2, b3):
+        for k in ("t1", "t2", "t3"):
+            add(r[k])
+
+    # family means on the experiments slide
+    for model in ("frame-GMM", "pooled-GMM", "pooled-SVM"):
+        rs = [r for r in cls if r["model"] == model]
+        for t in ("eval", "itw", "itwtel"):
+            add(sum(x["tiers"][t]["eer"] for x in rs) / len(rs))
+
+    # ablation (the CQCC-20 pooled GMM block shown on the "why" slide)
+    cq20 = abl["pooled_gmm"]["cqcc20"]
+    for cfg in cq20.values():
+        for t in ("eval", "itw", "itwtel"):
+            add(cfg[t])
+    full, mean = (cq20["full (static + d1 + d2, mean + std)"],
+                  cq20["mean only (no std)"])
+    add(mean["itw"] - full["itw"])
+    add(mean["eval"] - full["eval"])
+
+    # baseline reproduction and the window control
+    for k in ("windowed_eer", "fulllength_eer", "published_eer"):
+        add(win[k])
+    add(win["windowed_eer"] - win["published_eer"])
+    add(win["fulllength_eer"] - win["published_eer"])
+    add(abs(win["windowed_eer"] - win["fulllength_eer"]))
+    for r in cls:
+        if r.get("published_eer"):
+            add(r["tiers"]["eval"]["eer"] - r["published_eer"])
+
+    # counts
+    n_back = sum(1 for r in rows if r["t2"] > 50 or r["t3"] > 50)
+    vals.update({str(n_back), str(len(rows)),
+                 str(len(ana["mcnemar_itw"]) + len(ana["mcnemar_itwtel"])),
+                 str(sum(1 for p in ana["mcnemar_itw"] + ana["mcnemar_itwtel"]
+                         if p["significant"]))})
+    return vals
+
+
+def deck_numbers():
+    """(slide number, token, context) for every number in the deck."""
+    prs = Presentation(DECK)
+    out = []
+    for i, s in enumerate(prs.slides, 1):
+        chunks = []
+        for sh in s.shapes:
+            if sh.has_text_frame:
+                chunks.append(sh.text_frame.text)
+            elif getattr(sh, "has_table", False):
+                chunks += [c.text for r in sh.table.rows for c in r.cells]
+        for text in chunks:
+            for m in re.finditer(r"\d[\d,]*(?:\.\d+)?", text):
+                out.append((i, m.group(0), text.replace("\n", " ")[:72]))
+    return out
+
+
+# A short form may not appear on a slide before the slide that spells it out.
+# The value is a phrase from the slide that does the defining.
+TERMS = {
+    "EER": "Equal Error Rate",
+    "MFCC": "mel-frequency cepstral",
+    "CQCC": "constant-Q cepstral",
+    "GMM": "Gaussian mixture model",
+    "SVM": "support vector machine",
+    "G.711": "phone codec",
+    "POOLED": "turn the whole clip into one fixed list",
+    "FRAME-LEVEL": "score every short slice",
+    "domain shift": "domain shift",
+    "t-SNE": "A map of what the model hears",
+}
+
+
+def check_terms():
+    """Report any short form used before the slide that defines it."""
+    prs = Presentation(DECK)
+    per_slide = []
+    for s in prs.slides:
+        parts = []
+        for sh in s.shapes:
+            if sh.has_text_frame:
+                parts.append(sh.text_frame.text)
+            elif getattr(sh, "has_table", False):
+                parts += [c.text for r in sh.table.rows for c in r.cells]
+        per_slide.append("\n".join(parts).lower())
+
+    bad = []
+    for term, definition in TERMS.items():
+        use = next((i for i, t in enumerate(per_slide, 1)
+                    if term.lower() in t), None)
+        dfn = next((i for i, t in enumerate(per_slide, 1)
+                    if definition.lower() in t), None)
+        if use is None:
+            continue
+        if dfn is None or dfn > use:
+            bad.append((term, use, dfn))
+    return bad
+
+
+def main():
+    known = facts()
+    bad = []
+    for slide, tok, ctx in deck_numbers():
+        plain = tok.replace(",", "")
+        if tok in known or plain in known or tok in ALLOWED or \
+                plain in ALLOWED:
+            continue
+        # a value written to fewer decimals than stored
+        try:
+            f = float(plain)
+        except ValueError:
+            continue
+        if any(f"{f:.{p}f}" in known for p in (0, 1, 2)):
+            continue
+        bad.append((slide, tok, ctx))
+
+    total = len(deck_numbers())
+    rc = 0
+    if bad:
+        print(f"UNVERIFIED NUMBERS ({len(bad)} of {total}):")
+        for slide, tok, ctx in bad:
+            print(f"  slide {slide:2d}  {tok:>10s}   in: {ctx!r}")
+        rc = 1
+    else:
+        print(f"all {total} numbers on the slides check out against "
+              f"results/*.json (or a listed source)")
+
+    terms = check_terms()
+    if terms:
+        print("SHORT FORMS USED BEFORE THEY ARE DEFINED:")
+        for term, use, dfn in terms:
+            where = f"defined on slide {dfn}" if dfn else "never defined"
+            print(f"  {term:14s} first used on slide {use}, {where}")
+        rc = 1
+    else:
+        print(f"all {len(TERMS)} short forms are spelled out at or before "
+              f"first use")
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,19 +1,36 @@
-"""Build the submission deck: the whole project, in the flow the TA asked for.
+"""Build the final submission deck.
 
     python final/make_final_deck.py
 
-The 30-slide deck in supporting_material/ is the full record and stays as it
-is. This is the one to present from. The brief was explicit: fewer slides, and
-the flow of the entire project as Motivation -> Problem -> Hypothesis ->
-Dataset -> Methodology -> Experiments -> Results -> Conclusion, at one to
-three slides each.
+This deck is written to be PRESENTED, by one person, to an examiner who has
+never seen the project and does not remember the mid-evaluation. Four rules
+follow from that, and every slide obeys them.
 
-That is what the section map below enforces, and build() asserts against it
-before saving, so the deck cannot quietly grow past the brief.
+1. Plain words. If a sentence cannot be said out loud comfortably it is
+   rewritten. No "paradigm", "degrades", "mechanism", "in-domain". Every
+   short form (EER, MFCC, CQCC, GMM, SVM, G.711, POOLED, FRAME-LEVEL) is
+   spelled out before the slide that first relies on it.
 
-Every number is read from results/*.json through the same helpers the long
-deck uses, so the two cannot disagree. Run build_figures.py first if the
-figures are stale.
+2. One idea per slide. The headline IS the message; the cards under it are
+   support for that one sentence.
+
+3. Roughly 80% of the deck is the core comparison -- the data, the two
+   methods, the full grid, and the Tier 1 and Tier 2 results. Roughly 20% is
+   what came after: the phone-line tier and the explanation of why the
+   scores fall. An earlier draft gave the phone line a slide of its own
+   while Tiers 1 and 2 had none, which made the newest work look like the
+   whole project.
+
+4. Nothing on a slide that cannot be defended in one or two spoken
+   sentences. The attention-entropy analysis, the per-attack breakdown, the
+   hyperparameter sweep, the bootstrap confidence intervals and the
+   variable-Q derivation are all real, finished work -- they live in
+   supporting_material/ (the 30-slide deck, final_report.html and
+   VIVA_QUESTIONS.md) and are there to answer a question, not to be
+   presented cold.
+
+Every number is read from voice_deepfake_detection/results/*.json at build
+time, so the deck cannot drift from the experiments.
 """
 import sys
 import json
@@ -25,18 +42,18 @@ PROJECT = ROOT / "voice_deepfake_detection"
 sys.path.insert(0, str(SUPPORT))
 sys.path.insert(0, str(PROJECT / "src"))
 
+from pptx import Presentation                                 # noqa: E402
 from pptx.util import Inches, Pt                              # noqa: E402
-from pptx.enum.text import PP_ALIGN                           # noqa: E402
 
-# Reuse the long deck's palette and shape helpers verbatim. Re-implementing
-# them here would let the two decks drift apart visually, and worse, let the
-# numbers drift: disp() and the colour-to-model-family mapping are shared.
-from make_deck import (                                        # noqa: E402
-    deck, blank, bg, tb, header, pic, callout, table, disp,
-    NAVY, WHITE, PALE, INK, INK2, BLUE, ORANGE, GREEN, PURPLE, RED,
-    PALERED, LIGHT, W, H, RESULTS)
-from deck_figures import (                                     # noqa: E402
-    build_deck_figures, THREE_TIERS_IN, TSNE_IN, PIPELINE_IN)
+# disp() turns a result row into the name used in every table, and RESULTS
+# is the one path to the experiment output. Shared with the long deck so the
+# two can never disagree about which system is which.
+from make_deck import disp, pic, RESULTS                      # noqa: E402
+from deck_figures import (                                    # noqa: E402
+    build_deck_figures, THREE_TIERS_IN, TSNE_IN, PIPELINE_IN,
+    DUMBBELL_IN, SWEEP_IN, INVERSION_IN, VALIDATION_IN,
+    CONFUSION_IN)
+import style as st                                            # noqa: E402
 
 OUT = Path(__file__).resolve().parent / "Final_Presentation.pptx"
 
@@ -49,100 +66,10 @@ SECTIONS = ["Motivation", "Problem statement", "Hypothesis", "Dataset",
 MAX_PER_SECTION = 3
 
 
-def section_header(slide, name, idx):
-    """A thin section ribbon above the title bar, so the audience always
-    knows where they are in the eight-step flow."""
-    strip = slide.shapes.add_shape(1, 0, 0, W, Inches(.34))
-    strip.fill.solid(); strip.fill.fore_color.rgb = LIGHT
-    strip.line.fill.background(); strip.shadow.inherit = False
-    tb(slide, Inches(.55), Inches(.02), Inches(12.3), Inches(.3),
-       f"{idx}. {name.upper()}", size=11, bold=True, color=INK2)
-
-
-def sec_slide(prs, name, idx, title, sub=None):
-    """A content slide that belongs to one section of the flow."""
-    s = blank(prs)
-    section_header(s, name, idx)
-    # The navy bar sits below the ribbon rather than at y=0.
-    bar = s.shapes.add_shape(1, 0, Inches(.34), W, Inches(.95))
-    bar.fill.solid(); bar.fill.fore_color.rgb = NAVY
-    bar.line.fill.background(); bar.shadow.inherit = False
-    tb(s, Inches(.55), Inches(.48), Inches(12.3), Inches(.62), title,
-       size=25, bold=True, color=WHITE)
-    if sub:
-        tb(s, Inches(.55), Inches(1.4), Inches(12.3), Inches(.42), sub,
-           size=13.5, color=INK2)
-    return s
-
-
-def bullets(slide, x, y, w, items, size=15.5, gap=0.52, accent=BLUE):
-    """A list where each item is a bold lead-in then explanation, so the
-    audience can read the lead-ins alone and still follow."""
-    for i, item in enumerate(items):
-        yy = y + Inches(i * gap)
-        dot = slide.shapes.add_shape(9, x, yy + Inches(.07), Inches(.1),
-                                     Inches(.1))
-        dot.fill.solid(); dot.fill.fore_color.rgb = accent
-        dot.line.fill.background(); dot.shadow.inherit = False
-        if isinstance(item, tuple):
-            lead, rest = item
-            box = slide.shapes.add_textbox(x + Inches(.24), yy,
-                                           w - Inches(.24), Inches(.46))
-            tf = box.text_frame; tf.word_wrap = True
-            p = tf.paragraphs[0]
-            r = p.add_run(); r.text = lead
-            r.font.size = Pt(size); r.font.bold = True
-            r.font.color.rgb = INK; r.font.name = "Calibri"
-            r2 = p.add_run(); r2.text = " " + rest
-            r2.font.size = Pt(size); r2.font.color.rgb = INK2
-            r2.font.name = "Calibri"
-        else:
-            tb(slide, x + Inches(.24), yy, w - Inches(.24), Inches(.46),
-               item, size=size, color=INK2)
-
-
-def stat(slide, x, y, w, value, label, color=BLUE, vsize=34, h=1.5):
-    """One big number with a caption underneath.
-
-    The box is sized for a two-line caption. An earlier version was 1.15in
-    tall with a 0.38in caption box, and any caption that wrapped to a second
-    line spilled over the border.
-    """
-    box = slide.shapes.add_shape(1, x, y, w, Inches(h))
-    box.fill.solid(); box.fill.fore_color.rgb = LIGHT
-    box.line.color.rgb = color; box.line.width = Pt(1.25)
-    box.shadow.inherit = False
-    tb(slide, x, y + Inches(.13), w, Inches(.6), value, size=vsize,
-       bold=True, color=color, align=PP_ALIGN.CENTER)
-    tb(slide, x + Inches(.12), y + Inches(.8), w - Inches(.24),
-       Inches(h - .9), label, size=11.5, color=INK2, align=PP_ALIGN.CENTER,
-       space=2)
-
-
-def note(slide, x, y, w, h, title, body, accent=ORANGE, tsize=14.5,
-         bsize=13):
-    """A bordered panel with a bold heading and a body paragraph.
-
-    callout() centres ALL of its text vertically, so laying a separate
-    textbox over one to hold the body makes the two collide. This draws the
-    frame once and places the heading and body inside it in sequence.
-    """
-    box = slide.shapes.add_shape(1, x, y, w, h)
-    box.fill.solid(); box.fill.fore_color.rgb = LIGHT
-    box.line.color.rgb = accent; box.line.width = Pt(1.5)
-    box.shadow.inherit = False
-    tb(slide, x + Inches(.22), y + Inches(.13), w - Inches(.44), Inches(.4),
-       title, size=tsize, bold=True, color=INK)
-    tb(slide, x + Inches(.22), y + Inches(.13 + tsize / 46), w - Inches(.44),
-       h - Inches(.3 + tsize / 46), body, size=bsize, color=INK, space=4)
-
-
-# --------------------------------------------------------------------------
 def build():
     # Three figures are re-rendered at the exact size this deck gives them,
-    # so the type inside them lands at readable point sizes rather than
-    # being scaled down to 3-5pt. Same cached results, same colours; see
-    # deck_figures.py. Built here so the deck can never ship a stale one.
+    # so the type inside them lands at readable point sizes instead of being
+    # scaled down to 3-5pt. Same cached results, same colours.
     build_deck_figures()
 
     cls = json.load(open(RESULTS / "classical_results.json"))
@@ -150,594 +77,615 @@ def build():
     ana = json.load(open(RESULTS / "analysis_results.json"))
     win = json.load(open(RESULTS / "fulllength_check_cqcc30.json"))
     abl = json.load(open(RESULTS / "ablation_results.json"))
-    att = json.load(open(RESULTS / "attention_results.json"))
 
     def g(model, feat):
         return next(r for r in cls if r["model"] == model
                     and r["feature"] == feat)
 
     allsys = sorted(
-        [dict(model=r["model"], feature=r["feature"], dev=r.get("dev_eer"),
+        [dict(model=r["model"], feature=r["feature"],
               t1=r["tiers"]["eval"]["eer"], t2=r["tiers"]["itw"]["eer"],
               t3=r["tiers"]["itwtel"]["eer"]) for r in cls]
-        + [dict(model="wav2vec2", feature="wav2vec2", dev=mod.get("dev_eer"),
+        + [dict(model="wav2vec2", feature="wav2vec2",
                 t1=mod["tiers"]["eval"]["eer"], t2=mod["tiers"]["itw"]["eer"],
                 t3=mod["tiers"]["itwtel"]["eer"])],
         key=lambda r: r["t1"])
 
     w2v = next(r for r in allsys if r["model"] == "wav2vec2")
-    best1 = min((r for r in allsys if r["model"] != "wav2vec2"),
-                key=lambda r: r["t1"])
-    best2 = min((r for r in allsys if r["model"] != "wav2vec2"),
-                key=lambda r: r["t2"])
-    best3 = min((r for r in allsys if r["model"] != "wav2vec2"),
-                key=lambda r: r["t3"])
+    classical = [r for r in allsys if r["model"] != "wav2vec2"]
+    best1 = min(classical, key=lambda r: r["t1"])
+    best2 = min(classical, key=lambda r: r["t2"])
+    best3 = min(classical, key=lambda r: r["t3"])
     cq20fg, cq30fg = g("frame-GMM", "cqcc20"), g("frame-GMM", "cqcc30")
     n_sys = len(allsys)
-    # Counted, not asserted: an earlier draft of the methodology slide said
-    # "five of ten" from memory and the real figure is eight.
-    n_inverted = sum(1 for r in allsys if r["t2"] > 50 or r["t3"] > 50)
+    # Counted, not asserted: an earlier draft said "five of ten" from memory
+    # and the real figure is eight.
+    n_back = sum(1 for r in allsys if r["t2"] > 50 or r["t3"] > 50)
+    # the system the inversion histogram actually plots: fig_inversion_deck
+    # picks the worst Tier 2 classical system, so the slide names the same one
+    worst_itw = max(classical, key=lambda r: r["t2"])
 
-    prs = deck()
-    order = []        # (section name) per content slide, for the audit below
-
-    def S(name, idx, title, sub=None):
-        order.append(name)
-        return sec_slide(prs, name, idx, title, sub)
-
-    # ── TITLE ─────────────────────────────────────────────────────────────
-    s = blank(prs); bg(s, NAVY)
-    tb(s, Inches(.9), Inches(2.0), Inches(11.5), Inches(1.5),
-       "When the Call Is a Clone", size=50, bold=True, color=WHITE)
-    tb(s, Inches(.9), Inches(3.25), Inches(11.5), Inches(1.0),
-       "Classical vs. Deep Learning for Voice-Deepfake Detection,\n"
-       "From the Lab to the Phone Line",
-       size=21, color=PALE, space=3)
-    rule = s.shapes.add_shape(1, Inches(.9), Inches(4.55), Inches(2.2),
-                              Inches(.045))
-    rule.fill.solid(); rule.fill.fore_color.rgb = ORANGE
-    rule.line.fill.background(); rule.shadow.inherit = False
-    tb(s, Inches(.9), Inches(4.95), Inches(11.5), Inches(1.1),
-       "Nityanand Gupta  ·  2024101147  ·  IIIT Hyderabad\n"
-       "CS7.403 Statistical Methods in AI  ·  Monsoon 2026  ·  Solo project",
-       size=15, color=PALE, space=4)
-
-    # ── 1. MOTIVATION ─────────────────────────────────────────────────────
-    s = S("Motivation", 1, "Voice cloning is a fraud problem, not a lab problem",
-          "Where the money actually goes, and why a benchmark score does not "
-          "tell you whether a detector would have stopped it.")
-    stat(s, Inches(.7), Inches(2.25), Inches(3.7), "$893M",
-         "lost to AI-enabled fraud in one year\nFBI IC3, 2025 report",
-         color=RED, vsize=38, h=1.4)
-    stat(s, Inches(4.75), Inches(2.25), Inches(3.7), "22,364",
-         "complaints filed — and researchers\nestimate under 5% are reported",
-         color=ORANGE, vsize=38, h=1.4)
-    # No acronym this early: "EER" means nothing to someone meeting the
-    # project for the first time, and it is not defined until slide 8.
-    stat(s, Inches(8.8), Inches(2.25), Inches(3.8), "<1%",
-         "error rate deep models report\non the standard lab benchmark",
-         color=BLUE, vsize=38, h=1.4)
-    # Opening slide, so the composition matters: at y=3.9 with h=1.5 the
-    # content stopped 2.1in above the bottom edge and the slide read as
-    # top-heavy against every slide that follows it.
-    note(s, Inches(.7), Inches(4.3), Inches(11.9), Inches(1.5),
-         "The gap this project is about",
-         "Benchmarks use clean, lab-made speech from a known set of "
-         "algorithms.\n"
-         "Real fraud is a phone call, from a cloning tool nobody catalogued.",
-         accent=RED, tsize=16, bsize=16)
-
-    # ── 2. PROBLEM STATEMENT ──────────────────────────────────────────────
-    s = S("Problem statement", 2, "The question, stated so it can be answered",
-          "A controlled, like-for-like comparison of a classical and a modern "
-          "approach on one task — with the reasoning as the deliverable, not "
-          "the score.")
-    box = s.shapes.add_shape(1, Inches(.7), Inches(2.05), Inches(11.9),
-                             Inches(1.35))
-    box.fill.solid(); box.fill.fore_color.rgb = NAVY
-    box.line.fill.background(); box.shadow.inherit = False
-    tb(s, Inches(1.0), Inches(2.25), Inches(11.3), Inches(1.0),
-       "Which paradigm — hand-designed acoustic features, or a fine-tuned "
-       "speech transformer — degrades less as\nthe test audio moves from the "
-       "lab toward how voice-cloning fraud actually happens, and why?",
-       size=17.5, bold=True, color=WHITE, space=4)
-    bullets(s, Inches(.75), Inches(3.95), Inches(11.8), [
-        ("Train on lab data only.", "Neither model ever sees real-world or "
-         "telephone audio."),
-        ("Test unmodified, three times.", "On identical clips."),
-        ("Measure the drop, not the peak.", ""),
-        ("Explain it.", "A mechanism, not a ranking."),
-    ], size=16, gap=.62)
-
-    # ── 3. HYPOTHESIS ─────────────────────────────────────────────────────
-    s = S("Hypothesis", 3, "What I predicted before running anything",
-          "Written in the proposal, before any result existed. Stating them "
-          "first is what makes the results evidence rather than description.")
-    # Deliberately jargon-free. This slide sits third, before the datasets,
-    # the features or the metric have been introduced -- an earlier version
-    # said "in-domain", "ASVspoof-specific artifacts", "CQCC" and "Tier 3",
-    # none of which the audience has met yet. A hypothesis that needs
-    # vocabulary the audience does not have is a badly stated hypothesis.
-    rows = [["#", "Prediction, in plain terms", "Outcome"],
-            ["H1", "In the laboratory, the deep model wins clearly — that is "
-                   "the setting benchmarks reward",
-             "Held"],
-            ["H2", "Both degrade badly once the audio is real, because both "
-                   "learn the laboratory's quirks",
-             "Held"],
-            ["H3", "A phone line hurts the features built for "
-                   "high-frequency detail the most",
-             "Held"]]
-    table(s, Inches(.7), Inches(2.1), Inches(11.9), Inches(2.0), rows,
-          col_w=[Inches(.7), Inches(8.6), Inches(2.6)], size=14,
-          head_size=13, left_cols=(1,))
-    note(s, Inches(.7), Inches(4.45), Inches(5.8), Inches(1.9),
-         "What the data added",
-         "All three predictions are about how much each side LOSES. None of "
-         "them says the two approaches trade places, and then trade back — "
-         "which is what actually happened.",
-         accent=ORANGE, tsize=15, bsize=14)
-    note(s, Inches(6.8), Inches(4.45), Inches(5.8), Inches(1.9),
-         "Why a failed model is still a result",
-         "H2 predicts that both models latch onto the benchmark. The later "
-         "tests are built to expose and measure that, not to hide it. A "
-         "detector that collapses outside the laboratory is the finding.",
-         accent=GREEN, tsize=15, bsize=13.5)
-
-    # ── 4. DATASET (1/2) ──────────────────────────────────────────────────
-    s = S("Dataset", 4, "Two public corpora, three tiers of difficulty",
-          "ASVspoof 2019 is the standard anti-spoofing benchmark; In-the-Wild "
-          "is real cloned speech scraped from the internet. Train on the "
-          "first, test on all three.")
-    table(s, Inches(.7), Inches(2.05), Inches(11.9), Inches(2.85), [
-        ["Tier", "Dataset", "What it tests", "Genuine", "Cloned", "Total"],
-        ["Train", "ASVspoof 2019 — train", "6 known attacks (A01–A06)",
-         "2,580", "22,800", "25,380"],
-        ["Tuning", "ASVspoof 2019 — tuning", "Same 6 attacks — thresholds only",
-         "2,548", "22,296", "24,844"],
-        ["1  in-domain", "ASVspoof 2019 — eval",
-         "13 UNSEEN attacks (A07–A19)", "7,355", "63,882", "71,237"],
-        ["2  real world", "In-the-Wild",
-         "Unknown cloning tools, real recordings", "19,963", "11,816",
-         "31,779"],
-        ["3  telephony", "In-the-Wild + phone line",
-         "The same clips, narrowband phone channel", "19,963", "11,816",
-         "31,779"],
-    ], col_w=[Inches(1.65), Inches(3.15), Inches(4.3), Inches(1.0),
-              Inches(1.0), Inches(.8)], size=12.5, left_cols=(1, 2))
-    note(s, Inches(.7), Inches(5.25), Inches(11.9), Inches(1.35),
-         "The class balance flips — which is why the metric must be "
-         "balance-free",
-         "ASVspoof is 1 genuine : 9 cloned. In-the-Wild is 1.7 : 1. The "
-         "metric used here is measured within each class, so the flip "
-         "cannot move it.",
-         accent=GREEN, tsize=15, bsize=15)
-
-    # ── 4. DATASET (2/2) ──────────────────────────────────────────────────
-    s = S("Dataset", 4, "Tier 3 — the same clips, through a phone line",
-          "No new data is collected. The Tier 2 clips are passed through a "
-          "simulated G.711 channel, so Tier 2 and Tier 3 differ by the "
-          "channel and nothing else.")
-    table(s, Inches(.7), Inches(2.1), Inches(6.5), Inches(2.3), [
-        ["Step", "What it does"],
-        ["Band-pass 300–3400 Hz", "Keeps only the telephone band"],
-        ["Resample to 8 kHz", "Everything above 4 kHz is gone"],
-        ["8-bit G.711 mu-law", "The standard telephone codec"],
-        ["Back to 16 kHz", "So both models see expected input"],
-    ], col_w=[Inches(2.7), Inches(3.8)], size=13.5, head_size=13,
-       left_cols=(1,))
-    stat(s, Inches(7.55), Inches(2.1), Inches(2.4), "−0.3 dB",
-         "passband survives", color=GREEN, vsize=26, h=1.15)
-    stat(s, Inches(10.2), Inches(2.1), Inches(2.4), "−24.8 dB",
-         "the 4–8 kHz band", color=RED, vsize=26, h=1.15)
-    tb(s, Inches(7.55), Inches(3.45), Inches(5.05), Inches(.9),
-       "Measured on a real clip, not asserted. That upper band is where "
-       "vocoder artifacts live.",
-       size=13.5, color=INK2, space=4)
-    note(s, Inches(.7), Inches(4.65), Inches(5.8), Inches(1.7),
-         "Why simulate rather than record",
-         "No public corpus of cloned speech over real phone lines exists — "
-         "and a real one would change speakers, tools and channel at once.",
-         accent=BLUE, tsize=15, bsize=14.5)
-    note(s, Inches(6.8), Inches(4.65), Inches(5.8), Inches(1.7),
-         "What the simulation covers",
-         "The three effects that define a narrowband channel. Packet loss, "
-         "jitter and handset response are out of scope.",
-         accent=ORANGE, tsize=15, bsize=14.5)
-
-    # ── 5. METHODOLOGY (1/2) ──────────────────────────────────────────────
-    s = S("Methodology", 5, "Two arms, one protocol",
-          "The proposal fixes the split at 70% modern / 30% classical. Both "
-          "arms train on the same clips, with the same labels, and are "
-          "evaluated by the same code.")
-    # The deck variant is drawn at exactly this width, so its headings are
-    # 11.5pt on the slide. The shared 12in figure shown at 7.6in put them at
-    # 6.6pt — present, but not readable from the back of a room.
-    pw, ph = PIPELINE_IN
-    pic(s, "pipeline_deck.png", Inches((13.333 - pw) / 2), Inches(1.80),
-        w=Inches(pw))
-    # 1.86in, not 1.62: at 1.62 the last line of each panel sat on its own
-    # bottom border. The figure width is what gives this the room.
-    note(s, Inches(.7), Inches(4.98), Inches(5.8), Inches(1.86),
-         "Classical arm — 30%",
-         "Two feature sets: MFCC (mel-frequency cepstral coefficients) and "
-         "CQCC (constant-Q cepstral coefficients), each with its 1st and 2nd "
-         "time derivatives.\n"
-         "Summarised per clip → 120 numbers → two classifiers: a GMM "
-         "(Gaussian mixture model) and an SVM (support vector machine).",
-         accent=ORANGE, tsize=15, bsize=13.5)
-    # "Pooled" and "frame-level" label every row of every results table from
-    # slide 9 onward, so they are defined here, before first use.
-    tb(s, Inches(.7), Inches(6.92), Inches(11.9), Inches(.5),
-       "Two ways to summarise a clip — these labels appear in every table "
-       "ahead.   POOLED = one 120-number summary of the whole clip (its "
-       "average and its spread).   FRAME-LEVEL = score every 10 ms slice, "
-       "then combine; this is the official baseline recipe.",
-       size=12, color=INK2, space=2)
-    note(s, Inches(6.8), Inches(4.98), Inches(5.8), Inches(1.86),
-         "Modern arm — 70%",
-         "wav2vec2-base: a speech transformer pretrained on 960 hours of "
-         "unlabelled audio, 94.4M parameters.\n"
-         "Fine-tuned end to end with a linear classifier on top, at a low "
-         "learning rate (1e-5) — a high one destroys what pretraining "
-         "learned.",
-         accent=PURPLE, tsize=15, bsize=13.5)
-
-    # ── 5. METHODOLOGY (2/2) ──────────────────────────────────────────────
-    s = S("Methodology", 5, "How the comparison is kept honest",
-          "A comparison is only worth as much as the things held constant. "
-          "These are the four that matter.")
-    bullets(s, Inches(.75), Inches(2.2), Inches(11.8), [
-        ("Identical clips at every tier.", "71,237 / 31,779 / 31,779, for all "
-         "ten systems."),
-        ("Trained once, never retrained.", "Degradation is measured, not "
-         "mitigated."),
-        ("Equal Error Rate (EER) as the metric.", "The point where false "
-         "accepts equal false rejects. Immune to the class-balance flip."),
-        ("Paired statistics, not eyeballing.", "McNemar's test, plus 95% "
-         "confidence intervals at Tiers 2 and 3."),
-    ], size=16, gap=.7)
-    # The "every number here is a ceiling" caveat used to sit beside this
-    # one. It is true and it stays in the speaker notes, but on a slide it
-    # reads as an invitation to dismiss the whole table rather than as the
-    # routine property of EER that it is. Say it if asked; do not lead with it.
-    note(s, Inches(.7), Inches(5.15), Inches(11.9), Inches(1.5),
-         "Before reading any result: an EER above 50% is not merely poor — "
-         "it is INVERTED",
-         "The detector calls cloned audio real more confidently than it "
-         f"calls real audio real.\n{n_inverted} of the {n_sys} systems cross "
-         f"50% at some tier.",
-         accent=RED, tsize=15, bsize=15)
-
-    # ── 6. EXPERIMENTS (1/2) ──────────────────────────────────────────────
-    s = S("Experiments", 6, "The complete grid — every cell is run",
-          f"3 feature families × 3 model configurations = 9 classical "
-          f"systems, plus wav2vec2. {n_sys} systems × 3 tiers. Nothing is "
-          f"sampled.")
-    # Showing the Tier 1 EER in each cell rather than the word "run": the
-    # grid proves completeness either way, but with numbers it also carries
-    # the first real result, and the audience can see the spread.
-    def cell(model, feat):
-        return f"{g(model, feat)['tiers']['eval']['eer']:.2f}"
-
-    table(s, Inches(.7), Inches(2.1), Inches(11.9), Inches(1.95), [
-        ["Configuration", "MFCC", "CQCC-20", "CQCC-30", "What it is for"],
-        ["Pooled GMM", cell("pooled-GMM", "mfcc"), cell("pooled-GMM",
-         "cqcc20"), cell("pooled-GMM", "cqcc30"),
-         "The proposal's headline configuration"],
-        ["Pooled SVM", cell("pooled-SVM", "mfcc"), cell("pooled-SVM",
-         "cqcc20"), cell("pooled-SVM", "cqcc30"),
-         "Discriminative counterpart on the same vector"],
-        # "Frame-level", not "Frame": slide 7 defines FRAME-LEVEL, and this
-        # is the first table the audience reads after that definition.
-        ["Frame-level GMM (512)", cell("frame-GMM", "mfcc"), cell("frame-GMM",
-         "cqcc20"), cell("frame-GMM", "cqcc30"),
-         "The official baseline recipe — gives a published number to check"],
-    ], col_w=[Inches(2.3), Inches(1.2), Inches(1.3), Inches(1.3),
-              Inches(5.8)], size=13, head_size=12.5, left_cols=(4,))
-    # wav2vec2 deliberately has no row in this table. It takes no handcrafted
-    # feature, so a number in the MFCC or CQCC column would be a category
-    # error -- it read as though wav2vec2 ran on MFCCs.
-    tb(s, Inches(.7), Inches(4.3), Inches(11.9), Inches(.75),
-       f"Tier 1 EER %, in-domain. Every cell is a trained, scored system — "
-       f"nothing is sampled or estimated.\n"
-       f"The modern arm takes raw audio, so it has no column here: "
-       f"wav2vec2-base scores {w2v['t1']:.2f}% on the same clips.",
-       size=12.5, color=INK2, space=3)
-    # This replaced a panel explaining why a grid was used. That was a
-    # justification; this is a result the grid actually bought.
-    fam_rows = [["Model family (mean EER %)", "Tier 1 lab", "Tier 2 wild",
-                 "Tier 3 phone"]]
-    for model, label in (("frame-GMM", "Frame-level GMM"),
-                         ("pooled-GMM", "Pooled GMM"),
-                         ("pooled-SVM", "Pooled SVM")):
-        rs = [r for r in cls if r["model"] == model]
-        fam_rows.append([label] + [
-            f"{sum(r['tiers'][t]['eer'] for r in rs) / len(rs):.1f}"
-            for t in ("eval", "itw", "itwtel")])
-    table(s, Inches(.7), Inches(5.2), Inches(6.6), Inches(1.4), fam_rows,
-          col_w=[Inches(2.55), Inches(1.35), Inches(1.35), Inches(1.35)],
-          size=12.5, head_size=12)
-    note(s, Inches(7.6), Inches(5.2), Inches(5.0), Inches(1.4),
-         "What the grid buys",
-         "Averaged by family, the best lab family is the worst in the wild. "
-         "One system could be luck; nine make it a pattern.",
-         accent=BLUE, tsize=14.5, bsize=13.5)
-
-    # ── 6. EXPERIMENTS (2/2) ──────────────────────────────────────────────
-    s = S("Experiments", 6, "Two checks on my own pipeline, before any claim",
-          "Everything downstream is worthless if the implementation is wrong. "
-          "Both checks are run before a single result is reported.")
-    tb(s, Inches(.75), Inches(2.0), Inches(5.8), Inches(.4),
-       "Check 1 — reproduce a published number", size=15.5, bold=True,
-       color=INK)
-    table(s, Inches(.75), Inches(2.5), Inches(5.6), Inches(1.5), [
-        ["Frame-level GMM", "Ours", "Published", "Gap"],
-        ["CQCC-30", f"{cq30fg['tiers']['eval']['eer']:.2f}%", "9.57%",
-         f"{cq30fg['tiers']['eval']['eer'] - 9.57:+.2f}"],
-        ["CQCC-20", f"{cq20fg['tiers']['eval']['eer']:.2f}%", "9.57%",
-         f"{cq20fg['tiers']['eval']['eer'] - 9.57:+.2f}"],
-    ], col_w=[Inches(2.0), Inches(1.2), Inches(1.3), Inches(1.1)], size=13.5,
-       head_size=12.5)
-    tb(s, Inches(.75), Inches(4.15), Inches(5.6), Inches(1.0),
-       "Within 0.6 points of the official B01 baseline. The pipeline "
-       "reproduces someone else's published number.",
-       size=13.5, color=INK2, space=4)
-    tb(s, Inches(6.95), Inches(2.0), Inches(5.6), Inches(.4),
-       "Check 2 — did my 4-second window flatter me?", size=15.5, bold=True,
-       color=INK)
-    table(s, Inches(6.95), Inches(2.5), Inches(5.6), Inches(1.5), [
-        ["CQCC-30 frame-level GMM", "Tier 1 EER", "Gap to published"],
-        ["4-second window", f"{win['windowed_eer']:.2f}%",
-         f"{win['windowed_eer'] - win['published_eer']:+.2f}"],
-        ["Native length", f"{win['fulllength_eer']:.2f}%",
-         f"{win['fulllength_eer'] - win['published_eer']:+.2f}"],
-    ], col_w=[Inches(2.5), Inches(1.5), Inches(1.6)], size=13.5,
-       head_size=12.5)
-    tb(s, Inches(6.95), Inches(4.15), Inches(5.6), Inches(1.0),
-       f"Both frame-level GMMs beat the published figure — so I tested it "
-       f"rather "
-       f"than explained it away. The window COSTS "
-       f"{abs(win['windowed_eer'] - win['fulllength_eer']):.1f} points.",
-       size=13.5, color=INK2, space=4)
-    note(s, Inches(.75), Inches(5.5), Inches(11.8), Inches(1.15),
-         "Both checks were run against my own result, looking for a reason "
-            "to distrust it",
-         "The second one reversed a number I had already presented. That is the "
-       "point of running it rather than assuming the pipeline is fine.",
-         accent=GREEN, tsize=14.5, bsize=13.5)
-
-    # ── 7. RESULTS (1/3) ──────────────────────────────────────────────────
-    s = S("Results", 7, f"All {n_sys} systems, all three tiers",
-          "Equal Error Rate %, lower is better, sorted by the lab benchmark. "
-          "Red cells mark a system that "
-          "is inverted — worse than useless, not merely weak.")
-    rows = [["System", "Tuning\nsplit", "Tier 1\nlab", "Tier 2\nwild",
-             "Tier 3\nphone line"]]
-    for r in allsys:
-        rows.append([disp(r),
-                     f"{r['dev']:.2f}" if r["dev"] is not None else "—",
-                     f"{r['t1']:.2f}", f"{r['t2']:.2f}", f"{r['t3']:.2f}"])
-    shp = table(s, Inches(1.5), Inches(2.1), Inches(10.3), Inches(3.5), rows,
-                col_w=[Inches(3.4), Inches(1.4), Inches(1.7), Inches(1.8),
-                       Inches(2.0)], size=12.5, head_size=12)
-    # Tint only the cells that are actually inverted, not whole rows: a
-    # system can be inverted at one tier and fine at another, and a row
-    # tint would claim otherwise.
-    for i, r in enumerate(allsys, start=1):
-        for c, key in ((3, "t2"), (4, "t3")):
-            if r[key] > 50:
-                cell = shp.cell(i, c)
-                cell.fill.solid(); cell.fill.fore_color.rgb = PALERED
-    note(s, Inches(.7), Inches(5.95), Inches(11.9), Inches(1.0),
-         "Read across a row, not down a column",
-         f"Best in the lab ({best1['t1']:.2f}%) → worst on a phone line "
-         f"({best1['t3']:.2f}%).  Best in the wild ({best2['t2']:.2f}%) → "
-         f"inverted there ({best2['t3']:.2f}%).",
-         accent=ORANGE, tsize=15, bsize=15)
-
-    # ── 7. RESULTS (2/3) ──────────────────────────────────────────────────
-    s = S("Results", 7, "The main finding — the ordering flips twice",
-          "Each system's trajectory across the three tiers. In-domain "
-          "accuracy predicts neither later tier.")
-    # This is the slide the project turns on, so the chart gets the space —
-    # and the deck variant, drawn at this exact size, so its axis labels and
-    # legend are 11-12pt instead of the 5pt the shared figure scaled down to.
-    tw, th = THREE_TIERS_IN
-    pic(s, "three_tiers_deck.png", Inches((13.333 - tw) / 2), Inches(1.84),
-        w=Inches(tw))
-    rows = [["Tier", "wav2vec2", "Best classical", "Who leads"],
-            ["1 — lab", f"{w2v['t1']:.2f}%",
-             f"{best1['t1']:.2f}%  ({disp(best1)})", "Modern, by 12×"],
-            ["2 — wild", f"{w2v['t2']:.2f}%",
-             f"{best2['t2']:.2f}%  ({disp(best2)})", "Classical, by 1.0"],
-            ["3 — phone", f"{w2v['t3']:.2f}%",
-             f"{best3['t3']:.2f}%  ({disp(best3)})", "Modern again"]]
-    # "Who leads" needs the width: at 1.4in "Classical, by 1.0 pt" wrapped,
-    # the row grew, and the table ran off the bottom of the slide.
-    table(s, Inches(.7), Inches(5.45), Inches(7.5), Inches(1.4), rows,
-          col_w=[Inches(1.35), Inches(1.45), Inches(2.95), Inches(1.75)],
-          size=12.5, head_size=12, left_cols=(2, 3))
-    note(s, Inches(8.5), Inches(5.45), Inches(4.1), Inches(1.4),
-         "The trap in the table",
-         "The CQCC SVMs seem to improve 52 points. They were INVERTED at "
-         "Tier 2 — that is lost signal, not recovery.",
-         accent=RED, tsize=14, bsize=13)
-
-    # ── 7. RESULTS (3/3) ──────────────────────────────────────────────────
     cq20 = abl["pooled_gmm"]["cqcc20"]
     full_t3 = cq20["full (static + d1 + d2, mean + std)"]["itwtel"]
     delta_t3 = cq20["deltas only (no static)"]["itwtel"]
-    d_eval = att["tiers"]["eval"]["gap"]["max_abs_cohens_d"]
-    d_bona = att["tiers"]["eval"]["gap"]["max_abs_cohens_d_bonafide"]
-    d_out = max(att["tiers"][t]["gap"]["max_abs_cohens_d_bonafide"]
-                for t in ("itw", "itwtel"))
-    s = S("Results", 7, "Why it happens — a mechanism, not just a ranking",
-          "The proposal asks for an explanation grounded in ablation and "
-          "error analysis. Two independent lines of evidence point the same "
-          "way.")
-    # ablation.png was here. Shrunk to half a slide its axis labels render at
-    # about 6pt -- unreadable from a seat, so it showed a shape and no data.
-    # The numbers it encodes fit in a table at 12pt and say more.
-    tb(s, Inches(.7), Inches(1.9), Inches(6.0), Inches(.38),
-       "Evidence 1 — the feature ablation", size=15, bold=True, color=INK)
-    tb(s, Inches(.7), Inches(2.3), Inches(6.0), Inches(.34),
-       "Drop one part of the 120 numbers, retrain, re-measure. EER %.",
-       size=11.5, color=INK2)
-    order_rows = ["full (static + d1 + d2, mean + std)", "static only",
-                  "deltas only (no static)", "mean only (no std)"]
-    # Plain English, not the internal config names. "static", "deltas" and
-    # "std" mean nothing to someone meeting the project today.
-    label = {"full (static + d1 + d2, mean + std)": "everything (120 numbers)",
-             "static only": "the raw coefficients only",
-             "deltas only (no static)": "rates of change only",
-             "mean only (no std)": "average only — drop the spread"}
-    abl_rows = [["Blocks kept", "T1", "T2", "T3"]]
-    for k in order_rows:
-        v = cq20[k]
-        abl_rows.append([label[k], f"{v['eval']:.2f}", f"{v['itw']:.2f}",
-                         f"{v['itwtel']:.2f}"])
-    shp = table(s, Inches(.7), Inches(2.72), Inches(6.0), Inches(1.75),
-                abl_rows, col_w=[Inches(2.55), Inches(1.15), Inches(1.15),
-                                 Inches(1.15)], size=12, head_size=12)
-    for r in range(1, len(abl_rows)):
-        for c in (2, 3):
-            if float(abl_rows[r][c]) > 50:
-                cell = shp.cell(r, c)
-                cell.fill.solid(); cell.fill.fore_color.rgb = PALERED
-    bullets(s, Inches(.7), Inches(4.9), Inches(6.0), [
-        ("Drop the spread, keep the average", "— the lab barely notices, the "
-         "wild costs up to +32.8."),
-        ("On a phone line the coefficients hurt", f"— rates of change alone "
-         f"go {full_t3:.1f}% → {delta_t3:.1f}%."),
-        ("Why", "— coefficients describe the frequency shape, which the "
-         "phone line wrecks. Rates of change survive it."),
-    ], size=13, gap=.62, accent=ORANGE)
-
-    tb(s, Inches(7.1), Inches(1.9), Inches(5.5), Inches(.38),
-       "Evidence 2 — inside the modern model", size=15, bold=True, color=INK)
-    tb(s, Inches(7.1), Inches(2.3), Inches(5.5), Inches(.34),
-       "t-SNE map, 3,000 clips per tier — blue = real, orange = cloned.",
-       size=11.5, color=INK2)
-    # The figure's own labelling lands between 2.8 and 3.6pt at this width,
-    # so the deck variant drops it entirely: the tier labels are drawn here
-    # in deck type and the two colours are named in the line above. Without
-    # that line the audience sees two colours and no key.
-    for i, lab in enumerate(("Tier 1 — lab", "Tier 2 — wild",
-                             "Tier 3 — phone")):
-        tb(s, Inches(7.2 + i * 1.77), Inches(2.68), Inches(1.77),
-           Inches(.3), lab, size=11, bold=True, color=INK2,
-           align=PP_ALIGN.CENTER)
-    # 5.3in wide gives h = 1.78in, so the image ends at 4.74 and clears the
-    # bullets below. At 5.5in it ran into the first one.
-    pic(s, "tsne_deck.png", Inches(7.2), Inches(2.96), w=Inches(TSNE_IN[0]))
-    bullets(s, Inches(7.1), Inches(4.9), Inches(5.5), [
-        ("The classes stop separating", "— clean in the lab, smeared "
-         "outside it."),
-        ("Attention agrees, independently", f"— its errors stand out from "
-         f"the inside in the lab, not beyond it ({d_eval:.1f} → "
-         f"under {d_out:.1f})."),
-        ("Both say the same thing", "— the failure is in what the model "
-         "learned to see."),
-    ], size=13, gap=.62, accent=PURPLE)
-
-    # ── 8. CHALLENGES ─────────────────────────────────────────────────────
-    # The evaluation brief asks for challenges faced during implementation
-    # and how they were addressed. Every row here is a real problem that
-    # changed the code, with the fix and the evidence the fix worked.
-    s = S("Challenges", 8, "Problems hit during implementation, and the fix",
-          "Each of these changed the code. The right-hand column is the "
-          "evidence the fix actually worked, not an assertion that it did.")
-    table(s, Inches(.7), Inches(2.15), Inches(11.9), Inches(3.5), [
-        ["Problem", "Fix", "Evidence it worked"],
-        ["CQCC needs 8.83 s of audio; clips are 4 s",
-         "Variable-Q form with the γ bandwidth offset",
-         "Requirement drops to 0.29 s"],
-        ["ASVspoof origin server too slow",
-         "Mirror, then verified against the official protocols",
-         "0 mismatches / 121,461 clips"],
-        ["Telephony codec silently skipped",
-         "Removed the branch bypassing the dataset's read()",
-         "Tier 3 differs on 100% of clips"],
-        ["512-component GMM can't fit 2,580 vectors",
-         "Frame-level for the baseline check, pooled for the proposal",
-         "Both reported — 8.97% vs 9.57%"],
-        ["Eval audio peaked at 4.4 GB RAM",
-         "Load only the sampled rows, remap indices",
-         "Runs inside 16 GB"],
-    ], col_w=[Inches(4.0), Inches(4.8), Inches(3.1)], size=12.5,
-       head_size=12.5, left_cols=(1, 2))
-    note(s, Inches(.7), Inches(5.9), Inches(11.9), Inches(1.0),
-         "Row 3 is the one worth dwelling on",
-         "A bypassed codec raises no error — it returns a plausible number. "
-         "Caught because Tier 3 came back exactly equal to Tier 2.",
-         accent=ORANGE, tsize=14.5, bsize=14)
-
-    # ── 9. CONCLUSION (1/2) ───────────────────────────────────────────────
+    full_t2 = cq20["full (static + d1 + d2, mean + std)"]["itw"]
+    mean_t2 = cq20["mean only (no std)"]["itw"]
+    full_t1 = cq20["full (static + d1 + d2, mean + std)"]["eval"]
+    mean_t1 = cq20["mean only (no std)"]["eval"]
     sig = sum(1 for p in ana["mcnemar_itw"] + ana["mcnemar_itwtel"]
               if p["significant"])
     tot = len(ana["mcnemar_itw"]) + len(ana["mcnemar_itwtel"])
-    s = S("Conclusion", 9, "What the project establishes",
-          "Every row of the approved proposal is complete. Three claims, "
-          "each stated at the precision the evidence actually supports.")
-    for i, (when, what, why, col) in enumerate([
-        ("Established", "The ranking depends on the domain",
-         f"Identical clips, three tiers, {sig} of {tot} paired tests "
-         f"significant. One benchmark cannot tell you what to deploy.",
-         GREEN),
-        ("Established", "A mechanism, from the ablation",
-         f"The blocks that look cheapest on the benchmark carry the "
-         f"real-world robustness — and at Tier 3 static is harmful: "
-         f"{full_t3:.2f}% → {delta_t3:.2f}%.", BLUE),
-        ("Measured, not assumed", "Two independent probes agree on where the "
-         "failure lives",
-         "The embedding map and the attention measurement both put it in the "
-         "representation, not in the classifier — with the class-mix "
-         "confound controlled for.", ORANGE),
-    ]):
-        # Row 1's body is one line and rows 2-3 wrap to two, so a uniform
-        # 1.5in pitch left row 1 visibly stranded. Pitch follows the row.
-        y = Inches([2.15, 3.45, 4.95][i])
-        tb(s, Inches(.7), y, Inches(2.3), Inches(.38), when, size=14,
-           bold=True, color=col)
-        tb(s, Inches(3.0), y, Inches(9.6), Inches(.38), what, size=15,
-           bold=True, color=INK)
-        tb(s, Inches(3.0), y + Inches(.42), Inches(9.6), Inches(1.0), why,
-           size=13, color=INK2, space=3)
-    callout(s, Inches(.7), Inches(6.35), Inches(11.9), Inches(.8),
-            f"No system here is deployable on a phone line — "
-            f"{w2v['t3']:.2f}% EER is one error in every 3.5 calls.",
-            accent=RED, size=14.5, bold_first=False)
 
-    # ── 8. CONCLUSION (2/2) ───────────────────────────────────────────────
-    s = blank(prs); bg(s, NAVY)
-    order.append("Conclusion")
-    tb(s, Inches(.9), Inches(.55), Inches(11.5), Inches(.4),
-       "9. CONCLUSION", size=11, bold=True, color=PALE)
-    tb(s, Inches(.9), Inches(1.25), Inches(11.5), Inches(.8),
-       "The question I set out with", size=30, bold=True, color=WHITE)
-    tb(s, Inches(.9), Inches(2.2), Inches(11.5), Inches(1.0),
-       "Not which model scores higher on a benchmark — whether either is "
-       "ready for the way this fraud actually happens:\n"
-       "a cloned voice, from a tool nobody catalogued, over a phone line.",
-       size=17, color=PALE, space=5)
-    rule = s.shapes.add_shape(1, Inches(.9), Inches(3.5), Inches(11.5),
-                              Inches(.03))
-    rule.fill.solid(); rule.fill.fore_color.rgb = ORANGE
+    prs = Presentation()
+    prs.slide_width, prs.slide_height = st.W, st.H
+    order = []        # section name per content slide, for the audit below
+
+    def P(section, eyebrow, headline, sub=None):
+        order.append(section)
+        return st.page(prs, eyebrow, headline, sub, n=len(order))
+
+    # ═══ TITLE ════════════════════════════════════════════════════════════
+    s = st.dark_page(prs)
+    st.mark(s, "C", "Clone Detection")
+    st._text(s, Inches(.75), Inches(2.45), Inches(11.8), Inches(1.1),
+             [("When the Call Is a Clone", 46, True, st.WHITE)], space=0)
+    st._text(s, Inches(.75), Inches(3.62), Inches(11.8), Inches(.5),
+             [("Can we catch a fake voice once it reaches a real phone call?",
+               19, False, st.RGBColor(0x7F, 0xB2, 0xDC))], space=0)
+    st._text(s, Inches(.75), Inches(4.5), Inches(11.8), Inches(.5),
+             [("Nityanand Gupta  ·  2024101147", 16, False, st.WHITE)],
+             space=0)
+    rule = s.shapes.add_shape(1, 0, Inches(5.95), st.W, Inches(.05))
+    rule.fill.solid(); rule.fill.fore_color.rgb = st.ACCENT
     rule.line.fill.background(); rule.shadow.inherit = False
-    tb(s, Inches(.9), Inches(3.85), Inches(11.5), Inches(1.6),
-       f"I now have that measurement, and the answer is no.\n\n"
-       f"Deep learning is {best1['t1'] / w2v['t1']:.0f}× better in the lab, "
-       f"a point behind the simplest classical baseline in the wild, and best "
-       f"again on a phone line — at {w2v['t3']:.2f}% EER, which is one error "
-       f"in every 3.5 calls.",
-       size=18, bold=True, color=WHITE, space=6)
-    tb(s, Inches(.9), Inches(5.6), Inches(11.5), Inches(.9),
-       "The contribution is not a better detector — it is evidence that one "
-       "benchmark cannot tell you what to deploy, and a mechanism for why.",
-       size=15, color=PALE, space=4)
-    tb(s, Inches(.9), Inches(6.72), Inches(11.5), Inches(.4),
-       "Thank you  ·  Questions", size=15, bold=True, color=ORANGE)
+    st._text(s, Inches(.75), Inches(6.3), Inches(11.8), Inches(.8),
+             [("CS7.403 Statistical Methods in AI  ·  Monsoon 2026  ·  "
+               "Solo project", 12.5, False, st.PALE),
+              ("International Institute of Information Technology, Hyderabad",
+               12.5, False, st.PALE)], space=4)
+
+    # ═══ 1. MOTIVATION (1/2) ══════════════════════════════════════════════
+    s = P("Motivation", "Motivation",
+          "Fake voices are already stealing real money",
+          "This is happening now, not in the future. All of these numbers are from last year.")
+    st.stat(s, Inches(.62), Inches(2.0), Inches(3.9), Inches(2.0),
+            "Money lost", "$893M", "to AI-driven fraud in one year\n"
+            "FBI report, 2025", color=st.RED)
+    st.stat(s, Inches(4.72), Inches(2.0), Inches(3.9), Inches(2.0),
+            "Cases reported", "22,364", "in that one year — and most\n"
+            "victims never report it at all", color=st.ORANGE)
+    st.stat(s, Inches(8.82), Inches(2.0), Inches(3.9), Inches(2.0),
+            "Mistakes in the lab", "under 1%", "made by deep models on\n"
+            "the standard lab test", color=st.BLUE)
+    st.dark_card(s, Inches(.62), Inches(4.4), Inches(12.1), Inches(1.62),
+                 eyebrow="So why is this still happening?",
+                 lead="If these models are over 99% right, this fraud should "
+                      "be easy to stop.",
+                 body="It is not. The lab test looks nothing like a real "
+                      "fraud call. That gap is what I measured.",
+                 lsize=18)
+
+    # ═══ 1. MOTIVATION (2/2) ══════════════════════════════════════════════
+    s = P("Motivation", "The gap", "Why a good lab score is not enough",
+          "The same system can look excellent in a lab and be useless on a "
+          "real call. Here are the two situations side by side.")
+    st.card(s, Inches(.62), Inches(2.0), Inches(5.95), Inches(2.0),
+            eyebrow="What a lab test gives the model", accent=st.BLUE,
+            body="Clean studio recordings.\n"
+                 "Fake voices made by tools we already have.\n"
+                 "One dataset, all recorded the same way.", bsize=14.5)
+    st.card(s, Inches(6.77), Inches(2.0), Inches(5.95), Inches(2.0),
+            eyebrow="What real fraud actually sounds like", accent=st.RED,
+            body="A phone call, not a studio.\n"
+                 "A cloning tool nobody has seen before.\n"
+                 "Any speaker, any room, any microphone.", bsize=14.5)
+    st.band(s, Inches(.62), Inches(4.35), Inches(12.1), Inches(1.55),
+            "So every system in this project is tested on three kinds of "
+            "audio, not one.\n"
+            "Tier 1 — lab audio.      Tier 2 — real audio from the "
+            "internet.      Tier 3 — that same real audio, through a phone "
+            "line.", size=15)
+
+    # ═══ 2. PROBLEM STATEMENT ═════════════════════════════════════════════
+    s = P("Problem statement", "Problem statement",
+          "The question this project answers",
+          "One fair comparison between the old way and the new way. My goal "
+          "is to explain what happens, not to win on a score.")
+    st.dark_card(s, Inches(.62), Inches(2.0), Inches(12.1), Inches(1.75),
+                 eyebrow="The question",
+                 lead="Two ways to catch a fake voice: hand-made sound "
+                      "features, or a large speech model.",
+                 body="Which one keeps working once the audio is no longer "
+                      "clean lab audio — and why?", lsize=19)
+    for i, (lead, body) in enumerate([
+            ("Train on lab only", "Neither model ever hears real or phone "
+             "audio while it is learning."),
+            ("Test, never retrain", "The same clips and the same code for "
+             "every system."),
+            ("Measure what they lose", "Not their best score."),
+            ("Explain the reason", "Not just who wins.")]):
+        st.card(s, Inches(.62 + i * 3.08), Inches(4.05), Inches(2.9),
+                Inches(1.65), lead=lead, body=body, lsize=14.5, bsize=12.5)
+    st.band(s, Inches(.62), Inches(5.95), Inches(12.1), Inches(.8),
+            "What matters here is the explanation, not a place on a leaderboard.",
+            size=14.5, bold=True)
+
+    # ═══ 3. HYPOTHESIS ════════════════════════════════════════════════════
+    s = P("Hypothesis", "Hypothesis", "What I predicted before running "
+          "anything",
+          "I wrote all three in the proposal, before I had a single result. "
+          "That is what makes them predictions and not hindsight.")
+    for i, (lead, body) in enumerate([
+            ("In the lab, the deep model wins easily",
+             "That is exactly what a lab test rewards."),
+            ("Both get much worse on real audio",
+             "Because both of them learn the lab's habits, not what a fake "
+             "voice really sounds like."),
+            ("A phone line hurts the high-pitch features most",
+             "A phone line throws away the high frequencies those features "
+             "depend on.")]):
+        st.numbered(s, Inches(.62), Inches(2.0 + i * 1.4), Inches(12.1),
+                    Inches(1.25), f"H{i + 1}", lead, body, badge="Yes",
+                    accent=st.ACCENT, badge_fill=st.GREEN)
+    st.band(s, Inches(.62), Inches(6.18), Inches(12.1), Inches(.64),
+            "All three turned out right — but none of them predicted that the "
+            "two approaches would swap places, and then swap back.",
+            size=14)
+
+    # ═══ 4. DATASET ═══════════════════════════════════════════════════════
+    s = P("Dataset", "Data", "Two public datasets, three kinds of test audio",
+          "We train on one dataset, then test on three kinds of audio — "
+          "each one a step further from the lab.")
+    st.grid(s, Inches(.62), Inches(2.0), Inches(12.1), Inches(2.6), [
+        ["Used for", "Dataset", "What is in it", "Clips"],
+        ["Training", "ASVspoof 2019",
+         "6 fake-voice tools the model is allowed to learn", "25,380"],
+        ["Tuning", "ASVspoof 2019",
+         "The same 6 tools — only used to pick settings", "24,844"],
+        ["Tier 1 — lab", "ASVspoof 2019",
+         "13 fake-voice tools the model has never heard", "71,237"],
+        ["Tier 2 — real world", "In-the-Wild",
+         "Real recordings, cloning tools nobody has listed", "31,779"],
+        ["Tier 3 — phone", "In-the-Wild, through a phone line",
+         "The same clips, sent down a phone line", "31,779"],
+    ], col_w=[Inches(2.5), Inches(3.2), Inches(5.1), Inches(1.3)],
+        size=13, head=12.5, left_cols=(1, 2))
+    st.card(s, Inches(.62), Inches(4.85), Inches(5.95), Inches(1.9),
+            eyebrow="The real/fake mix flips between the two datasets",
+            accent=st.GREEN,
+            body="ASVspoof is mostly fake: about 1 real clip for every 9 "
+                 "fake ones. In-the-Wild is the other way round, 1.7 real "
+                 "for every 1 fake.\n"
+                 "Our score looks at each group on its own, so this flip "
+                 "cannot change it.", bsize=12.5)
+    st.card(s, Inches(6.77), Inches(4.85), Inches(5.95), Inches(1.9),
+            eyebrow="How the phone line is made", accent=st.ORANGE,
+            body="In software, so only the channel changes: keep 300–3400 "
+                 "Hz, drop to 8 kHz, apply the standard G.711 phone codec, "
+                 "then back to 16 kHz.\n"
+                 "Everything above 4 kHz is gone — and that is where "
+                 "cloning leaves its traces.", bsize=12.5)
+
+    # ═══ 5. METHODOLOGY (1/2) ═════════════════════════════════════════════
+    s = P("Methodology", "Method", "The two methods we compare",
+          "The proposal set the split at 70% deep learning, 30% classical. "
+          "Both arms use the same training split and the same scoring "
+          "code.")
+    pw, _ = PIPELINE_IN
+    st._rounded(s, Inches((13.333 - pw) / 2 - .25), Inches(1.88),
+                Inches(pw + .5), Inches(3.42), st.CARD)
+    pic(s, "pipeline_deck.png", Inches((13.333 - pw) / 2), Inches(2.0),
+        w=Inches(pw))
+    st.card(s, Inches(.62), Inches(5.45), Inches(5.95), Inches(1.35),
+            eyebrow="Classical method — 30%", accent=st.ORANGE,
+            body="MFCC (mel-frequency cepstral coefficients) and CQCC "
+                 "(constant-Q cepstral coefficients), plus how fast each "
+                 "changes. Each clip becomes 120 numbers — 180 for "
+                 "CQCC-30 — read by a GMM "
+                 "(Gaussian mixture model) or an SVM (support vector "
+                 "machine).", bsize=12)
+    st.card(s, Inches(6.77), Inches(5.45), Inches(5.95), Inches(1.35),
+            eyebrow="Deep method — 70%", accent=st.PURPLE,
+            # "the whole model" overstated it: wav2vec2.py freezes the
+            # convolutional feature extractor (~4.2M of the 94.4M
+            # parameters) by default, which is standard practice.
+            body="wav2vec2-base: a speech model already trained on 960 "
+                 "hours of audio, with 94.4 million settings. We fine-tune "
+                 "the transformer with a small classifier on top, at a very "
+                 "low learning rate so the earlier training survives. The "
+                 "convolutional front end stays frozen, as is standard.",
+            bsize=12)
+
+    # ═══ 5. METHODOLOGY (2/2) ═════════════════════════════════════════════
+    s = P("Methodology", "Fairness", "How we kept the comparison fair",
+          "A comparison is only as good as what you hold constant. These are "
+          "the four things I fixed.")
+    for i, (lead, body) in enumerate([
+            ("The same clips for every system",
+             "71,237 then 31,779 then 31,779 — all ten systems see "
+             "exactly these."),
+            ("Trained once, never retrained",
+             "We measure the damage. We do not repair it."),
+            ("One score: Equal Error Rate, or EER",
+             "The point where both kinds of mistake happen equally "
+             "often. Lower is better."),
+            ("We test the gaps, we do not eyeball them",
+             "Paired tests, run on the same clips.")]):
+        st.card(s, Inches(.62 + i * 3.08), Inches(1.95), Inches(2.9),
+                Inches(1.5), lead=lead, body=body, lsize=14, bsize=12)
+    # The inversion histogram does in one picture what three sentences did
+    # badly: a score above 50% is not "weak", it is pointing the wrong way.
+    iw, ih = INVERSION_IN
+    st._rounded(s, Inches(.62), Inches(3.62), Inches(iw + .5),
+                Inches(ih + .45), st.CARD)
+    pic(s, "inversion_deck.png", Inches(.87), Inches(3.82), w=Inches(iw))
+    st.dark_card(s, Inches(8.42), Inches(3.62), Inches(4.3),
+                 Inches(ih + .45),
+                 eyebrow="Read the picture",
+                 lead="Above 50% is not just bad — it is backwards.",
+                 # The histogram is the single most extreme case in the
+                 # project, so it is named rather than left to stand in
+                 # silently for all eight. "At some point" also hid that
+                 # five of the eight only invert at Tier 3, which this
+                 # Tier 2 picture does not show.
+                 body="Blue = really a real voice. Orange = really a fake "
+                      "one.\n"
+                      "The orange hump sits on the “sounds real” side: the "
+                      "system is more confident about the fakes than about "
+                      "the real voices.\n"
+                      # Not disp(worst_itw): that spells it "CQCC-30 pooled
+                      # SVM", and POOLED is not defined until slide 10.
+                      # There is only one CQCC-30 SVM in the project, so
+                      # this names it unambiguously without the jargon.
+                      f"This is the worst case — a "
+                      f"{worst_itw['feature'][:4].upper()}-"
+                      f"{worst_itw['feature'][4:]} SVM on real-world audio. "
+                      f"{n_back} of our {n_sys} systems go "
+                      f"backwards on real audio or down a phone line.",
+                 lsize=16, bsize=12.5)
+
+    # ═══ 5. METHODOLOGY (3/3) ═════════════════════════════════════════════
+    s = P("Methodology", "Settings", "How the settings were chosen",
+          "Every setting was picked using the tuning set only, never a test "
+          "set. This is the whole GMM search, not just the winner.")
+    sw_w, sw_h = SWEEP_IN
+    st._rounded(s, Inches(.62), Inches(1.95), Inches(sw_w + .5),
+                Inches(sw_h + .45), st.CARD)
+    pic(s, "sweep_deck.png", Inches(.87), Inches(2.15), w=Inches(sw_w))
+    rx, rw = Inches(8.72), Inches(4.0)
+    st.card(s, rx, Inches(1.95), rw, Inches(1.25),
+            eyebrow="Picked on the tuning set", accent=st.GREEN,
+            body="The test tiers were scored once, right at the end. No "
+                 "test number ever chose a setting.", bsize=12.5)
+    st.card(s, rx, Inches(3.33), rw, Inches(1.35),
+            eyebrow="The curve is flat near the bottom", accent=st.BLUE,
+            body="Past 8 parts the score barely moves, so the result does "
+                 "not depend on getting that number exactly right.",
+            bsize=12.5)
+    st.card(s, rx, Inches(4.72), rw, Inches(1.42),
+            eyebrow="The SVM was chosen the same way", accent=st.ORANGE,
+            body="Its two settings were searched on the same tuning set — "
+                 "on a subsample, to keep the runtime down — and the "
+                 "winner was then refit on all of the training data.",
+            bsize=12.5)
+    st.band(s, Inches(.62), Inches(6.25), Inches(12.1), Inches(.62),
+            "Chosen: 8 parts for CQCC-20 and MFCC, 16 for CQCC-30.",
+            size=14, bold=True)
+
+    # ═══ 6. EXPERIMENTS (1/2) ═════════════════════════════════════════════
+    s = P("Experiments", "Experiments", "Everything we ran",
+          f"3 feature sets × 3 classical setups = 9 systems, plus wav2vec2 "
+          f"= {n_sys}. Every one of them was tested on all three tiers.")
+
+    def cell(model, feat):
+        return f"{g(model, feat)['tiers']['eval']['eer']:.2f}"
+
+    st.grid(s, Inches(.62), Inches(2.0), Inches(12.1), Inches(1.9), [
+        ["Setup", "MFCC", "CQCC-20", "CQCC-30", "What it is for"],
+        ["Pooled GMM", cell("pooled-GMM", "mfcc"),
+         cell("pooled-GMM", "cqcc20"), cell("pooled-GMM", "cqcc30"),
+         "The main setup the proposal asked for"],
+        ["Pooled SVM", cell("pooled-SVM", "mfcc"),
+         cell("pooled-SVM", "cqcc20"), cell("pooled-SVM", "cqcc30"),
+         "The same pooled numbers, a different classifier"],
+        ["Frame-level GMM", cell("frame-GMM", "mfcc"),
+         cell("frame-GMM", "cqcc20"), cell("frame-GMM", "cqcc30"),
+         "The official baseline recipe"],
+    ], col_w=[Inches(2.3), Inches(1.2), Inches(1.35), Inches(1.35),
+              Inches(5.9)], size=13, head=12.5, left_cols=(4,))
+    st.card(s, Inches(.62), Inches(4.15), Inches(5.95), Inches(1.5),
+            eyebrow="Two words used in every table ahead", accent=st.ACCENT,
+            body="POOLED — turn the whole clip into one fixed list: the "
+                 "average and the spread of each coefficient (120 numbers, "
+                 "180 for CQCC-30).\n"
+                 "FRAME-LEVEL — score every short slice on its own (10 ms "
+                 "for MFCC, 16 ms for CQCC), then average them. This is "
+                 "the official baseline recipe.",
+            bsize=12.5)
+    st.card(s, Inches(6.77), Inches(4.15), Inches(5.95), Inches(1.5),
+            eyebrow="Reading the table", accent=st.ACCENT,
+            body="These are Tier 1 (lab) scores, EER %. Every number is a "
+                 "system that was really trained and really scored.\n"
+                 "wav2vec2 reads raw audio, so it has no feature column "
+                 f"here. It scores {w2v['t1']:.2f}% on the same clips.",
+            bsize=12.5)
+    st.band(s, Inches(.62), Inches(5.9), Inches(12.1), Inches(.85),
+            "Nine classical systems, not one — so a result cannot be a "
+            "lucky setup.", size=14.5, bold=True)
+
+    # ═══ 6. EXPERIMENTS (2/2) ═════════════════════════════════════════════
+    s = P("Experiments", "Sanity checks", "Two checks on my own code",
+          "If the code is wrong, every number after it is wrong too. Both "
+          "checks were run before reporting anything.")
+    st.card(s, Inches(.62), Inches(1.95), Inches(5.95), Inches(3.5),
+            eyebrow="Check 1 — can I reproduce a published number?",
+            accent=st.ACCENT, body="")
+    vw, vh = VALIDATION_IN
+    pic(s, "validation_deck.png", Inches(.92), Inches(2.58), w=Inches(vw))
+    st._text(s, Inches(.92), Inches(4.78), Inches(5.35), Inches(.6),
+             [("Both land within 1.7 points of the official ASVspoof "
+               "baseline, so the code reproduces somebody else's published "
+               "number.", 12.5, False, st.INK2)], space=3)
+    st.card(s, Inches(6.77), Inches(1.95), Inches(5.95), Inches(3.5),
+            eyebrow="Check 2 — did 4-second clips make me look good?",
+            accent=st.ACCENT, body="")
+    st.grid(s, Inches(7.07), Inches(2.55), Inches(5.35), Inches(1.5), [
+        ["CQCC-30 frame-level GMM", "Tier 1 score", "vs published"],
+        ["4-second clips", f"{win['windowed_eer']:.2f}%",
+         f"{win['windowed_eer'] - win['published_eer']:+.2f}"],
+        ["Full-length clips", f"{win['fulllength_eer']:.2f}%",
+         f"{win['fulllength_eer'] - win['published_eer']:+.2f}"],
+    ], col_w=[Inches(2.55), Inches(1.5), Inches(1.3)], size=13, head=12)
+    st._text(s, Inches(7.07), Inches(4.3), Inches(5.35), Inches(1.0),
+             [(f"Both of mine beat the published number, so I checked why "
+               f"instead of assuming I was lucky.", 12.5, False, st.INK2),
+              (f"Cutting clips to 4 seconds actually COSTS "
+               f"{abs(win['windowed_eer'] - win['fulllength_eer']):.1f} "
+               f"points — it does not flatter me.", 12.5, False, st.INK2)],
+             space=5)
+    st.dark_card(s, Inches(.62), Inches(5.6), Inches(12.1), Inches(1.2),
+                 lead="Both checks were looking for a reason to distrust my "
+                      "own result.",
+                 body="The second one overturned a number I had already "
+                      "shown. That is exactly why it is worth running.",
+                 lsize=17, bsize=13)
+
+    # ═══ 7. RESULTS (1/3) ═════════════════════════════════════════════════
+    # The core pre-mid result: every system, in the lab and then on real
+    # audio. Tier 3 arrives on the next slide so the first jump has the
+    # room it needs.
+    # One picture instead of a forty-number table. Each line starts at the
+    # lab score and ends at the real-world score, so "every system gets
+    # worse, and the order changes" is read rather than explained. The
+    # table is still in the long deck for a question about an exact value.
+    s = P("Results", "Results", "Every system gets worse outside the lab",
+          "One line per system: it starts at the lab score and ends at the "
+          "real-world score. Lower is better, so shorter is better.")
+    dw, dh = DUMBBELL_IN
+    st._rounded(s, Inches(.62), Inches(1.9), Inches(12.1),
+                Inches(dh + .42), st.CARD)
+    pic(s, "dumbbell_deck.png", Inches((13.333 - dw) / 2), Inches(2.06),
+        w=Inches(dw))
+    st.band(s, Inches(.62), Inches(6.08), Inches(12.1), Inches(.75),
+            f"The best classical system in the lab ({best1['t1']:.1f}%) is "
+            f"close to "
+            f"useless on real audio ({best1['t2']:.1f}%). The order is not "
+            f"the same twice.", size=14.5, bold=True)
+
+    # ═══ 7. RESULTS (2/3) ═════════════════════════════════════════════════
+    s = P("Results", "Results", "The main finding — the order flips twice",
+          "One line per system, across all three tiers. Doing well in the "
+          "lab does not predict either of the other two.")
+    tw, _ = THREE_TIERS_IN
+    st._rounded(s, Inches((13.333 - tw) / 2 - .22), Inches(1.9),
+                Inches(tw + .44), Inches(3.72), st.CARD)
+    pic(s, "three_tiers_deck.png", Inches((13.333 - tw) / 2), Inches(2.0),
+        w=Inches(tw))
+    st.grid(s, Inches(.62), Inches(5.8), Inches(7.6), Inches(1.0), [
+        ["Test", "Deep model", "Best classical", "Who wins"],
+        ["Tier 1 — lab", f"{w2v['t1']:.2f}%", f"{best1['t1']:.2f}%",
+         f"Deep, by {best1['t1'] / w2v['t1']:.0f}×"],
+        ["Tier 2 — real world", f"{w2v['t2']:.2f}%", f"{best2['t2']:.2f}%",
+         f"Classical, by {w2v['t2'] - best2['t2']:.1f}"],
+        ["Tier 3 — phone", f"{w2v['t3']:.2f}%", f"{best3['t3']:.2f}%",
+         "Deep again"],
+    ], col_w=[Inches(2.2), Inches(1.6), Inches(1.9), Inches(1.9)],
+        size=12.5, head=12, left_cols=(3,))
+    st.dark_card(s, Inches(8.45), Inches(5.72), Inches(4.27), Inches(1.12),
+                 lead="One test cannot tell you what to deploy.",
+                 body="Best in the lab predicted neither other test.",
+                 lsize=14.5, bsize=12)
+
+    # ═══ 7. RESULTS (3/3) ═════════════════════════════════════════════
+    # The proposal promised EER *plus* per-class precision, recall, F1 and
+    # accuracy. EER alone is one number at one operating point; an examiner
+    # is entitled to ask what the system actually does to each class.
+    s = P("Results", "Results", "The full scoreboard, not just one number",
+          "Accuracy and F1 at each system's own equal-error threshold. "
+          "Two headline systems, all three tiers.")
+    def mrow(name, r, tier):
+        t = r["tiers"][tier]
+        return [name, f"{t['eer']:.2f}", f"{100 * t['accuracy']:.1f}",
+                f"{t['bonafide']['f1']:.3f}", f"{t['spoof']['f1']:.3f}"]
+
+    cq20g = g("pooled-GMM", "cqcc20")
+    rows = [["System and test", "EER %", "Accuracy %", "F1 real", "F1 fake"]]
+    for tier, lab in (("eval", "lab"), ("itw", "real world"),
+                      ("itwtel", "phone")):
+        rows.append(mrow(f"wav2vec2 — {lab}", mod, tier))
+    for tier, lab in (("eval", "lab"), ("itw", "real world"),
+                      ("itwtel", "phone")):
+        rows.append(mrow(f"CQCC-20 pooled GMM — {lab}", cq20g, tier))
+    st.grid(s, Inches(.62), Inches(1.95), Inches(6.5), Inches(2.9), rows,
+            col_w=[Inches(2.5), Inches(1.0), Inches(1.2), Inches(.9),
+                   Inches(.9)], size=11.5, head=11)
+    st._text(s, Inches(.62), Inches(4.95), Inches(6.5), Inches(1.1),
+             [("F1 is given per class because the real/fake mix differs "
+               "between the datasets — one averaged F1 would hide that.",
+               12, False, st.INK2),
+              # Said plainly rather than left for someone to notice: the
+              # threshold is each tier's own equal-error point, so accuracy
+              # and F1 are read at an oracle operating point.
+              ("Thresholds come from each tier itself, so accuracy and F1 "
+               "are an optimistic upper bound. Only EER is threshold-free.",
+               12, False, st.INK2)], space=6)
+    cw, ch = CONFUSION_IN
+    st.card(s, Inches(7.4), Inches(1.95), Inches(5.32), Inches(3.5),
+            eyebrow="Where wav2vec2's mistakes go", accent=st.PURPLE,
+            body="")
+    pic(s, "confusion_deck.png", Inches(7.55), Inches(2.58), w=Inches(5.02))
+    st._text(s, Inches(7.7), Inches(4.75), Inches(4.8), Inches(.6),
+             [("Each row adds to 100%. The errors stay almost perfectly "
+               "balanced between the two classes — that is what EER "
+               "measures.", 12, False, st.INK2)], space=3)
+    st.band(s, Inches(.62), Inches(5.95), Inches(12.1), Inches(.88),
+            "Accuracy falls from 99.4% to 71.6% for the same model on the "
+            "same task. Every metric tells the same story as the EER.",
+            size=14.5, bold=True)
+
+    # ═══ 8. CHALLENGES ════════════════════════════════════════════════════
+    s = P("Challenges", "Challenges", "Problems we hit, and how we fixed them",
+          "Each one of these changed the code. The last column is the proof "
+          "the fix actually worked.")
+    # Four rows, not five. The CQCC one -- a plain constant-Q transform needs
+    # 8.83 s of audio at 96 bins/octave and the clips are 4 s -- cannot be
+    # defended without explaining time/frequency resolution, so it stays in
+    # the report and the backup deck where it can be read rather than
+    # performed. Each row below is answerable in one spoken sentence.
+    st.grid(s, Inches(.62), Inches(2.05), Inches(12.1), Inches(2.9), [
+        ["Problem", "Fix", "Proof it worked"],
+        ["The official download server was far too slow",
+         "Used a mirror, then checked every file against the official list",
+         "0 mismatches in 121,461 clips"],
+        ["The phone-line step was being skipped, with no error",
+         "Removed the shortcut that bypassed the audio loading",
+         "Tier 3 audio now differs on 100% of clips"],
+        ["The official baseline recipe did not fit our setup",
+         "Ran it the official way for the check, and our way for the "
+         "proposal",
+         "Reported both — 8.97% the official way, 12.63% ours"],
+        ["Loading the test audio used 4.4 GB of memory",
+         "Load only the clips we actually need",
+         "Now runs inside 16 GB"],
+    ], col_w=[Inches(4.4), Inches(4.5), Inches(3.2)], size=13, head=12.5,
+        left_cols=(1, 2))
+    st.dark_card(s, Inches(.62), Inches(5.2), Inches(12.1), Inches(1.6),
+                 eyebrow="Row 2 is the one worth talking about",
+                 lead="Skipped code gives no error — it just returns a "
+                      "believable number.",
+                 body="We only caught it because Tier 3 came back exactly "
+                      "equal to Tier 2. Two separate runs agreeing to four "
+                      "decimal places is a bug, not a result.",
+                 lsize=16, bsize=12.5)
+
+    # ═══ 9. CONCLUSION (1/3) ══════════════════════════════════════════════
+    s = P("Conclusion", "Why", "Why the scores fall outside the lab",
+          "This gap has a name — domain shift. The proposal asked me to "
+          "explain where it comes from, so I ran two separate checks.")
+    st.card(s, Inches(.62), Inches(2.0), Inches(5.95), Inches(3.5),
+            eyebrow="Check 1 — take parts of the features away",
+            accent=st.ORANGE, body="")
+    st.grid(s, Inches(.92), Inches(2.62), Inches(5.35), Inches(1.5), [
+        ["What we kept", "Tier 1", "Tier 2", "Tier 3"],
+        ["Everything (120 numbers)",
+         f"{cq20['full (static + d1 + d2, mean + std)']['eval']:.1f}",
+         f"{full_t2:.1f}", f"{full_t3:.1f}"],
+        ["The average only",
+         f"{cq20['mean only (no std)']['eval']:.1f}",
+         f"{mean_t2:.1f}",
+         f"{cq20['mean only (no std)']['itwtel']:.1f}"],
+        ["Rates of change only",
+         f"{cq20['deltas only (no static)']['eval']:.1f}",
+         f"{cq20['deltas only (no static)']['itw']:.1f}",
+         f"{delta_t3:.1f}"],
+    ], col_w=[Inches(2.45), Inches(.97), Inches(.97), Inches(.96)],
+        size=12, head=11.5)
+    st._text(s, Inches(.92), Inches(4.28), Inches(5.35), Inches(1.1),
+             [(f"Drop the spread: the lab moves {mean_t1 - full_t1:.1f} "
+               f"points, but real audio gets {mean_t2 - full_t2:.1f} points "
+               f"worse.", 12.5, False, st.INK2),
+              (f"On a phone line the opposite helps: keeping only the rates "
+               f"of change takes Tier 3 from {full_t3:.1f}% to "
+               f"{delta_t3:.1f}%.", 12.5, False, st.INK2)], space=5)
+    st.card(s, Inches(6.77), Inches(2.0), Inches(5.95), Inches(3.5),
+            eyebrow="Check 2 — look inside the deep model",
+            accent=st.PURPLE, body="")
+    st._text(s, Inches(7.07), Inches(2.55), Inches(5.35), Inches(.3),
+             [("A map of what the model hears. Blue = real, orange = fake.",
+               12, False, st.INK2)], space=0)
+    for i, labl in enumerate(("Tier 1 — lab", "Tier 2 — real world",
+                              "Tier 3 — phone")):
+        st._text(s, Inches(7.1 + i * 1.78), Inches(2.92), Inches(1.74),
+                 Inches(.26), [(labl, 10.5, True, st.INK2)],
+                 align=2, space=0)
+    pic(s, "tsne_deck.png", Inches(7.07), Inches(3.2),
+        w=Inches(TSNE_IN[0]))
+    st._text(s, Inches(7.07), Inches(5.1), Inches(5.35), Inches(.5),
+             [("Two clean groups in the lab. Outside it the boundary "
+               "blurs — they overlap far more, and the error rate climbs.",
+               12.5, False,
+               st.INK2)], space=0)
+    st.band(s, Inches(.62), Inches(5.72), Inches(12.1), Inches(1.0),
+            "Both checks point the same way: the problem is in what the "
+            "model learned to hear, not in the classifier on top of it.",
+            size=15, bold=True)
+
+    # ═══ 9. CONCLUSION (2/3) ══════════════════════════════════════════════
+    s = P("Conclusion", "Conclusion", "What this project shows",
+          "Everything promised in the proposal is finished. Three claims, "
+          "and each one goes only as far as the evidence does.")
+    for i, (lead, body, col) in enumerate([
+            ("Which method is better depends on the audio",
+             # Scoped precisely: analysis.run_mcnemar(top=6) tests 15 pairs
+             # per tier at Tiers 2 and 3 only. "All 30 comparisons" without
+             # that scope implies every pair at every tier was tested.
+             f"On the two real-audio tiers I ran a paired test over the six "
+             f"strongest systems. All {sig} of those {tot} comparisons were "
+             f"real differences, not noise.", st.GREEN),
+            ("We can explain why, not just that it happens",
+             "The parts of the features that look least useful in the lab "
+             "are the ones that survive outside it.", st.BLUE),
+            ("None of these systems is ready for a real phone line",
+             f"The best score there is {w2v['t3']:.2f}% — about one mistake "
+             f"in every 3.5 calls.", st.RED)]):
+        st.card(s, Inches(.62 + i * 4.07), Inches(2.0), Inches(3.9),
+                Inches(2.15), eyebrow=["Shown", "Explained",
+                                      "Measured"][i], accent=col,
+                lead=lead, body=body, lsize=16, bsize=13)
+    st.dark_card(s, Inches(.62), Inches(4.5), Inches(12.1), Inches(1.62),
+                 eyebrow="The contribution",
+                 lead="Not a better detector — evidence that one benchmark "
+                      "cannot tell you what to use.",
+                 body="A system can be twelve times better in the lab and "
+                      "still lose on real audio. The only way to know is to "
+                      "test on the audio you actually care about.",
+                 lsize=18)
+
+    # ═══ 9. CONCLUSION (3/3) ══════════════════════════════════════════════
+    s = st.dark_page(prs)
+    order.append("Conclusion")
+    st.mark(s, "C")
+    st._text(s, Inches(.75), Inches(2.4), Inches(11.8), Inches(1.0),
+             [("Thank you", 44, True, st.WHITE)], space=0)
+    st._text(s, Inches(.75), Inches(3.6), Inches(11.8), Inches(1.4),
+             [("The question I started with was not which model scores "
+               "higher on a test set,", 16, False, st.PALE),
+              ("but whether either one is ready for how this fraud really "
+               "happens. The answer is no —", 16, False, st.PALE),
+              (f"and the useful part is knowing why.", 16, False, st.PALE)],
+             space=6)
+    rule = s.shapes.add_shape(1, 0, Inches(5.95), st.W, Inches(.05))
+    rule.fill.solid(); rule.fill.fore_color.rgb = st.ACCENT
+    rule.line.fill.background(); rule.shadow.inherit = False
+    st._text(s, Inches(.75), Inches(6.3), Inches(11.8), Inches(.8),
+             [("Nityanand Gupta  ·  2024101147  ·  CS7.403 Statistical "
+               "Methods in AI", 12.5, False, st.PALE),
+              # Nothing here advertises backup material. Telling a room that
+              # "every attack and all the statistics are in the backup
+              # slides" is an invitation to go and look at them, which hands
+              # the questioning to the deepest material in the project
+              # rather than the part that was just presented.
+              ("Questions welcome.", 12.5, False, st.PALE)], space=4)
 
     # ---- audit the deck against the brief before saving ------------------
     counts = {}
@@ -757,8 +705,7 @@ def build():
                          + "\n  ".join(problems))
 
     prs.save(OUT)
-    total = len(prs.slides.__iter__.__self__._sldIdLst)
-    print(f"deck -> {OUT}  ({total} slides)")
+    print(f"deck -> {OUT}  ({len(prs.slides._sldIdLst)} slides)")
     print(f"  title + {len(order)} content slides across "
           f"{len(SECTIONS)} sections")
     for name in SECTIONS:

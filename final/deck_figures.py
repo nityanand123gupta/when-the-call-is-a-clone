@@ -34,7 +34,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "supporting_material"))
 
 from build_figures import (                                     # noqa: E402
-    load, COLOR, SHORT, FIGS, RESULTS,
+    load, name_of, COLOR, SHORT, FIGS, RESULTS,
     INK, INK2, MUTED, GRID, CRIT, S4)
 
 # the t-SNE scatter colours, as src/tsne_embeddings.py defines them
@@ -46,6 +46,11 @@ S_BONA, S_SPOOF = "#2a78d6", "#eb6834"
 THREE_TIERS_IN = (10.0, 3.5)
 TSNE_IN = (5.3, 1.78)
 PIPELINE_IN = (8.3, 8.3 * 4.4 / 12)      # keeps the drawing's own aspect
+DUMBBELL_IN = (11.5, 3.7)
+SWEEP_IN = (7.4, 3.35)
+INVERSION_IN = (7.1, 2.75)
+VALIDATION_IN = (5.3, 2.15)
+CONFUSION_IN = (6.3, 2.25)
 
 # The slide background is white. SURFACE (#fcfcfb) is the shared figures'
 # warm off-white, which on a page is invisible and on a slide draws a faint
@@ -94,9 +99,8 @@ def fig_three_tiers_deck(rows):
         seen.add(fam)
 
     ax.set_xticks(x)
-    ax.set_xticklabels(["Tier 1\nlab benchmark",
-                        "Tier 2\nreal-world audio",
-                        "Tier 3\n+ telephone channel"], fontsize=12)
+    ax.set_xticklabels(["Tier 1\nlab", "Tier 2\nreal world",
+                        "Tier 3\nphone line"], fontsize=12)
     ax.set_xlim(-0.08, 2.08)
     ax.set_ylim(-4, 95)
     ax.set_ylabel("Equal Error Rate (%)\nlower is better", fontsize=11.5,
@@ -185,14 +189,19 @@ def fig_pipeline_deck():
 
     box(.2, 1.5, 2.0, 1.4, "INPUT", "ASVspoof 2019 LA\n25,380 clips\nA01–A06",
         "#eef2f7", BASELINE)
-    box(3.0, 2.5, 2.6, 1.6, "MODERN — 70%",
+    box(3.0, 2.5, 2.6, 1.6, "DEEP — 70%",
         "wav2vec2-base\n94.4M params\nfine-tuned", "#ece9f7", S4)
+    # "MFCC + CQCC" read as though the two feature sets were concatenated.
+    # They are three separate systems; nothing is ever combined.
     box(3.0, .3, 2.6, 1.6, "CLASSICAL — 30%",
-        "MFCC + CQCC\nGMM / SVM", "#fdeee7", S2)
-    box(6.4, 1.3, 2.6, 1.9, "EVALUATION TIERS",
-        "1  in-domain\n2  In-the-Wild\n3  telephony codec", "#e9f6f0", S3)
+        "MFCC or CQCC\nGMM / SVM", "#fdeee7", S2)
+    # Plain words, matching the slides: the diagram used to say "in-domain",
+    # "telephony codec" and "generalisation verdict", none of which appear
+    # anywhere else in this deck any more.
+    box(6.4, 1.3, 2.6, 1.9, "THREE TESTS",
+        "1  lab\n2  real world\n3  phone line", "#e9f6f0", S3)
     box(9.8, 1.5, 2.0, 1.4, "OUTPUT",
-        "real / cloned\n+ generalisation\nverdict", "#eef2f7", BASELINE)
+        "real or fake\n+ how much\nit drops", "#eef2f7", BASELINE)
 
     arrow(2.2, 2.2, 3.0, 3.1); arrow(2.2, 2.0, 3.0, 1.1)
     arrow(5.6, 3.1, 6.4, 2.6); arrow(5.6, 1.1, 6.4, 1.9)
@@ -209,10 +218,262 @@ def fig_pipeline_deck():
     return out
 
 
+def fig_dumbbell_deck(rows):
+    """Every system's jump from the lab to real audio, in one picture.
+
+    This replaces the ten-row results table on the slide. The table is still
+    in the long deck; for a room, a line that starts short and ends long is
+    read instantly and a grid of thirty numbers is not.
+    """
+    d = sorted(rows, key=lambda r: r["t2"])
+    fig, ax = plt.subplots(figsize=DUMBBELL_IN)
+    ax.axvline(50, color=CRIT, ls="--", lw=1.8, zorder=1)
+    ax.text(51.2, len(d) - .3, "50% = random guessing", color=CRIT,
+            fontsize=11, fontweight="bold", va="top")
+    for i, r in enumerate(d):
+        c = COLOR[r["model"]]
+        ax.plot([r["t1"], r["t2"]], [i, i], color=c, lw=3.0, alpha=.6,
+                solid_capstyle="round", zorder=2)
+        # No Tier 3 marker. The slide's caption is "it starts at the lab
+        # score and ends at the real-world score, so shorter is better" --
+        # and for the two pooled SVMs the Tier 3 diamond sits far to the
+        # LEFT of Tier 2, so the longest lines belonged to the systems with
+        # the best Tier 3 scores. The picture contradicted its own caption.
+        # Tier 3 arrives on the next slide, where the whole trajectory is
+        # the point.
+        ax.scatter([r["t1"]], [i], s=74, facecolor=PAPER, edgecolor=c,
+                   lw=2.2, zorder=3)
+        ax.scatter([r["t2"]], [i], s=80, color=c, zorder=3)
+        ax.annotate(f"{r['t1']:.1f}", (r["t1"], i), xytext=(-9, 0),
+                    textcoords="offset points", ha="right", va="center",
+                    fontsize=10, color=INK2)
+        # Keep every Tier-2 label on its own side of the 50% line: a bold
+        # "47.9" drawn to the RIGHT of its marker lands entirely right of
+        # the dashed line and reads as "worse than guessing" -- the opposite
+        # of what the number says.
+        flip = 44 <= r["t2"] < 50
+        ax.annotate(f"{r['t2']:.1f}%", (r["t2"], i),
+                    xytext=(-12 if flip else 12, 0),
+                    textcoords="offset points",
+                    ha="right" if flip else "left", va="center",
+                    fontsize=11, fontweight="bold", color=INK)
+    ax.set_yticks(range(len(d)))
+    # disp() spells the features the way every slide and table does
+    # (CQCC-20, not cqcc20), so the picture and the words agree.
+    from make_deck import disp
+    ax.set_yticklabels([disp(r) for r in d], fontsize=11)
+    ax.set_xlim(-7, 106); ax.set_ylim(-.7, len(d) - .25)
+    ax.set_xlabel("Equal Error Rate (%)        ○ Tier 1 lab        "
+                  "● Tier 2 real world", fontsize=11.5, color=INK2)
+    ax.grid(axis="x", color=GRID, lw=.9); ax.set_axisbelow(True)
+    for sp in ("top", "right", "left"):
+        ax.spines[sp].set_visible(False)
+    ax.tick_params(colors=MUTED, length=0, labelsize=10.5)
+    for t in ax.get_yticklabels():
+        t.set_color(INK)
+    fig.tight_layout()
+    out = FIGS / "dumbbell_deck.png"
+    fig.savefig(out, dpi=220, facecolor=PAPER)
+    plt.close(fig)
+    return out
+
+
+def fig_sweep_deck():
+    """How the GMM setting was chosen: the whole curve, not just the winner.
+
+    Only the GMM panel. The shared figure also carries the SVM grid, but
+    that one needs a caveat spoken aloud -- its cells are selection scores
+    from a subsample, not the final dev figure -- and a slide that needs a
+    caveat to avoid being wrong is a slide that invites the wrong question.
+    The SVM's settings were chosen the same way and the slide says so.
+    """
+    sw = RESULTS / "hyperparam_sweep.json"
+    if not sw.exists():
+        return None
+    import json
+    d = json.load(open(sw))
+    fig, ax = plt.subplots(figsize=SWEEP_IN)
+    ks = None
+    for kind, col, labl in (("cqcc20", "#2a78d6", "CQCC-20"),
+                            ("cqcc30", "#eb6834", "CQCC-30"),
+                            ("mfcc", "#1baf7a", "MFCC")):
+        pts = d["pooled_gmm"][kind]["points"]
+        ks = [p["n_components"] for p in pts]
+        ax.plot(ks, [p["dev_eer"] for p in pts], "-o", color=col, lw=2.4,
+                ms=7, label=labl)
+        b = d["pooled_gmm"][kind]["best"]
+        ax.scatter([b["n_components"]], [b["dev_eer"]], s=260, zorder=5,
+                   facecolor="none", edgecolor=col, lw=2.6)
+    ax.set_xscale("log", base=2)
+    ax.set_xticks(ks); ax.set_xticklabels([str(k) for k in ks])
+    ax.set_xlabel("Number of parts in the GMM", fontsize=12, color=INK2)
+    ax.set_ylabel("Score on the tuning set (%)\nlower is better",
+                  fontsize=11.5, color=INK2)
+    ax.grid(color=GRID, lw=.9); ax.set_axisbelow(True)
+    for sp in ("top", "right"):
+        ax.spines[sp].set_visible(False)
+    ax.tick_params(colors=MUTED, labelsize=11)
+    # centre right: every curve is low or flat there, so the box sits
+    # in empty space instead of over the MFCC line
+    ax.legend(frameon=False, fontsize=11.5, loc="center right")
+    # Bottom left: every curve starts high on the left, so this corner is
+    # the only empty one. Under the legend it collided with it.
+    ax.annotate("ringed = the setting we chose", xy=(.02, .04),
+                xycoords="axes fraction", ha="left", fontsize=11,
+                color=MUTED)
+    fig.tight_layout()
+    out = FIGS / "sweep_deck.png"
+    fig.savefig(out, dpi=220, facecolor=PAPER)
+    plt.close(fig)
+    return out
+
+
+def fig_inversion_deck(cls):
+    """What a score above 50% actually looks like.
+
+    The single most useful picture in the deck for an audience meeting the
+    idea cold: two humps, and the fake one sits on the "sounds real" side.
+    """
+    from config import BONAFIDE, SPOOF
+    from data import InTheWild
+    tag = {"frame-GMM": "framegmm", "pooled-GMM": "pooledgmm",
+           "pooled-SVM": "pooledsvm"}
+    worst = max(cls, key=lambda r: r["tiers"]["itw"]["eer"])
+    f = RESULTS / f"scores_{tag[worst['model']]}_{worst['feature']}_itw.npy"
+    if not f.exists():
+        return None
+    sc = np.load(f)
+    y = InTheWild().labels
+    mb, ms = sc[y == BONAFIDE].mean(), sc[y == SPOOF].mean()
+
+    fig, ax = plt.subplots(figsize=INVERSION_IN)
+    bins = np.linspace(*np.percentile(sc, [.5, 99.5]), 60)
+    # No in-figure legend: at this size the only free corner is the one the
+    # red headline needs. The slide names the two colours instead.
+    ax.hist(sc[y == BONAFIDE], bins=bins, alpha=.75, lw=0, color="#2a78d6")
+    ax.hist(sc[y == SPOOF], bins=bins, alpha=.75, lw=0, color="#eb6834")
+    ax.axvline(mb, color="#2a78d6", ls="--", lw=1.8)
+    ax.axvline(ms, color="#eb6834", ls="--", lw=1.8)
+    top = ax.get_ylim()[1]
+    ax.annotate("", xy=(ms, top * .84), xytext=(mb, top * .84),
+                arrowprops=dict(arrowstyle="<->", color=CRIT, lw=2.0))
+    ax.text((mb + ms) / 2, top * .94, "the fakes score HIGHER on "
+            "“sounds real”", ha="center", va="bottom",
+            fontsize=12, color=CRIT, fontweight="bold")
+    ax.set_ylim(0, top * 1.2)
+    ax.set_xlabel("what the system thinks   →   higher = "
+                  "“this is a real voice”", fontsize=11.5,
+                  color=INK2)
+    ax.set_yticks([])
+    ax.grid(axis="y", color=GRID, lw=.9); ax.set_axisbelow(True)
+    for sp in ("top", "right", "left"):
+        ax.spines[sp].set_visible(False)
+    ax.tick_params(colors=MUTED, labelsize=11)
+    fig.tight_layout()
+    out = FIGS / "inversion_deck.png"
+    fig.savefig(out, dpi=220, facecolor=PAPER)
+    plt.close(fig)
+    return out
+
+
+def fig_validation_deck(cls):
+    """Our two baseline systems against the published number."""
+    base = [r for r in cls if r.get("published_eer")]
+    if not base:
+        return None
+    base.sort(key=lambda r: -r["tiers"]["eval"]["eer"])
+    pub = base[0]["published_eer"]
+    fig, ax = plt.subplots(figsize=VALIDATION_IN)
+    ys = np.arange(len(base), dtype=float)[::-1]
+    ax.axvline(pub, color="#10233d", ls="--", lw=1.8, zorder=4)
+    ax.text(pub - .22, len(base) - .34, f"published  {pub:.2f}%",
+            ha="right", va="center", fontsize=10.5, fontweight="bold",
+            color="#10233d", zorder=5)
+    for y, r in zip(ys, base):
+        v = r["tiers"]["eval"]["eer"]
+        ax.barh(y, v, height=.44, color="#2a78d6", alpha=.92, lw=0, zorder=3)
+        ax.text(v - .28, y, f"{v:.2f}%", ha="right", va="center",
+                fontsize=11.5, fontweight="bold", color="#ffffff", zorder=5)
+        gap = f"{v - pub:+.2f}".replace("-", "−")
+        ax.text(pub + .28, y + .34, gap, ha="left", va="center",
+                fontsize=11, fontweight="bold", color="#1baf7a", zorder=5)
+    ax.set_yticks(ys)
+    # Name the system, not just the feature set: there are three systems per
+    # feature set, so "CQCC-20 = 7.91%" alone is ambiguous.
+    ax.set_yticklabels([f"{r['feature'][:4].upper()}-{r['feature'][4:]}\n"
+                        "frame-GMM" for r in base], fontsize=10.5)
+    ax.set_ylim(-.5, len(base) - .15)
+    ax.set_xlim(0, pub * 1.38)
+    ax.set_xlabel("Tier 1 score (%)  —  lower is better", fontsize=11,
+                  color=INK2)
+    ax.grid(axis="x", color=GRID, lw=.9); ax.set_axisbelow(True)
+    for sp in ("top", "right", "left"):
+        ax.spines[sp].set_visible(False)
+    ax.tick_params(colors=MUTED, labelsize=10.5, length=0)
+    for t in ax.get_yticklabels():
+        t.set_color(INK)
+    fig.tight_layout()
+    out = FIGS / "validation_deck.png"
+    fig.savefig(out, dpi=220, facecolor=PAPER)
+    plt.close(fig)
+    return out
+
+
+def fig_confusion_deck():
+    """wav2vec2's confusion matrix at each tier, from the saved scores.
+
+    Counts are recomputed from scores_w2v2_*.npy at each tier's own
+    equal-error threshold, not reconstructed from the rounded precision and
+    recall in the JSON -- a reconstruction would be a derived number
+    presented as a measured one.
+    """
+    from build_figures import _scores, _labels
+    import sys as _sys
+    _sys.path.insert(0, str(RESULTS.parent / "src"))
+    from metrics import compute_eer
+
+    tiers = [("eval", "Tier 1 — lab"), ("itw", "Tier 2 — real world"),
+             ("itwtel", "Tier 3 — phone")]
+    row = dict(model="wav2vec2", feature="wav2vec2")
+    fig, axes = plt.subplots(1, 3, figsize=CONFUSION_IN)
+    for ax, (tier, title) in zip(axes, tiers):
+        s = _scores(row, tier)
+        lab = _labels(tier) if tier != "itwtel" else _labels("itw")
+        if s is None:
+            plt.close(fig)
+            return None
+        _, thr = compute_eer(s, lab)
+        pred = np.where(s >= thr, 0, 1)
+        cm = np.array([[int(((pred == p) & (lab == a)).sum())
+                        for p in (0, 1)] for a in (0, 1)], dtype=float)
+        pct = 100 * cm / cm.sum(axis=1, keepdims=True)
+        ax.imshow(pct, cmap="Blues", vmin=0, vmax=100)
+        for i in range(2):
+            for j in range(2):
+                ax.text(j, i, f"{pct[i, j]:.1f}%", ha="center", va="center",
+                        fontsize=11.5, fontweight="bold",
+                        color="#ffffff" if pct[i, j] > 55 else INK)
+        ax.set_xticks([0, 1]); ax.set_yticks([0, 1])
+        ax.set_xticklabels(["said\nreal", "said\nfake"], fontsize=10.5)
+        ax.set_yticklabels(["is real", "is fake"], fontsize=10.5)
+        ax.set_title(title, fontsize=11.5, color=INK, pad=8)
+        ax.tick_params(colors=MUTED, length=0)
+        for sp in ax.spines.values():
+            sp.set_visible(False)
+    fig.tight_layout()
+    out = FIGS / "confusion_deck.png"
+    fig.savefig(out, dpi=220, facecolor=PAPER)
+    plt.close(fig)
+    return out
+
+
 def build_deck_figures():
-    """Regenerate all three, so the deck can never ship a stale variant."""
-    _, _, rows = load()
-    made = [fig_three_tiers_deck(rows), fig_tsne_deck(), fig_pipeline_deck()]
+    """Regenerate every variant, so the deck can never ship a stale one."""
+    cls, _, rows = load()
+    made = [fig_three_tiers_deck(rows), fig_tsne_deck(), fig_pipeline_deck(),
+            fig_dumbbell_deck(rows), fig_sweep_deck(),
+            fig_inversion_deck(cls), fig_validation_deck(cls),
+            fig_confusion_deck()]
     return [p for p in made if p]
 
 
