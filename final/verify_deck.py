@@ -17,6 +17,7 @@ Anything else is reported and the script exits non-zero.
 import sys
 import json
 import re
+import hashlib
 from pathlib import Path
 
 from pptx import Presentation
@@ -25,6 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent
 RESULTS = ROOT / "voice_deepfake_detection" / "results"
 HERE = Path(__file__).resolve().parent
 DECKS = [HERE / "Final_Presentation.pptx", HERE / "Detailed_Deck.pptx"]
+LOCK = HERE / "deck.lock.json"
 
 # Literals that are not derived from results/*.json, each with its source.
 # A number may only be here if a human has checked it against that source.
@@ -351,9 +353,72 @@ def check(DECK, known):
     return rc
 
 
+def fingerprint(DECK):
+    """A content fingerprint of one deck: slide count, section ribbons, and
+    a hash of every slide's text. Figures are covered by the slide that
+    names them, and by the figure builder being deterministic.
+
+    Deliberately ignores formatting: this locks what the deck SAYS, which is
+    what must not change silently after the deck is final.
+    """
+    prs = Presentation(DECK)
+    per_slide, sections = [], []
+    for s in prs.slides:
+        parts = []
+        for sh in s.shapes:
+            if sh.has_text_frame:
+                parts.append(sh.text_frame.text)
+            elif getattr(sh, "has_table", False):
+                parts += [c.text for r in sh.table.rows for c in r.cells]
+        text = "\n".join(parts)
+        per_slide.append(hashlib.sha256(text.encode()).hexdigest()[:16])
+        if parts and parts[0].strip():
+            sections.append(parts[0].strip())
+    return {"slides": len(per_slide),
+            "sections": sections,
+            "per_slide": per_slide,
+            "sha256": hashlib.sha256("".join(per_slide).encode()).hexdigest()}
+
+
+def check_lock(relock=False):
+    """Compare both decks against deck.lock.json."""
+    current = {d.name: fingerprint(d) for d in DECKS if d.exists()}
+    if relock or not LOCK.exists():
+        LOCK.write_text(json.dumps(current, indent=2) + "\n",
+                        encoding="utf-8")
+        print(f"LOCKED: wrote {LOCK.name}")
+        for name, fp in current.items():
+            print(f"  {name}: {fp['slides']} slides, {fp['sha256'][:12]}")
+        return 0
+    locked = json.loads(LOCK.read_text(encoding="utf-8"))
+    rc = 0
+    for name, fp in current.items():
+        want = locked.get(name)
+        if want is None:
+            print(f"{name}: NOT IN LOCK — run with --relock to add it")
+            rc = 1
+        elif want["sha256"] == fp["sha256"]:
+            print(f"{name}: matches the lock ({fp['slides']} slides, "
+                  f"{fp['sha256'][:12]})")
+        else:
+            rc = 1
+            print(f"{name}: CHANGED SINCE THE LOCK")
+            if want["slides"] != fp["slides"]:
+                print(f"  slide count {want['slides']} -> {fp['slides']}")
+            for i, (a, b) in enumerate(zip(want["per_slide"],
+                                           fp["per_slide"]), 1):
+                if a != b:
+                    print(f"  slide {i} text changed")
+            print("  If this was intended, re-lock with: "
+                  "python final/verify_deck.py --relock")
+    return rc
+
+
 def main():
     known = facts()
-    return max(check(d, known) for d in DECKS if d.exists())
+    rc = max(check(d, known) for d in DECKS if d.exists())
+    print()
+    return max(rc, check_lock(relock="--relock" in sys.argv))
 
 
 if __name__ == "__main__":

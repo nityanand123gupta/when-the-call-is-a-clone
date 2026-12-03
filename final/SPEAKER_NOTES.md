@@ -1,29 +1,26 @@
 # Speaker notes — When the Call Is a Clone
 
-18 slides, about **13 minutes**, leaving room for questions.
+17 slides, about **12 minutes**, leaving room for questions.
 
-The slides are written in an impersonal register — the work is
-described, not narrated. What you *say* out loud can be first person;
-that is natural in a viva. Everything here is written to be **said**,
-not read. Short sentences. If a
-line feels awkward in your mouth, change it — the slide is what the examiner
-reads; this is just for you.
+The slides are written in the ordinary academic voice. What you *say* can be
+more direct than what is printed — these lines are written the way you would
+speak them.
 
 **The one sentence to land, if nothing else:**
 > A system can be twelve times better in the lab and still lose on real
-> audio. One benchmark cannot tell you what to deploy.
+> audio. One benchmark cannot tell us which model to deploy.
 
 | Section | Slides | Time |
 |---|---|---|
 | Motivation | 2–3 | 1m35s |
-| Problem statement | 4 | 40s |
-| Hypothesis | 5 | 40s |
+| Problem statement | 4 | 45s |
+| Hypothesis | 5 | 45s |
 | Dataset | 6 | 1m |
-| Methodology | 7–9 | 2m45s |
+| Methodology | 7–9 | 2m40s |
 | Experiments | 10–11 | 1m45s |
-| Results | 12–14 | 3m05s |
+| Results | 12–14 | 2m55s |
 | Challenges | 15 | 50s |
-| Conclusion | 16–18 | 2m |
+| Conclusion | 16–17 | 1m15s |
 
 Deeper detail for every slide — where each number came from, what each choice
 cost — is in **`SLIDE_GUIDE.md`**. Read that first; this is the performance.
@@ -32,337 +29,289 @@ cost — is in **`SLIDE_GUIDE.md`**. Read that first; this is the performance.
 
 ## 1 — Title *(~15s)*
 
-**Say:** "This project asks whether a voice-deepfake detector that looks
-almost perfect in a lab still works on a real phone call."
+**Say:** "This project studies whether voice-deepfake detection systems can
+identify AI-generated voices under real-world conditions — in particular,
+when the audio reaches a real phone call."
 
 Don't linger.
 
 ---
 
-## 2 — Fake voices are already stealing real money *(~45s)*
+## 2 — Fake voices are already causing real financial losses *(~45s)*
 
 **Say:** Eight hundred and ninety-three million dollars lost to AI-driven
 fraud in one year — that's the FBI's 2025 report. Twenty-two thousand cases
-reported, and most victims never report it at all.
+reported, and many are never reported at all.
 
-Point at the third card: "And yet deep models make under 1% mistakes on the
-standard lab test. That's our own number — 0.64%."
+Point at the third card: "And yet our own deep model makes under 1% errors on
+the standard laboratory test — an equal error rate of 0.64%."
 
-**Then the card at the bottom:** "If they're over 99% right, this should be
-easy to stop. It isn't. That gap is what I measured."
+**Then the card:** "If detection models perform this well in the lab, why are
+they not stopping real-world fraud? Because clean laboratory recordings are
+very different from real phone calls."
 
 ---
 
 ## 3 — Why a good lab score is not enough *(~50s)*
 
 **Say:** A lab test gives the model clean studio recordings, fakes made by
-tools we already have, all recorded the same way. Real fraud is a phone call,
-from a cloning tool nobody has seen, with any speaker and any microphone.
+tools that are already documented, all recorded the same way. Real fraud is a
+phone call, from a cloning tool the model may never have seen, with any
+speaker and any microphone.
 
-"So I test every system three times, not once." Read the three tiers off the
-band — lab, real world, phone line.
+Then read the three conditions off the band — lab, real world, phone line.
 
-**This is the backbone of the whole talk. Make sure they have it.**
-
----
-
-## 4 — The question *(~40s)*
-
-**Say:** Two ways to catch a fake voice — hand-made sound features, or a
-large speech model. Which one keeps working when the audio stops being clean
-lab audio, and why?
-
-Then the four cards — these are what a useful answer has to give you, not
-how the experiment was run. "Which one holds up, by how much, why, and whether
-either is actually usable."
-
-**End on the band:** "If the answer turns out to be 'neither is ready', that's
-still an answer — and it's the one I got." Signalling the conclusion this
-early makes the rest of the talk easier to follow.
-
-*The experimental controls — same clips, trained once, one score — are slide 8.
-Don't pre-empt them here.*
+**This is the backbone of the talk. Make sure they have it.**
 
 ---
 
-## 5 — Three predictions, stated before any result *(~40s)*
+## 4 — What this project aims to answer *(~45s)*
 
-**Say:** I wrote all three in the proposal, before I had a single result.
+**Say:** We compare two approaches — hand-designed audio features, and a
+pretrained speech model.
 
-Read them. All three came out right.
+Read the research question, then the four objectives: which model is more
+reliable, how much performance drops, why it drops, and whether either can be
+used in real calls.
 
-**The last line matters:** "But none of them predicted that the two
-approaches would swap places — and then swap back. That's the part I didn't
-see coming."
+*The experimental controls are slide 8. Don't pre-empt them here.*
+
+---
+
+## 5 — Three predictions made before the experiments *(~45s)*
+
+**Say:** All three were written into the proposal before any experiment ran.
+
+Read them. All three were supported.
+
+**The last line matters:** "What we did not predict is that the ranking of the
+two approaches would change twice across the three conditions. That became
+one of the main findings."
 
 *If asked "isn't it convenient they all held?"* — they're all predictions
 about **how much each side loses**, which is the easy direction to get right.
-The interesting result is the one I did not predict.
+The interesting result is the one we did not predict.
 
 ---
 
-## 6 — The data *(~60s)*
+## 6 — Two public datasets, three kinds of test audio *(~60s)*
 
-**Say:** Two public datasets. I train on ASVspoof 2019 — six fake-voice tools
-the model is allowed to learn. A separate tuning set, same six tools, used
-only to pick settings.
+**Say:** We train on ASVspoof 2019 — six fake-voice tools the model is allowed
+to learn. A separate tuning split, the same six tools, used only to pick
+settings.
 
-Then the three tests: Tier 1 is ASVspoof's own test set, thirteen tools the
-model has never heard. Tier 2 is In-the-Wild — real recordings off the
-internet, cloning tools nobody has catalogued. Tier 3 is those same clips
-sent down a phone line.
+Then the three tests: Tier 1 is ASVspoof's own test set, thirteen tools never
+heard in training. Tier 2 is In-the-Wild — real recordings, cloning tools
+nobody has listed. Tier 3 is those same clips sent down a phone line.
 
-**Left card:** the real/fake mix flips between the datasets, so I use a score
-that looks at each group on its own.
+**Left card:** the real/fake balance flips between the datasets, so we use EER,
+which measures errors in each class separately.
 
-**Right card:** the phone line is made in software, so only the channel
-changes. Everything above 4 kHz is gone.
+**Right card:** the phone line is made in software — four steps. Everything
+above 4 kHz is gone.
 
 *If asked "why not record real phone calls?"* — no public dataset of cloned
 speech over real phone lines exists, and a real one would change the speaker,
-the tool and the line all at once. Then I couldn't say what caused the drop.
+the tool and the line all at once. Then we couldn't say what caused the drop.
 
 ---
 
-## 7 — The two methods *(~60s)*
+## 7 — The two methods under comparison *(~60s)*
 
-**Say:** The proposal set the split: 70% deep learning, 30% classical.
+**Say:** The proposal set the split: 70% deep learning, 30% classical. Both
+arms use the same training split and the same scoring code.
 
-**Classical:** two sets of hand-made sound features — MFCC and CQCC — plus
-how fast each one changes. Each clip becomes a fixed list of numbers, read by
-a GMM or an SVM.
+**Classical:** MFCC and CQCC, plus how fast each changes. Each clip becomes a
+fixed list of numbers — 120, or 180 for CQCC-30 — read by a GMM or an SVM.
 
-**Deep:** wav2vec2-base, a speech model already trained on 960 hours of
-audio. I add a small classifier on top and keep training it very slowly, so
-it does not forget what it already learned. Its first layers stay frozen.
+**Deep:** wav2vec2-base, pretrained on 960 hours of audio, 94.4 million
+settings. A small classifier on top, training continues very slowly so what
+it already learned is preserved. Its first layers stay frozen.
 
-*If asked which layers:* the convolutional front end — about 4 million of the
-94 million settings. Freezing it is standard practice when you fine-tune
-wav2vec2.
-
-Point at the diagram: same input, two arms, same three tests, same scoring.
+*If asked which layers* — the convolutional front end, about 4 million of the
+94 million. Freezing it is standard when fine-tuning wav2vec2.
 
 ---
 
-## 8 — What was held constant *(~60s)*
+## 8 — What was kept the same *(~55s)*
 
-Four cards, quickly: same clips for every system; trained once, never
-retrained; one score, EER; and gaps are tested, not eyeballed.
+Three controls, quickly: the same test clips for every system; trained only
+once, never retrained; one main metric, EER.
 
-**On EER:** "Equal Error Rate — the point where the two kinds of mistake
-happen equally often. Lower is better."
+**On EER:** "The point where false acceptance and false rejection happen
+equally often. Lower is better."
 
-**Then spend your time on the picture.** "Blue is really a real voice, orange
-is really a fake one. Look where the orange sits — on the *sounds real* side.
-This system is more confident about the fakes than about the real voices.
-That's what a score above 50% means: not weak, **backwards**. Eight of my ten
-systems do this at some point."
+**Then spend your time on the picture.** "Blue is clips that really are real
+voices, orange is clips that really are fakes. Look where the orange sits — on
+the *sounds real* side. This system is more confident about the fakes than
+about the real voices. That's what an EER above 50% means: not weak,
+**backwards**. Eight of our ten systems do this at some point."
 
 **This slide buys you the whole results section.** Don't rush it.
 
 ---
 
-## 9 — How the settings were chosen *(~45s)*
+## 9 — How the settings were chosen *(~55s)*
 
-**Say:** Every setting was picked on the tuning set, never on a test set.
-Both searches are on the slide.
+**Say:** All settings were chosen on the tuning dataset. The test sets were
+never used to pick anything.
 
-**Left — the GMM.** "One setting: how many parts. I tried 1, 2, 4, 8, 16 and
-32. The rings are what I chose — 8 for MFCC and CQCC-20, 16 for CQCC-30."
+**Left — the GMM.** "One setting: how many components. We tried 1, 2, 4, 8, 16
+and 32. The rings are what we chose."
 
-**Right — the SVM.** "Two settings, so it's a grid instead of a curve. Nine
-combinations per feature set, red box is the one I took."
+**Right — the SVM.** "Two settings, so it's a grid rather than a curve. Nine
+combinations per feature set. Every cell is a tuning-set EER, and the red
+boxes are what we took."
 
-**Then the point:** "The GMM curve is flat past 8, and four of the CQCC-20
-SVM cells tie — so neither choice is balanced on a knife edge." 
+**Then the trade-off card — this is the part worth explaining:**
 
-*If asked "did you tune on the test set?"* — no. The test tiers were scored
-once, at the end.
+> "Too few GMM components underfit. Too many can't be estimated from only
+> 2,580 real training clips, so past the best value the curve drifts back up.
+> Gamma too small leaves the boundary too smooth — 0.001 is the weakest
+> setting for MFCC and CQCC-20. And a larger C fits the training data harder:
+> it costs MFCC, helps CQCC slightly, then makes no difference."
 
-*If asked about the SVM search specifically* — it was run over a 6,000-clip
-subsample to keep the runtime manageable, then the winner was refit on the
-full training set. That's why its final dev number differs from the search
-score.
+*If asked about the SVM subsample* — each cell was fitted on a 5,580-clip
+subsample to keep the runtime manageable, and the winner was refitted on the
+full training set.
 
 ---
 
 ## 10 — The full experimental grid, Tier 1 *(~50s)*
 
-**Say:** Three feature sets times three classical setups is nine systems,
-plus wav2vec2 makes ten. Every one tested on all three tiers.
+**Say:** Three feature sets times three classical setups is nine systems, plus
+wav2vec2 makes ten. All ten tested under all three conditions.
 
-"These are Tier 1 — the lab scores. Every column says EER, lower is better."
+"These are Tier 1 — the laboratory scores. Every column is an EER, lower is
+better."
 
 Point at the purple card: "wav2vec2 isn't in the table because it reads raw
 audio — there's no feature column for it. It scores 0.64% on the same clips."
 
-**The point:** nine classical systems, not one. So a result can't be a lucky
-setup.
-
-**Define the two words here:** POOLED is one fixed list of numbers for the
-whole clip; FRAME-LEVEL scores every short slice on its own — 10 ms for
-MFCC, 16 ms for CQCC — and averages them.
+**The point:** nine classical systems rather than one, so a result can't be a
+lucky setup.
 
 ---
 
-## 11 — Two checks on the implementation *(~55s)*
+## 11 — Two checks on our implementation *(~55s)*
 
-**Say:** If the code is wrong, every number after it is wrong too.
+**Say:** Both checks were run to find reasons to question our own results.
 
-**Check 1:** both of my frame-level systems land close to the published
-ASVspoof baseline — within 1.7 points — so the code reproduces somebody
-else's number.
+**Check 1:** the official ASVspoof baseline is 9.57%. Both our frame-level
+systems land close to it, which supports the correctness of the code.
 
-**Check 2 is the one I'm pleased with.** Both of mine *beat* the published
-number. Rather than assume I'd been clever, I asked whether cutting clips to
-4 seconds was flattering me. It isn't — the short clips actually **cost** 2.3
-points.
+**Check 2 is the one to be pleased with.** Both of ours *beat* the published
+number, so rather than assume we'd been clever we asked whether 4-second clips
+were flattering us. They're not — full-length audio is 2.3 points better.
 
-**The follow-up is obvious, so answer it before it is asked** — the three
-bullets are on the slide, say them:
+**Then answer the obvious follow-up before it comes** — the bullets are on the
+slide:
 
-> "Then why use the fixed window at all? Because both arms have to see the
-> same clip — that's what makes it a controlled comparison rather than two
-> different experiments. wav2vec2 trains on fixed-length input, so 4 seconds
-> is the common ground. And notice which way it goes: the fixed window costs
-> me 2.3 points. If I'd been picking settings to flatter myself, I'd have
-> used full length."
-
-*If pushed further — "so your classical numbers could be better?"* — yes, and
-that is in the deck: 6.69% instead of 8.97%. It would not change the finding,
-because the finding is about what happens between tiers, and every tier uses
-the same 4-second clip.
-
-**Then:** "Both checks were looking for a reason to distrust my own result.
-The second one overturned a number I'd already shown."
+> "So why use the fixed window at all? Because both methods have to process
+> the same fixed-length clips for a fair comparison, and wav2vec2 is trained
+> on fixed-length input. And notice which way it goes — the 4-second limit
+> *reduces* our performance. If we'd been picking settings to flatter
+> ourselves, we'd have used full length."
 
 ---
 
-## 12 — Every system gets worse outside the lab *(~60s)* ⭐
+## 12 — Every system gets worse outside the lab *(~55s)* ⭐
 
-**Say:** One line per system. It starts at the lab score and ends at the
-real-world score. Lower is better, so a short line is a good system.
-Tier 3 is not on this chart — it arrives on the next slide.
+**Say:** Each line runs from a system's laboratory score to its real-world
+score. Lower is better, so a shorter line is a better system.
 
 "Every single line goes to the right. Every system gets worse."
 
-Then the key one: "The best system in the lab is this one at 7.9%" — point —
-"and on real audio it's at 49.2%. Essentially a coin flip."
+Then the key one: "The best classical system reached 7.91% in the lab — and
+49.21% outside it. Close to random guessing."
 
 Let the picture do the work. Don't read numbers out.
 
 ---
 
-## 13 — The main finding: the order flips twice *(~70s)* ⭐⭐
+## 13 — The ranking changes twice *(~70s)* ⭐⭐
 
 **This is the slide the project is for.**
 
 **Say:** In the lab the deep model wins easily — 0.64% against 7.91%, about
 twelve times better. On real audio it **loses**, 19.85% against 18.85%. Then
-on a phone line it wins **again**, 28.48% against 33.09%.
+on phone audio it wins **again**, 28.48% against 33.09%.
 
-**The ordering flips twice.** So the claim is not "classical generalises
-better". It's the narrower, more useful one: **doing well in the lab predicts
-neither of the other two tests.**
+**The ranking changes twice.** So the claim is not "classical generalises
+better". It's the narrower, more useful one: **being best in the laboratory
+does not predict which model performs best on real-world or phone audio.**
 
-*If asked "19.85 vs 18.85 is tiny — is that real?"* — good question. It's one
-point, and I'd never call it a win for classical. What matters is that the
-**ordering** changed at all: the model that was twelve times better is now
-behind.
+*If asked "one point is tiny — is that real?"* — it is one point, and it isn't
+a win for classical. What matters is that the *ordering* changed at all: the
+model that was twelve times better is now behind.
+
+*If someone spots the SVM jump* — the CQCC SVMs look like they improve from
+Tier 2 to Tier 3. They were backwards at Tier 2. That's lost signal, not
+recovery.
 
 ---
 
-## 14 — Accuracy and F1, alongside the EER *(~55s)*
+## 14 — Accuracy and F1 alongside EER *(~50s)*
 
-**Say:** EER is one number at one operating point, so here is everything
-else — accuracy and F1 for both classes, for the two headline systems, at all
-three tiers.
+**Say:** EER is one number at one operating point, so here is everything else
+— accuracy and F1 for the two most important systems, at all three tiers.
 
 "Accuracy for the same model on the same task falls from 99.4% in the lab to
-71.6% on a phone line. Every metric tells the same story the EER does."
+71.6% on phone audio. Every metric tells the same story the EER does."
 
 **On the confusion matrices:** "These are wav2vec2's mistakes at each tier.
 Each row adds to 100%. Notice the two error rates stay almost equal — that's
-what operating at the equal-error point means."
+what the equal-error operating point means."
 
-*If asked "why not just report accuracy?"* — at Tier 1, 90% of the clips are
-fake, so a model that calls everything fake scores 90% accuracy. EER can't be
-gamed that way.
+*If asked why macro F1* — it's the unweighted mean of the two classes, so the
+class with more clips doesn't dominate it. The per-class figures are in the
+detailed deck.
 
-*If asked "why F1 per class instead of one averaged F1?"* — the real/fake mix
-flips between the two datasets, so an averaged F1 would move with the mix
-rather than with the system.
+*If asked why not just accuracy* — at Tier 1 about 90% of the clips are fake,
+so a model that answers "fake" to everything scores 90% while detecting
+nothing.
 
 ---
 
-## 15 — Problems encountered, and how each was resolved *(~50s)*
+## 15 — Problems encountered and how we fixed them *(~50s)*
 
 Walk the table quickly. **Then stop on row 2** — the phone-line bug.
 
-**Say:** "The phone-line step was being skipped, and it raised no error. It
-just returned a believable number. I only caught it because Tier 3 came back
-*exactly* equal to Tier 2 — and two separate runs agreeing to four decimal
-places is a bug, not a result."
+**Say:** "The phone-line step was being skipped, and it produced no error. It
+just returned a believable number. We only caught it because Tier 2 and Tier 3
+returned *exactly* the same results. That's why the output of an experiment
+has to be checked, not just whether the code runs."
 
-*If asked about CQCC and short clips (it is in the report):* CQCC needs a
-long window to resolve low frequencies — longer than our 4-second clips. The
-reference implementation has a variant that doesn't, and that's the one I
+*If asked about CQCC and short clips (it is in the report):* CQCC needs a long
+window to resolve low frequencies — longer than our 4-second clips. The
+standard implementation has a variant that doesn't, and that's the one we
 used. It needs only 0.29 seconds.
 
 ---
 
-## 16 — Why the scores fall *(~60s)*
+## 16 — What this project shows *(~50s)*
 
-**Say:** This gap has a name — domain shift. The proposal asked me to explain
-where it comes from, so I ran two checks.
+Three findings, read them as written.
 
-**Check 1:** I took blocks of the features away and retrained. Drop the
-spread and the lab moves 3.4 points — but real audio gets **18 points**
-worse. So the part that looks nearly free in the lab is the part carrying the
-real-world performance.
+**On the third — say it plainly, don't soften it:** "Neither system is ready
+for real phone calls. The best phone EER is still 28.48%."
 
-And on a phone line the opposite helps: keeping only the rates of change
-takes Tier 3 from 57.8% to 37.9%.
+**Then the contribution:** "We did not create a perfect detector. We showed
+why testing only on laboratory audio is not enough."
 
-**Check 2:** a map of what the deep model hears. Blue is real, orange is
-fake. "Two clean groups in the lab. Outside it the boundary blurs — they
-overlap far more, and the error rate climbs."
-
-*Do not say "it can no longer tell them apart"* — slide 14 shows the same
-model is still 80.2% and 71.6% accurate. It separates them worse, not not
-at all.
-
-**Both point the same way:** the problem is in what the model learned to
-hear, not in the classifier on top.
+*If asked for the evidence behind "we investigated why"* — the feature
+ablation and the embedding map, both in the detailed deck. Dropping the spread
+costs 3.4 points in the lab but 18.1 on real audio; and the genuine and fake
+groups overlap far more outside the laboratory.
 
 ---
 
-## 17 — What this project shows *(~50s)*
+## 17 — Thank you *(~15s)*
 
-Three claims, read them as written.
-
-**On the first:** "On the two real-audio tiers I ran a paired test over the
-six strongest systems, and all 30 of those comparisons came out as real
-differences, not noise."
-
-*If asked what the 30 covers:* 15 pairs at Tier 2 and 15 at Tier 3, over the
-six systems with the best Tier 2 scores. Tier 1 was not significance-tested,
-and the Tier 3 winner pair is not among the 30 — say so if pushed rather
-than letting "all 30" imply full coverage.
-
-**On the third — say it plainly, don't soften it:** "None of these systems is
-ready for a real phone line. 28.48% is about one mistake in every 3.5 calls."
-
-**Then the contribution:** not a better detector — evidence that one
-benchmark cannot tell you what to use.
-
----
-
-## 18 — Thank you *(~15s)*
-
-**Say:** "The question I started with wasn't which model scores higher. It
-was whether either one is ready for how this fraud really happens. The answer
-is no — and the useful part is knowing why. Happy to take questions."
+**Say:** "The main question was not simply which model gets the highest score
+on a test set. It was whether either model is ready for the way voice fraud
+happens in real phone calls. Our answer is: not yet — but this project shows
+where these systems fail, and why. Happy to take questions."
 
 ---
 
@@ -370,25 +319,26 @@ is no — and the useful part is knowing why. Happy to take questions."
 
 **"wav2vec2 is trained on huge data — don't you just need more data?"**
 Four moves, in order:
-1. More data would help — I'm not arguing it wouldn't.
+1. More data would help — we're not arguing it wouldn't.
 2. But this isn't a data-volume failure, it's a **domain** failure. wav2vec2
    already saw 960 hours of speech. What it never saw was *this kind* of
    speech.
 3. The ablation shows the same thing from the classical side, where there is
    no pretraining at all. Both arms fail in the same direction.
-4. And the embedding map shows the classes separating in the lab and smearing
-   outside it — that's the representation, not a shortage of examples.
+4. And the embedding map shows the groups separating in the lab and
+   overlapping outside it — that's the representation, not a shortage of
+   examples.
 
 **"Why these two datasets?"**
-ASVspoof 2019 is the standard benchmark everyone publishes on, so my numbers
-are comparable to published ones. In-the-Wild is the opposite: real
-recordings, unknown tools, no shared recipe. Together they're the cleanest
-lab-versus-real pair available.
+ASVspoof 2019 is the standard benchmark everyone publishes on, so our numbers
+are comparable. In-the-Wild is the opposite: real recordings, unknown tools,
+no shared recipe. Together they're the cleanest lab-versus-real pair
+available.
 
 **"Why these models?"**
 The proposal fixed them. The classical arm is the official baseline family,
-which is what lets me check my own code against a published number.
-wav2vec2-base is the standard pretrained speech model and fits the compute I
+which is what lets us check our own code against a published number.
+wav2vec2-base is the standard pretrained speech model and fits the compute we
 had.
 
 **"Is 50% really the worst possible?"**
@@ -405,20 +355,16 @@ Train on more than one domain and test whether the flip disappears.
 
 Have these open, but **do not offer them** — let the question come first.
 
-- **`Detailed_Deck.pdf` — your first stop.** Same 18 slides you just
-  presented, plus 12 detail slides: the phone line step by step, why these
-  features, the CQCC variable-Q fix, why EER not accuracy, the full GMM and
-  SVM searches, every system's numbers, per-class precision/recall/F1, the
-  per-attack breakdown, the full ablation, the attention check, and the
-  proposal checklist. Open it before you start.
-- `../supporting_material/Presentation.pptx` — the older long deck: DET
-  curves, the full McNemar matrix, score distributions.
+- **`Detailed_Deck.pdf` — your first stop.** The same 17 slides, plus 13
+  detail slides: the phone line step by step, why these features, the CQCC
+  variable-Q fix, why EER rather than accuracy, the full GMM and SVM searches,
+  every system's numbers, per-class precision/recall/F1, the per-attack
+  breakdown, the full ablation and the embedding map, the attention check, and
+  the proposal checklist.
 - `../supporting_material/final_report.html` — every table and chart.
 - `../supporting_material/VIVA_QUESTIONS.md` — 58 questions with answers.
 - `../report/report.pdf` — the submitted report.
 
-Everything deliberately kept off the presentation deck — the attention
-analysis, the per-attack breakdown, the constant-Q derivation — now has its
-own slide in `Detailed_Deck`. If a question goes there, turn to the slide
-rather than talking around it. One-line answers are also in `SLIDE_GUIDE.md`,
-Appendix D.
+Everything kept off the presentation deck has its own slide in
+`Detailed_Deck`. If a question goes there, turn to the slide rather than
+talking around it. One-line answers are in `SLIDE_GUIDE.md`, Appendix D.

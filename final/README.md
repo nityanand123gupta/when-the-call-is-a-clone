@@ -9,15 +9,16 @@ after the build, so the deck cannot drift from the experiments.
 
 | File | What it is |
 |---|---|
-| `Final_Presentation.pptx` | **The deck to present from** — 18 slides |
+| `Final_Presentation.pptx` | **The deck to present from** — 17 slides |
 | `Final_Presentation.pdf` | Same deck, exported |
-| `Detailed_Deck.pptx` / `.pdf` | 30 slides: all 18 above, unchanged, plus 12 detail slides |
+| `Detailed_Deck.pptx` / `.pdf` | 30 slides: all 17 above, unchanged, plus 13 detail slides |
 | **`SLIDE_GUIDE.md`** | **Read this to understand the project.** Per slide: what is on it, where every number came from, the choice made and what it cost, and the likely follow-up question |
 | `SPEAKER_NOTES.md` | What to say out loud, per slide, with timings |
 | `make_final_deck.py` | Builds the deck (content only) |
 | `style.py` | Draws the slides — palette, cards, bands, tables |
 | `deck_figures.py` | Renders the figures at presentation size |
-| `verify_deck.py` | Checks every number on the slides against the results |
+| `verify_deck.py` | Checks both decks: numbers, terms, register, and the lock |
+| `deck.lock.json` | **The lock** — a content fingerprint of both decks |
 
 ## How the deck is weighted
 
@@ -125,6 +126,26 @@ colours, same ordering:
 Display sizes live in `deck_figures.py` (`THREE_TIERS_IN`, `TSNE_IN`, …) and
 the `pic()` calls read them, so the 1:1 relationship cannot be broken by
 editing one side only.
+
+## The deck is locked
+
+`deck.lock.json` holds a SHA-256 fingerprint of every slide's text in both
+decks. `verify_deck.py` compares the built decks against it and names any
+slide whose wording has changed.
+
+```
+Final_Presentation.pptx: matches the lock (17 slides, 1aa585c92c56)
+Detailed_Deck.pptx:      matches the lock (30 slides, 8820e46e0cbd)
+```
+
+Re-locking is deliberate and explicit:
+
+```bash
+python final/verify_deck.py --relock
+```
+
+The lock covers what the deck **says**, not how it looks, because that is
+what must not change silently once the deck is final.
 
 ## Verification
 
