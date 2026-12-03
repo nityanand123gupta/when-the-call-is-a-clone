@@ -23,7 +23,8 @@ from pptx import Presentation
 
 ROOT = Path(__file__).resolve().parent.parent
 RESULTS = ROOT / "voice_deepfake_detection" / "results"
-DECK = Path(__file__).resolve().parent / "Final_Presentation.pptx"
+HERE = Path(__file__).resolve().parent
+DECKS = [HERE / "Final_Presentation.pptx", HERE / "Detailed_Deck.pptx"]
 
 # Literals that are not derived from results/*.json, each with its source.
 # A number may only be here if a human has checked it against that source.
@@ -56,6 +57,14 @@ ALLOWED = {
     "1.7": "In-the-Wild real:fake ratio, and the CQCC-20 baseline gap",
     "9": "ASVspoof real:fake ratio 1:9, and the 9 classical systems",
     "4.4": "peak RAM in GB before the loader was fixed",
+    "96": "CQCC bins per octave (src/cqcc.py)",
+    "8.83": "window a plain constant-Q transform needs at 96 bins/octave",
+    "0.29": "window the variable-Q form needs, after the gamma offset",
+    "90": "'about 90% accuracy' — restates the 1 real : 9 fake mix",
+    "5,580": "SVM search subsample: 2,580 bonafide + 3,000 spoof "
+             "(classical.pooled_svm, grid_n=6000)",
+    "6,000": "dev clips the SVM grid scores on (hyperparam_sweep notes)",
+    "2,000,000": "frame cap per class when fitting the frame-level GMM",
     "99": "'over 99% right' — restates the sub-1% lab error rate",
     "1": "ratio components, tier numbers, '1 in 20'",
     "2": "tier numbers, 'two methods', '2,580'",
@@ -152,6 +161,36 @@ def facts():
         if r.get("published_eer"):
             add(r["tiers"]["eval"]["eer"] - r["published_eer"])
 
+    # the whole hyperparameter search, both families
+    sw = json.load(open(RESULTS / "hyperparam_sweep.json"))
+    for fam in ("pooled_gmm", "pooled_svm"):
+        for feat in sw[fam]:
+            for pt in sw[fam][feat]["points"]:
+                add(pt["dev_eer"])
+
+    # per-attack accuracies
+    for sysname, by_attack in ana["per_attack_eval"].items():
+        for a, v in by_attack.items():
+            add(100 * v["accuracy"])
+
+    # ablation, all three feature sets (not just the one on the final deck)
+    for feat in abl["pooled_gmm"]:
+        for cfg in abl["pooled_gmm"][feat].values():
+            for t in ("eval", "itw", "itwtel"):
+                add(cfg[t])
+
+    # attention effect sizes and the layer they peak at
+    att = json.load(open(RESULTS / "attention_results.json"))
+    for tier in att["tiers"]:
+        gap = att["tiers"][tier]["gap"]
+        for k in ("max_abs_cohens_d", "max_abs_cohens_d_bonafide",
+                  "max_abs_cohens_d_spoof"):
+            add(gap[k])
+        vals.add(str(gap["layer_of_max"]))
+
+    # total clips cached across the four splits
+    vals.add(f"{25380 + 24844 + 71237 + 31779:,}")
+
     # counts
     n_back = sum(1 for r in rows if r["t2"] > 50 or r["t3"] > 50)
     vals.update({str(n_back), str(len(rows)),
@@ -161,13 +200,16 @@ def facts():
     return vals
 
 
-def deck_numbers():
+def deck_numbers(DECK):
     """(slide number, token, context) for every number in the deck."""
     prs = Presentation(DECK)
     out = []
+    FOOT = 6_350_000          # EMU; the footer rule sits at 6.98in
     for i, s in enumerate(prs.slides, 1):
         chunks = []
         for sh in s.shapes:
+            if sh.top is not None and sh.top > FOOT:
+                continue          # footer: author line and page number
             if sh.has_text_frame:
                 chunks.append(sh.text_frame.text)
             elif getattr(sh, "has_table", False):
@@ -194,7 +236,7 @@ TERMS = {
 }
 
 
-def check_terms():
+def check_terms(DECK):
     """Report any short form used before the slide that defines it."""
     prs = Presentation(DECK)
     per_slide = []
@@ -220,10 +262,10 @@ def check_terms():
     return bad
 
 
-def main():
-    known = facts()
+def check(DECK, known):
+    name = DECK.name
     bad = []
-    for slide, tok, ctx in deck_numbers():
+    for slide, tok, ctx in deck_numbers(DECK):
         plain = tok.replace(",", "")
         if tok in known or plain in known or tok in ALLOWED or \
                 plain in ALLOWED:
@@ -237,28 +279,34 @@ def main():
             continue
         bad.append((slide, tok, ctx))
 
-    total = len(deck_numbers())
+    total = len(deck_numbers(DECK))
     rc = 0
     if bad:
-        print(f"UNVERIFIED NUMBERS ({len(bad)} of {total}):")
+        print(f"{name}: UNVERIFIED NUMBERS "
+              f"({len(bad)} of {total}):")
         for slide, tok, ctx in bad:
             print(f"  slide {slide:2d}  {tok:>10s}   in: {ctx!r}")
         rc = 1
     else:
-        print(f"all {total} numbers on the slides check out against "
+        print(f"{name}: all {total} numbers check out against "
               f"results/*.json (or a listed source)")
 
-    terms = check_terms()
+    terms = check_terms(DECK)
     if terms:
-        print("SHORT FORMS USED BEFORE THEY ARE DEFINED:")
+        print(f"{name}: SHORT FORMS USED BEFORE DEFINITION:")
         for term, use, dfn in terms:
             where = f"defined on slide {dfn}" if dfn else "never defined"
             print(f"  {term:14s} first used on slide {use}, {where}")
         rc = 1
     else:
-        print(f"all {len(TERMS)} short forms are spelled out at or before "
-              f"first use")
+        print(f"{name}: all {len(TERMS)} short forms are spelled "
+              f"out at or before first use")
     return rc
+
+
+def main():
+    known = facts()
+    return max(check(d, known) for d in DECKS if d.exists())
 
 
 if __name__ == "__main__":

@@ -9,8 +9,9 @@ after the build, so the deck cannot drift from the experiments.
 
 | File | What it is |
 |---|---|
-| `Final_Presentation.pptx` | The deck — 18 slides |
+| `Final_Presentation.pptx` | **The deck to present from** — 18 slides |
 | `Final_Presentation.pdf` | Same deck, exported |
+| `Detailed_Deck.pptx` / `.pdf` | 30 slides: all 18 above, unchanged, plus 12 detail slides |
 | **`SLIDE_GUIDE.md`** | **Read this to understand the project.** Per slide: what is on it, where every number came from, the choice made and what it cost, and the likely follow-up question |
 | `SPEAKER_NOTES.md` | What to say out loud, per slide, with timings |
 | `make_final_deck.py` | Builds the deck (content only) |
@@ -45,13 +46,35 @@ the newest work look like the whole project.
 in this order, one to three slides each. A slide added later that pushes a
 section past three fails the build rather than quietly breaking the brief.
 
-## What is deliberately off the slides
+## The two decks
+
+`Final_Presentation` is the one to stand up with. `Detailed_Deck` is the same
+eighteen slides — identical, not rewritten — with twelve more placed in their
+own sections:
+
+| Section | Added |
+|---|---|
+| Dataset | The phone line, step by step |
+| Methodology | Why these two feature sets · CQCC needs its variable-Q form · Why EER, and not accuracy |
+| Experiments | The GMM search, every cell · The SVM search, every cell |
+| Results | All 10 systems, every number · Per-class precision, recall and F1 · Per-attack breakdown, all 13 unseen attacks · The full ablation, all three feature sets |
+| Conclusion | A third check: inside the attention · Work completed, against the proposal |
+
+Both come out of `make_final_deck.py`: `build()` and `build(detailed=True)`.
+The detail slides sit in `if detailed:` blocks *between* the existing ones,
+so the eighteen cannot drift between the two decks — and a text diff against
+the previous commit confirms all eighteen are byte-identical.
+
+Use the detailed deck to answer a question by turning to a slide, rather than
+by talking around it.
+
+## What is deliberately off the presentation deck
 
 Real, finished work that cannot be defended in one or two spoken sentences:
-the attention-pattern analysis, the per-attack breakdown, bootstrap confidence
-intervals, and the constant-Q derivation behind the CQCC fix. All of it is in
-the report and in `supporting_material/`, where it can answer a question
-rather than be presented cold.
+the attention-pattern analysis, the per-attack breakdown, and the constant-Q
+derivation behind the CQCC fix. All of it is on a slide in `Detailed_Deck`,
+and in the report, where it can answer a question rather than be presented
+cold.
 
 The closing slide does **not** advertise that backup material. Telling a room
 that everything is in the backup slides is an invitation to go and look at it.
@@ -102,8 +125,9 @@ python final/verify_deck.py
 
 Extracts **every number** from the finished `.pptx` and checks it against
 `results/*.json`, or against an explicitly listed external source (the FBI
-report figures, the published baseline, dataset sizes). Currently
-**209/209 pass**.
+report figures, the published baseline, dataset sizes). Currently **197/197** on the
+presentation deck and **597/597** on the detailed deck. It also checks that
+no short form is used before the slide that spells it out.
 
 This is not decoration. It caught "each clip becomes 120 numbers" — true for
 MFCC and CQCC-20, wrong for CQCC-30, which pools to 180.

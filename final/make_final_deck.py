@@ -56,6 +56,7 @@ from deck_figures import (                                    # noqa: E402
 import style as st                                            # noqa: E402
 
 OUT = Path(__file__).resolve().parent / "Final_Presentation.pptx"
+OUT_DETAILED = Path(__file__).resolve().parent / "Detailed_Deck.pptx"
 
 # The brief: one to three slides per section, in this order. build() checks
 # the deck it just produced against this, so a slide added later to one
@@ -66,7 +67,24 @@ SECTIONS = ["Motivation", "Problem statement", "Hypothesis", "Dataset",
 MAX_PER_SECTION = 3
 
 
-def build():
+def build(detailed=False):
+    """Build the deck.
+
+    detailed=False -> Final_Presentation.pptx, 18 slides, the one to present
+    from. One to three slides per section, as the brief asks.
+
+    detailed=True  -> Detailed_Deck.pptx, 30 slides: every slide of the
+    presentation deck, unchanged, with twelve further slides placed in their
+    own sections. The extra slides carry the material deliberately left off
+    the presentation deck -- the per-attack breakdown, the full ablation,
+    the attention analysis, the whole hyperparameter search, the per-class
+    metrics, and the CQCC derivation -- so a question can be answered by
+    turning to a slide instead of by talking around it.
+
+    Nothing in the presentation deck is written twice. The detailed deck is
+    the same code with `if detailed:` blocks between the existing slides, so
+    the eighteen cannot drift from each other.
+    """
     # Three figures are re-rendered at the exact size this deck gives them,
     # so the type inside them lands at readable point sizes instead of being
     # scaled down to 3-5pt. Same cached results, same colours.
@@ -77,6 +95,7 @@ def build():
     ana = json.load(open(RESULTS / "analysis_results.json"))
     win = json.load(open(RESULTS / "fulllength_check_cqcc30.json"))
     abl = json.load(open(RESULTS / "ablation_results.json"))
+    att = json.load(open(RESULTS / "attention_results.json"))
 
     def g(model, feat):
         return next(r for r in cls if r["model"] == model
@@ -112,6 +131,13 @@ def build():
     mean_t2 = cq20["mean only (no std)"]["itw"]
     full_t1 = cq20["full (static + d1 + d2, mean + std)"]["eval"]
     mean_t1 = cq20["mean only (no std)"]["eval"]
+    # attention effect sizes — detailed deck only
+    d_eval = att["tiers"]["eval"]["gap"]["max_abs_cohens_d"]
+    d_bona = att["tiers"]["eval"]["gap"]["max_abs_cohens_d_bonafide"]
+    d_out = max(att["tiers"][t]["gap"]["max_abs_cohens_d_bonafide"]
+                for t in ("itw", "itwtel"))
+    sw = json.load(open(RESULTS / "hyperparam_sweep.json"))
+    per_attack = ana["per_attack_eval"]
     sig = sum(1 for p in ana["mcnemar_itw"] + ana["mcnemar_itwtel"]
               if p["significant"])
     tot = len(ana["mcnemar_itw"]) + len(ana["mcnemar_itwtel"])
@@ -266,6 +292,41 @@ def build():
                  "Everything above 4 kHz is gone — and that is where "
                  "cloning leaves its traces.", bsize=12.5)
 
+    # ═══ DETAIL: the phone line in full ═══════════════════════════════════
+    if detailed:
+        s = P("Dataset", "Detail", "The phone line, step by step",
+              "Tier 3 is Tier 2's clips through a simulated narrowband "
+              "channel. Only the channel changes, so any drop is the "
+              "channel's.")
+        st.grid(s, Inches(.62), Inches(2.0), Inches(7.0), Inches(2.2), [
+            ["Step", "What it does"],
+            ["Band-pass 300–3400 Hz", "Keeps only the telephone band"],
+            ["Resample to 8 kHz", "Everything above 4 kHz is gone"],
+            ["8-bit G.711 mu-law", "The standard telephone codec"],
+            ["Back to 16 kHz", "So both models see the input they expect"],
+        ], col_w=[Inches(2.9), Inches(4.1)], size=13.5, head=12.5,
+            left_cols=(1,))
+        st.stat(s, Inches(7.95), Inches(2.0), Inches(2.3), Inches(1.9),
+                "Passband", "−0.3 dB", "300–3400 Hz survives",
+                color=st.GREEN, vsize=26)
+        st.stat(s, Inches(10.42), Inches(2.0), Inches(2.3), Inches(1.9),
+                "Upper band", "−24.8 dB", "4–8 kHz, measured",
+                color=st.RED, vsize=26)
+        st.card(s, Inches(7.95), Inches(4.1), Inches(4.77), Inches(1.65),
+                eyebrow="Measured, not asserted", accent=st.ACCENT,
+                body="Both figures come from running a real clip through "
+                     "the chain and comparing the energy in each band "
+                     "before and after.", bsize=12.5)
+        st.card(s, Inches(.62), Inches(4.45), Inches(7.0), Inches(1.3),
+                eyebrow="Why simulate rather than record", accent=st.ORANGE,
+                body="No public set of cloned speech over real phone lines "
+                     "exists, and a real one would change the speaker, the "
+                     "cloning tool and the line at once.", bsize=12.5)
+        st.band(s, Inches(.62), Inches(5.95), Inches(12.1), Inches(.85),
+                "Out of scope, and worth saying so: packet loss, jitter "
+                "and handset response are not simulated.", size=14,
+                bold=True)
+
     # ═══ 5. METHODOLOGY (1/2) ═════════════════════════════════════════════
     s = P("Methodology", "Method", "The two methods we compare",
           "The proposal set the split at 70% deep learning, 30% classical. "
@@ -372,6 +433,114 @@ def build():
             "Chosen: 8 parts for CQCC-20 and MFCC, 16 for CQCC-30.",
             size=14, bold=True)
 
+    # ═══ DETAIL: three methodology slides ═════════════════════════════════
+    if detailed:
+        s = P("Methodology", "Detail", "Why these two feature sets",
+              "Both were named in the proposal. They are not "
+              "interchangeable, and the difference between them is part of "
+              "the result.")
+        st.card(s, Inches(.62), Inches(2.0), Inches(5.95), Inches(2.45),
+                eyebrow="MFCC — built to match hearing", accent=st.GREEN,
+                lead="Mel-frequency cepstral coefficients",
+                body="Spaces its filters the way human hearing does, so it "
+                     "keeps what a listener would notice.\n"
+                     "That is the wrong target here: a fake voice can sound "
+                     "right to a listener and still carry machine "
+                     "artefacts.", lsize=14.5, bsize=12.5)
+        st.card(s, Inches(6.77), Inches(2.0), Inches(5.95), Inches(2.45),
+                eyebrow="CQCC — built to find artefacts", accent=st.BLUE,
+                lead="Constant-Q cepstral coefficients",
+                body="Holds the ratio of frequency to bandwidth constant, "
+                     "so it resolves low pitches finely and high ones "
+                     "coarsely.\n"
+                     "That is where vocoder artefacts sit, which is why it "
+                     "is the standard choice for spoof detection.",
+                lsize=14.5, bsize=12.5)
+        st.grid(s, Inches(.62), Inches(4.7), Inches(12.1), Inches(1.05), [
+            ["Best Tier 1 score with each feature set", "MFCC", "CQCC-20",
+             "CQCC-30"],
+            # Not "Frame-level GMM": FRAME-LEVEL is not spelled out until
+            # the experiments section, three slides later.
+            ["Lowest Tier 1 EER %",
+             f"{g('frame-GMM', 'mfcc')['tiers']['eval']['eer']:.2f}",
+             f"{g('frame-GMM', 'cqcc20')['tiers']['eval']['eer']:.2f}",
+             f"{g('frame-GMM', 'cqcc30')['tiers']['eval']['eer']:.2f}"],
+        ], col_w=[Inches(6.1), Inches(2.0), Inches(2.0), Inches(2.0)],
+            size=13, head=12.5)
+        st.band(s, Inches(.62), Inches(5.95), Inches(12.1), Inches(.85),
+                "CQCC beats MFCC in the lab by about five points — and we "
+                "keep both, because they fail differently outside it.",
+                size=14, bold=True)
+
+        s = P("Methodology", "Detail", "CQCC needs its variable-Q form",
+              "The textbook version cannot be computed on these clips at "
+              "all. This is the fix, and why it is the right one.")
+        for i, (eye, lead, body, col) in enumerate([
+                ("The problem",
+                 "A plain constant-Q transform needs 8.83 s of audio",
+                 "At 96 bins per octave the lowest filter needs a window "
+                 "that long to resolve its frequency. Our clips are 4 s.",
+                 st.RED),
+                ("The fix",
+                 "The variable-Q form, with the γ bandwidth offset",
+                 "γ widens the lowest filters slightly, which shortens the "
+                 "window they need. This is what the reference "
+                 "implementation does, rather than what the paper states.",
+                 st.BLUE),
+                ("The result",
+                 "The required filter length falls to 0.29 s",
+                 "Comfortably inside a 4-second clip, so every CQCC number "
+                 "here is computable and comparable.", st.GREEN)]):
+            st.card(s, Inches(.62 + i * 4.07), Inches(2.0), Inches(3.9),
+                    Inches(2.7), eyebrow=eye, lead=lead, body=body,
+                    accent=col, lsize=15, bsize=12.5)
+        st.dark_card(s, Inches(.62), Inches(5.0), Inches(12.1), Inches(1.6),
+                     eyebrow="Why this is worth a slide",
+                     lead="Without it there is no classical arm at all.",
+                     body="Six of the nine classical systems use CQCC — "
+                          "including the best Tier 1 system of the ten.",
+                     lsize=16, bsize=12.5)
+
+        s = P("Methodology", "Detail", "Why EER, and not accuracy",
+              "Accuracy is the number everyone expects. On this task it is "
+              "the number that misleads.")
+        st.card(s, Inches(.62), Inches(2.0), Inches(5.95), Inches(2.35),
+                eyebrow="Accuracy moves with the class mix", accent=st.RED,
+                body="ASVspoof is about 1 real clip for every 9 fake ones. "
+                     "A detector that answers “fake” to everything scores "
+                     "about 90% accuracy at Tier 1 while detecting "
+                     "nothing.\n"
+                     "In-the-Wild has the opposite mix, 1.7 real to 1 fake, "
+                     "so the same trick scores quite differently there.",
+                bsize=12.5)
+        st.card(s, Inches(6.77), Inches(2.0), Inches(5.95), Inches(2.35),
+                eyebrow="EER is measured inside each class", accent=st.GREEN,
+                body="It is the point where the share of real clips "
+                     "rejected equals the share of fake clips accepted. "
+                     "Each share is a rate within its own class.\n"
+                     "That is what makes a Tier 1 number comparable with a "
+                     "Tier 2 number at all.", bsize=12.5)
+        cq = g("pooled-GMM", "cqcc20")
+        st.grid(s, Inches(.62), Inches(4.6), Inches(12.1), Inches(1.3), [
+            # "pooled" is not defined until the experiments section
+            ["A CQCC-20 GMM", "Accuracy %", "EER %",
+             "What it tells you"],
+            ["Tier 1 — lab",
+             f"{100 * cq['tiers']['eval']['accuracy']:.1f}",
+             f"{cq['tiers']['eval']['eer']:.2f}",
+             "Accuracy flatters it — most clips are fake, and it is good "
+             "at fake"],
+            ["Tier 2 — real world",
+             f"{100 * cq['tiers']['itw']['accuracy']:.1f}",
+             f"{cq['tiers']['itw']['eer']:.2f}",
+             "The mix flips, so accuracy moves for a reason that is not "
+             "the system"],
+        ], col_w=[Inches(2.6), Inches(1.5), Inches(1.2), Inches(6.8)],
+            size=12.5, head=12, left_cols=(3,))
+        st.band(s, Inches(.62), Inches(6.1), Inches(12.1), Inches(.72),
+                "Every headline number here is an EER. Accuracy appears "
+                "once, beside it, for completeness.", size=14, bold=True)
+
     # ═══ 6. EXPERIMENTS (1/2) ═════════════════════════════════════════════
     s = P("Experiments", "Experiments", "Everything we ran",
           f"3 feature sets × 3 classical setups = 9 systems, plus wav2vec2 "
@@ -449,6 +618,77 @@ def build():
                  body="The second one overturned a number I had already "
                       "shown. That is exactly why it is worth running.",
                  lsize=17, bsize=13)
+
+    # ═══ DETAIL: the whole hyperparameter search ══════════════════════════
+    if detailed:
+        s = P("Experiments", "Detail", "The GMM search, every cell",
+              "Dev EER %, on the ASVspoof tuning split. The chosen value "
+              "for each feature set is marked.")
+        rows = [["Components", "MFCC", "CQCC-20", "CQCC-30"]]
+        chosen = {f: sw["pooled_gmm"][f]["best"]["n_components"]
+                  for f in ("mfcc", "cqcc20", "cqcc30")}
+        for k in (1, 2, 4, 8, 16, 32):
+            row = [str(k)]
+            for f in ("mfcc", "cqcc20", "cqcc30"):
+                v = next(p2["dev_eer"] for p2 in sw["pooled_gmm"][f]["points"]
+                         if p2["n_components"] == k)
+                row.append(f"{v:.2f}" + ("  ←" if chosen[f] == k else ""))
+            rows.append(row)
+        st.grid(s, Inches(.62), Inches(2.0), Inches(6.3), Inches(2.9), rows,
+                col_w=[Inches(1.8), Inches(1.5), Inches(1.5), Inches(1.5)],
+                size=12.5, head=12)
+        st.card(s, Inches(7.15), Inches(2.0), Inches(5.57), Inches(1.4),
+                eyebrow="Why the grid stops at 32", accent=st.ACCENT,
+                body="A pooled GMM is fitted to one vector per clip, and "
+                     "there are only 2,580 real training clips. More "
+                     "components than that cannot be estimated reliably.",
+                bsize=12.5)
+        st.card(s, Inches(7.15), Inches(3.55), Inches(5.57), Inches(1.35),
+                eyebrow="The curve is flat past 8", accent=st.BLUE,
+                body="Beyond 8 components the largest swing in any column "
+                     "is under a point, so the choice is not fragile.",
+                bsize=12.5)
+        st.band(s, Inches(.62), Inches(5.15), Inches(12.1), Inches(1.6),
+                "Selected: 8 components for MFCC and CQCC-20, 16 for "
+                "CQCC-30.\nThe dev split holds the same six attacks as "
+                "training, so it can choose settings but must never be "
+                "read as a result.", size=14, bold=True)
+
+        s = P("Experiments", "Detail", "The SVM search, every cell",
+              "Nine cells per feature set: C against gamma. Selection "
+              "scores on the tuning split.")
+        rows = [["C", "gamma", "MFCC", "CQCC-20", "CQCC-30"]]
+        best = {f: (sw["pooled_svm"][f]["best"]["C"],
+                    str(sw["pooled_svm"][f]["best"]["gamma"]))
+                for f in ("mfcc", "cqcc20", "cqcc30")}
+        for C in (1.0, 10.0, 100.0):
+            for gam in ("scale", "0.001", "0.01"):
+                row = [f"{C:g}", gam]
+                for f in ("mfcc", "cqcc20", "cqcc30"):
+                    v = next(p2["dev_eer"] for p2 in sw["pooled_svm"][f]["points"]
+                             if p2["C"] == C and str(p2["gamma"]) == gam)
+                    row.append(f"{v:.2f}"
+                               + ("  ←" if best[f] == (C, gam) else ""))
+                rows.append(row)
+        st.grid(s, Inches(.62), Inches(2.0), Inches(6.6), Inches(3.5), rows,
+                col_w=[Inches(1.1), Inches(1.4), Inches(1.4), Inches(1.4),
+                       Inches(1.3)], size=11.5, head=11)
+        st.card(s, Inches(7.45), Inches(2.0), Inches(5.27), Inches(1.75),
+                eyebrow="These are selection scores, not final ones",
+                accent=st.ORANGE,
+                body="Each cell is fitted on a 5,580-clip subsample and "
+                     "scored on 6,000 dev clips, because an RBF fit at all "
+                     "nine points on the full split would have cost more "
+                     "than the rest of the classical arm.", bsize=12.5)
+        st.card(s, Inches(7.45), Inches(3.9), Inches(5.27), Inches(1.6),
+                eyebrow="The winner is refit on everything", accent=st.GREEN,
+                body="On all 25,380 training clips, then scored on all "
+                     "24,844 dev clips — which is why the final dev figures "
+                     "differ from the cells on the left.", bsize=12.5)
+        st.band(s, Inches(.62), Inches(5.75), Inches(12.1), Inches(1.0),
+                "For CQCC-20 four cells tie at 0.67. We took the smallest "
+                "C of the tied set, which is the more conservative choice.",
+                size=14, bold=True)
 
     # ═══ 7. RESULTS (1/3) ═════════════════════════════════════════════════
     # The core pre-mid result: every system, in the lab and then on real
@@ -542,6 +782,110 @@ def build():
             "Accuracy falls from 99.4% to 71.6% for the same model on the "
             "same task. Every metric tells the same story as the EER.",
             size=14.5, bold=True)
+
+    # ═══ DETAIL: four results slides ══════════════════════════════════════
+    if detailed:
+        s = P("Results", "Detail", f"All {n_sys} systems, every number",
+              "EER %, lower is better, sorted by the lab score. Red marks "
+              "a backwards score — above 50%, worse than guessing.")
+        rows = [["System", "Tuning", "Tier 1 lab", "Tier 2 wild",
+                 "Tier 3 phone"]]
+        tints = []
+        for i, r in enumerate(allsys, start=1):
+            src = next((x for x in cls if x["model"] == r["model"]
+                        and x["feature"] == r["feature"]), None)
+            dev = f"{src['dev_eer']:.2f}" if src else "—"
+            rows.append([disp(r), dev, f"{r['t1']:.2f}", f"{r['t2']:.2f}",
+                         f"{r['t3']:.2f}"])
+            for c, k in ((3, "t2"), (4, "t3")):
+                if r[k] > 50:
+                    tints.append((i, c))
+        st.grid(s, Inches(1.2), Inches(1.95), Inches(10.9), Inches(3.6),
+                rows, col_w=[Inches(3.5), Inches(1.7), Inches(1.9),
+                             Inches(1.9), Inches(1.9)], size=12.5, head=12,
+                tint=tints)
+        st.dark_card(s, Inches(.62), Inches(5.7), Inches(12.1), Inches(1.1),
+                     lead="Read the tuning column with suspicion.",
+                     body="Several systems are near-perfect on it (0.04%, "
+                          "0.21%, 0.50%) and then collapse. The tuning "
+                          "split holds the same six attacks as training, so "
+                          "it can choose settings but is not a result.",
+                     lsize=15, bsize=12.5)
+
+        s = P("Results", "Detail",
+              "Per-class precision, recall and F1 — Tier 2",
+              "At each system's own equal-error threshold, on real-world "
+              "audio. An optimistic operating point, stated as such.")
+        rows = [["System", "Acc %", "P real", "R real", "F1 real",
+                 "F1 fake"]]
+        for r in sorted(allsys, key=lambda x: x["t2"]):
+            src = (mod if r["model"] == "wav2vec2"
+                   else g(r["model"], r["feature"]))
+            t = src["tiers"]["itw"]
+            rows.append([disp(r), f"{100 * t['accuracy']:.1f}",
+                         f"{t['bonafide']['precision']:.3f}",
+                         f"{t['bonafide']['recall']:.3f}",
+                         f"{t['bonafide']['f1']:.3f}",
+                         f"{t['spoof']['f1']:.3f}"])
+        st.grid(s, Inches(.9), Inches(1.95), Inches(11.5), Inches(3.7),
+                rows, col_w=[Inches(3.5), Inches(1.5), Inches(1.6),
+                             Inches(1.6), Inches(1.6), Inches(1.7)],
+                size=12, head=11.5)
+        st.band(s, Inches(.62), Inches(5.8), Inches(12.1), Inches(1.0),
+                "The two pooled SVMs are the clearest case of the "
+                "inversion: high accuracy is impossible once a system is "
+                "pointing the wrong way.", size=14, bold=True)
+
+        s = P("Results", "Detail",
+              "Per-attack breakdown — the 13 unseen attacks",
+              "Tier 1 accuracy %, by the attack that generated the clip. "
+              "A07–A19 were never seen in training.")
+        picks = [("wav2vec2", "wav2vec2"),
+                 ("cqcc20 pooled-GMM", "CQCC-20 pooled GMM"),
+                 ("cqcc20 frame-GMM", "CQCC-20 frame-GMM")]
+        rows = [["Clip type"] + [n for _, n in picks]]
+        order_a = ["bonafide"] + [f"A{i:02d}" for i in range(7, 20)]
+        for a in order_a:
+            label = "real voices" if a == "bonafide" else a
+            rows.append([label] + [
+                f"{100 * per_attack[k][a]['accuracy']:.1f}"
+                for k, _ in picks])
+        st.grid(s, Inches(2.2), Inches(1.9), Inches(8.9), Inches(4.5), rows,
+                col_w=[Inches(2.3), Inches(2.2), Inches(2.2), Inches(2.2)],
+                size=11, head=11)
+        st.band(s, Inches(.62), Inches(6.48), Inches(12.1), Inches(.5),
+                "A17 and A18 are where the classical system falls apart — "
+                "and the deep model does not.", size=13, bold=True)
+
+        s = P("Results", "Detail", "The full ablation, all three feature "
+              "sets",
+              "Pooled GMM. Each cell is a retrained system. "
+              "EER % at Tier 1 / Tier 2 / Tier 3.")
+        order_rows = ["full (static + d1 + d2, mean + std)", "static only",
+                      "static + d1", "deltas only (no static)",
+                      "mean only (no std)", "std only (no mean)"]
+        nice = {"full (static + d1 + d2, mean + std)": "everything",
+                "static only": "raw coefficients only",
+                "static + d1": "coefficients + 1st derivative",
+                "deltas only (no static)": "rates of change only",
+                "mean only (no std)": "average only (drop the spread)",
+                "std only (no mean)": "spread only (drop the average)"}
+        rows = [["What we kept", "MFCC", "CQCC-20", "CQCC-30"]]
+        for k in order_rows:
+            row = [nice[k]]
+            for f in ("mfcc", "cqcc20", "cqcc30"):
+                v = abl["pooled_gmm"][f][k]
+                row.append(f"{v['eval']:.1f} / {v['itw']:.1f} / "
+                           f"{v['itwtel']:.1f}")
+            rows.append(row)
+        st.grid(s, Inches(.62), Inches(1.95), Inches(12.1), Inches(3.3),
+                rows, col_w=[Inches(3.7), Inches(2.8), Inches(2.8),
+                             Inches(2.8)], size=12, head=12)
+        st.band(s, Inches(.62), Inches(5.45), Inches(12.1), Inches(1.35),
+                "In all three columns, “rates of change only” is the best "
+                "Tier 3 setting — while being among the worst at Tier 1.\n"
+                "A phone line removes the shape of the spectrum. It does "
+                "not remove how that shape moves.", size=14, bold=True)
 
     # ═══ 8. CHALLENGES ════════════════════════════════════════════════════
     s = P("Challenges", "Challenges", "Problems we hit, and how we fixed them",
@@ -661,6 +1005,79 @@ def build():
                       "test on the audio you actually care about.",
                  lsize=18)
 
+    # ═══ DETAIL: two conclusion slides ════════════════════════════════════
+    if detailed:
+        s = P("Conclusion", "Detail", "A third check: inside the attention",
+              "Does the model's own attention look different when it is "
+              "wrong? Measured per layer, on clips it got wrong against "
+              "clips it got right.")
+        st.card(s, Inches(.62), Inches(2.0), Inches(3.9), Inches(2.3),
+                eyebrow="What is measured", accent=st.ACCENT,
+                body="Attention entropy — how spread out each head's "
+                     "attention is — averaged over heads and positions, "
+                     "then compared between the clips the model got wrong "
+                     "and the clips it got right.", bsize=12.5)
+        st.card(s, Inches(4.72), Inches(2.0), Inches(3.9), Inches(2.3),
+                eyebrow="In the lab, the errors look different",
+                accent=st.GREEN,
+                lead=f"d = {d_eval:.2f}",
+                body=f"At layer 12. Within real voices alone it reaches "
+                     f"{d_bona:.2f}. Large effects: the mistakes are "
+                     f"visible from the inside.", lsize=20, bsize=12.5)
+        st.card(s, Inches(8.82), Inches(2.0), Inches(3.9), Inches(2.3),
+                eyebrow="Outside the lab, they do not", accent=st.RED,
+                lead=f"d ≤ {d_out:.2f}",
+                body="Across Tier 2 and Tier 3. The signal that separated "
+                     "right from wrong in the lab is gone.", lsize=20,
+                bsize=12.5)
+        st.dark_card(s, Inches(.62), Inches(4.5), Inches(12.1), Inches(1.15),
+                     lead="This agrees with the embedding map, and it was "
+                          "measured independently.",
+                     body="Two different probes of the same model put the "
+                          "failure in the same place: the representation.",
+                     lsize=15, bsize=12.5)
+        st.card(s, Inches(.62), Inches(5.78), Inches(12.1), Inches(1.0),
+                eyebrow="The caveat, stated plainly", accent=st.ORANGE,
+                body="Attention is descriptive, not an explanation. A head "
+                     "attending to a region does not prove the decision "
+                     "came from it. We also checked the class mix is not "
+                     "driving this, by measuring within real voices alone.",
+                bsize=12.5)
+
+        s = P("Conclusion", "Detail", "Work completed, against the proposal",
+              "Every commitment in the approved proposal, and where it was "
+              "discharged.")
+        st.grid(s, Inches(.62), Inches(1.95), Inches(12.1), Inches(4.0), [
+            ["Committed in the proposal", "Status"],
+            ["Datasets downloaded and verified against official protocols",
+             "Done — 0 mismatches, 121,461 clips"],
+            ["MFCC and CQCC features, pooled and frame-level",
+             "Done — 153,240 clips cached"],
+            ["Classical arm: GMM and RBF SVM, grid-searched",
+             "Done — 9 systems"],
+            ["Baseline validation against the published figure",
+             "Done — 8.97% against 9.57% published"],
+            ["wav2vec2-base fine-tuned end to end",
+             "Done — 0.64% Tier 1 EER"],
+            ["Tier 1 / Tier 2 / Tier 3, both arms, identical clips",
+             f"Done — {n_sys} systems × 3 tiers"],
+            ["EER plus per-class precision, recall, F1 and accuracy",
+             "Done — reported for every system and tier"],
+            ["Per-attack error breakdown",
+             "Done — all 13 unseen attacks"],
+            ["McNemar's test and bootstrap confidence intervals",
+             f"Done — {sig} of {tot} pairs significant"],
+            ["Feature ablation on the classical model",
+             "Done — 6 configurations × 3 feature sets × 3 tiers"],
+            ["t-SNE of embeddings, and attention inspection",
+             "Done — 3 tiers, with a within-class control"],
+        ], col_w=[Inches(7.3), Inches(4.8)], size=11.5, head=11.5,
+            left_cols=(1,))
+        st.band(s, Inches(.62), Inches(6.1), Inches(12.1), Inches(.72),
+                "Nothing in the proposal was dropped, and nothing was "
+                "added to it after the results were known.", size=14,
+                bold=True)
+
     # ═══ 9. CONCLUSION (3/3) ══════════════════════════════════════════════
     s = st.dark_page(prs)
     order.append("Conclusion")
@@ -697,15 +1114,17 @@ def build():
                         f"expected {SECTIONS}")
     for name in SECTIONS:
         n = counts.get(name, 0)
-        if not 1 <= n <= MAX_PER_SECTION:
+        cap = 99 if detailed else MAX_PER_SECTION
+        if not 1 <= n <= cap:
             problems.append(f"{name}: {n} slides, brief allows "
-                            f"1-{MAX_PER_SECTION}")
+                            f"1-{cap}")
     if problems:
         raise SystemExit("deck violates the brief:\n  "
                          + "\n  ".join(problems))
 
-    prs.save(OUT)
-    print(f"deck -> {OUT}  ({len(prs.slides._sldIdLst)} slides)")
+    out = OUT_DETAILED if detailed else OUT
+    prs.save(out)
+    print(f"deck -> {out}  ({len(prs.slides._sldIdLst)} slides)")
     print(f"  title + {len(order)} content slides across "
           f"{len(SECTIONS)} sections")
     for name in SECTIONS:
@@ -714,3 +1133,4 @@ def build():
 
 if __name__ == "__main__":
     build()
+    build(detailed=True)

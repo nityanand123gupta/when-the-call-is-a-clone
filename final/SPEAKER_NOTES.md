@@ -372,14 +372,20 @@ Train on more than one domain and test whether the flip disappears.
 
 Have these open, but **do not offer them** — let the question come first.
 
-- `../supporting_material/Presentation.pptx` — the 30-slide version:
-  per-attack breakdown, DET curves, the full McNemar matrix, score
-  distributions, hyperparameter detail.
+- **`Detailed_Deck.pdf` — your first stop.** Same 18 slides you just
+  presented, plus 12 detail slides: the phone line step by step, why these
+  features, the CQCC variable-Q fix, why EER not accuracy, the full GMM and
+  SVM searches, every system's numbers, per-class precision/recall/F1, the
+  per-attack breakdown, the full ablation, the attention check, and the
+  proposal checklist. Open it before you start.
+- `../supporting_material/Presentation.pptx` — the older long deck: DET
+  curves, the full McNemar matrix, score distributions.
 - `../supporting_material/final_report.html` — every table and chart.
 - `../supporting_material/VIVA_QUESTIONS.md` — 58 questions with answers.
 - `../report/report.pdf` — the submitted report.
 
-Deliberately not on the slides, but real and finished: the attention-pattern
-analysis, the per-attack breakdown, bootstrap confidence intervals, and the
-constant-Q derivation behind the CQCC fix. One-line answers for each are in
-`SLIDE_GUIDE.md`, Appendix D.
+Everything deliberately kept off the presentation deck — the attention
+analysis, the per-attack breakdown, the constant-Q derivation — now has its
+own slide in `Detailed_Deck`. If a question goes there, turn to the slide
+rather than talking around it. One-line answers are also in `SLIDE_GUIDE.md`,
+Appendix D.

@@ -9,6 +9,8 @@ cost, and the question most likely to follow.
 Read it once end to end, then use the per-slide "If asked" lines as flashcards.
 
 - The deck itself: `Final_Presentation.pptx` (18 slides)
+- The detailed version: `Detailed_Deck.pptx` (30 slides — the same 18, plus
+  12 detail slides covering everything in Appendix D below)
 - What to say out loud, timed: `SPEAKER_NOTES.md`
 - Deeper backup: `../supporting_material/VIVA_QUESTIONS.md` (58 Q&A)
 
