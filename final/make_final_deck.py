@@ -42,7 +42,8 @@ OUT = Path(__file__).resolve().parent / "Final_Presentation.pptx"
 # the deck it just produced against this, so a slide added later to one
 # section cannot push it over three without failing loudly.
 SECTIONS = ["Motivation", "Problem statement", "Hypothesis", "Dataset",
-            "Methodology", "Experiments", "Results", "Conclusion"]
+            "Methodology", "Experiments", "Results", "Challenges",
+            "Conclusion"]
 MAX_PER_SECTION = 3
 
 
@@ -239,32 +240,37 @@ def build():
 
     # ── 3. HYPOTHESIS ─────────────────────────────────────────────────────
     s = S("Hypothesis", 3, "What I predicted before running anything",
-          "Three predictions, all made in the proposal. Stating them up front "
-          "is what makes the results evidence rather than description.")
-    rows = [["#", "Prediction, as written in the proposal", "Outcome"],
-            ["H1", "The deep model wins decisively in-domain — the "
-                   "benchmark rewards capacity",
-             "Held — 0.64% vs 7.91%"],
-            ["H2", "Both degrade sharply out of domain; fine-tuning overfits "
-                   "to ASVspoof-specific artifacts",
-             "Held — both collapse"],
-            ["H3", "A phone line hurts the constant-Q features (CQCC) most — "
-                   "their whole advantage is high-frequency detail",
-             "Held — CQCC worst at Tier 3"]]
+          "Written in the proposal, before any result existed. Stating them "
+          "first is what makes the results evidence rather than description.")
+    # Deliberately jargon-free. This slide sits third, before the datasets,
+    # the features or the metric have been introduced -- an earlier version
+    # said "in-domain", "ASVspoof-specific artifacts", "CQCC" and "Tier 3",
+    # none of which the audience has met yet. A hypothesis that needs
+    # vocabulary the audience does not have is a badly stated hypothesis.
+    rows = [["#", "Prediction, in plain terms", "Outcome"],
+            ["H1", "In the laboratory, the deep model wins clearly — that is "
+                   "the setting benchmarks reward",
+             "Held"],
+            ["H2", "Both degrade badly once the audio is real, because both "
+                   "learn the laboratory's quirks",
+             "Held"],
+            ["H3", "A phone line hurts the features built for "
+                   "high-frequency detail the most",
+             "Held"]]
     table(s, Inches(.7), Inches(2.1), Inches(11.9), Inches(2.0), rows,
-          col_w=[Inches(.7), Inches(7.9), Inches(3.3)], size=14,
-          head_size=13, left_cols=(1, 2))
+          col_w=[Inches(.7), Inches(8.6), Inches(2.6)], size=14,
+          head_size=13, left_cols=(1,))
     note(s, Inches(.7), Inches(4.45), Inches(5.8), Inches(1.9),
-         "What I did not predict",
-         "That the ranking would reverse TWICE. H1–H3 are all about how much "
-         "each model loses. None of them says the two paradigms trade places "
-         "and then trade back — which is what actually happened.",
-         accent=ORANGE, tsize=15, bsize=13.5)
+         "What the data added",
+         "All three predictions are about how much each side LOSES. None of "
+         "them says the two approaches trade places, and then trade back — "
+         "which is what actually happened.",
+         accent=ORANGE, tsize=15, bsize=14)
     note(s, Inches(6.8), Inches(4.45), Inches(5.8), Inches(1.9),
          "Why a failed model is still a result",
-         "H2 predicts overfitting to the benchmark. The later tiers are built "
-       "to expose and measure that, not to hide it. A detector that collapses "
-       "out of domain is the finding.",
+         "H2 predicts that both models latch onto the benchmark. The later "
+         "tests are built to expose and measure that, not to hide it. A "
+         "detector that collapses outside the laboratory is the finding.",
          accent=GREEN, tsize=15, bsize=13.5)
 
     # ── 4. DATASET (1/2) ──────────────────────────────────────────────────
@@ -482,38 +488,6 @@ def build():
        "point of running it rather than assuming the pipeline is fine.",
          accent=GREEN, tsize=14.5, bsize=13.5)
 
-    # ── 6. EXPERIMENTS (3/3) ──────────────────────────────────────────────
-    # The evaluation brief asks for challenges faced during implementation
-    # and how they were addressed. Every row here is a real problem that
-    # changed the code, with the fix and the evidence the fix worked.
-    s = S("Experiments", 6, "Problems hit during implementation, and the fix",
-          "Each of these changed the code. The right-hand column is the "
-          "evidence the fix actually worked, not an assertion that it did.")
-    table(s, Inches(.7), Inches(2.15), Inches(11.9), Inches(3.5), [
-        ["Problem", "Fix", "Evidence it worked"],
-        ["CQCC needs 8.83 s of audio; clips are 4 s",
-         "Variable-Q form with the γ bandwidth offset",
-         "Requirement drops to 0.29 s"],
-        ["ASVspoof origin server too slow",
-         "Mirror, then verified against the official protocols",
-         "0 mismatches / 121,461 clips"],
-        ["Telephony codec silently skipped",
-         "Removed the branch bypassing the dataset's read()",
-         "Tier 3 differs on 100% of clips"],
-        ["512-component GMM can't fit 2,580 vectors",
-         "Frame-level for the baseline check, pooled for the proposal",
-         "Both reported — 8.97% vs 9.57%"],
-        ["Eval audio peaked at 4.4 GB RAM",
-         "Load only the sampled rows, remap indices",
-         "Runs inside 16 GB"],
-    ], col_w=[Inches(4.0), Inches(4.8), Inches(3.1)], size=12.5,
-       head_size=12.5, left_cols=(1, 2))
-    note(s, Inches(.7), Inches(5.9), Inches(11.9), Inches(1.0),
-         "Row 3 is the one worth dwelling on",
-         "A bypassed codec raises no error — it returns a plausible number. "
-         "Caught because Tier 3 came back exactly equal to Tier 2.",
-         accent=ORANGE, tsize=14.5, bsize=14)
-
     # ── 7. RESULTS (1/3) ──────────────────────────────────────────────────
     s = S("Results", 7, f"All {n_sys} systems, all three tiers",
           "Equal Error Rate %, lower is better, sorted by the lab benchmark. "
@@ -642,11 +616,43 @@ def build():
          "learned to see."),
     ], size=13, gap=.62, accent=PURPLE)
 
-    # ── 8. CONCLUSION (1/2) ───────────────────────────────────────────────
+    # ── 8. CHALLENGES ─────────────────────────────────────────────────────
+    # The evaluation brief asks for challenges faced during implementation
+    # and how they were addressed. Every row here is a real problem that
+    # changed the code, with the fix and the evidence the fix worked.
+    s = S("Challenges", 8, "Problems hit during implementation, and the fix",
+          "Each of these changed the code. The right-hand column is the "
+          "evidence the fix actually worked, not an assertion that it did.")
+    table(s, Inches(.7), Inches(2.15), Inches(11.9), Inches(3.5), [
+        ["Problem", "Fix", "Evidence it worked"],
+        ["CQCC needs 8.83 s of audio; clips are 4 s",
+         "Variable-Q form with the γ bandwidth offset",
+         "Requirement drops to 0.29 s"],
+        ["ASVspoof origin server too slow",
+         "Mirror, then verified against the official protocols",
+         "0 mismatches / 121,461 clips"],
+        ["Telephony codec silently skipped",
+         "Removed the branch bypassing the dataset's read()",
+         "Tier 3 differs on 100% of clips"],
+        ["512-component GMM can't fit 2,580 vectors",
+         "Frame-level for the baseline check, pooled for the proposal",
+         "Both reported — 8.97% vs 9.57%"],
+        ["Eval audio peaked at 4.4 GB RAM",
+         "Load only the sampled rows, remap indices",
+         "Runs inside 16 GB"],
+    ], col_w=[Inches(4.0), Inches(4.8), Inches(3.1)], size=12.5,
+       head_size=12.5, left_cols=(1, 2))
+    note(s, Inches(.7), Inches(5.9), Inches(11.9), Inches(1.0),
+         "Row 3 is the one worth dwelling on",
+         "A bypassed codec raises no error — it returns a plausible number. "
+         "Caught because Tier 3 came back exactly equal to Tier 2.",
+         accent=ORANGE, tsize=14.5, bsize=14)
+
+    # ── 9. CONCLUSION (1/2) ───────────────────────────────────────────────
     sig = sum(1 for p in ana["mcnemar_itw"] + ana["mcnemar_itwtel"]
               if p["significant"])
     tot = len(ana["mcnemar_itw"]) + len(ana["mcnemar_itwtel"])
-    s = S("Conclusion", 8, "What the project establishes",
+    s = S("Conclusion", 9, "What the project establishes",
           "Every row of the approved proposal is complete. Three claims, "
           "each stated at the precision the evidence actually supports.")
     for i, (when, what, why, col) in enumerate([
@@ -680,7 +686,7 @@ def build():
     s = blank(prs); bg(s, NAVY)
     order.append("Conclusion")
     tb(s, Inches(.9), Inches(.55), Inches(11.5), Inches(.4),
-       "8. CONCLUSION", size=11, bold=True, color=PALE)
+       "9. CONCLUSION", size=11, bold=True, color=PALE)
     tb(s, Inches(.9), Inches(1.25), Inches(11.5), Inches(.8),
        "The question I set out with", size=30, bold=True, color=WHITE)
     tb(s, Inches(.9), Inches(2.2), Inches(11.5), Inches(1.0),

@@ -15,7 +15,7 @@ experiments.
 
 ## The structure
 
-Eight sections, one to three slides each, as the flow requires:
+Nine sections, one to three slides each. Challenges sits after Results rather than before it, so the run into the main finding is not interrupted — the same order the written report uses.
 
 | # | Section | Slides |
 |---|---|---|
@@ -24,9 +24,10 @@ Eight sections, one to three slides each, as the flow requires:
 | 3 | Hypothesis | 4 |
 | 4 | Dataset | 5–6 |
 | 5 | Methodology | 7–8 |
-| 6 | Experiments | 9–11 |
-| 7 | Results | 12–14 |
-| 8 | Conclusion | 15–16 |
+| 6 | Experiments | 9–10 |
+| 7 | Results | 11–13 |
+| 8 | Challenges | 14 |
+| 9 | Conclusion | 15–16 |
 
 A ribbon across the top of every slide names the section, so the audience can
 always see where they are in the flow.

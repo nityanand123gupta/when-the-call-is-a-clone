@@ -98,13 +98,18 @@ of every slide tells the audience which one they are in.</p>
 </tr>
 <tr>
 <td>Experiments</td>
-<td>9–11</td>
-<td>2m30s</td>
+<td>9–10</td>
+<td>1m35s</td>
 </tr>
 <tr>
 <td>Results</td>
-<td>12–14</td>
+<td>11–13</td>
 <td>3m10s</td>
+</tr>
+<tr>
+<td>Challenges</td>
+<td>14</td>
+<td>55s</td>
 </tr>
 <tr>
 <td>Conclusion</td>
@@ -146,16 +151,22 @@ evidence-backed explanation, not a leaderboard position.</p>
 <p><strong>Say:</strong> Three predictions, all written in the proposal before anything ran.
 Stating them up front is what makes the results evidence rather than
 description.</p>
-<p>H1: the deep model wins in-domain, because the benchmark rewards capacity.
-H2: both degrade out of domain — fine-tuning overfits to ASVspoof-specific
-artifacts. H3: band-limiting hurts CQCC most, because CQCC's advantage is
-exactly high-frequency resolution.</p>
+<p>Keep the language plain here — nobody in the room has met the datasets, the
+features or the metric yet, so say it the way the slide does:</p>
+<p><strong>H1:</strong> in the laboratory, the deep model wins clearly. <strong>H2:</strong> both degrade
+badly once the audio is real, because both learn the laboratory's quirks.
+<strong>H3:</strong> a phone line hurts the features built for high-frequency detail the
+most.</p>
 <p>All three held. <strong>But</strong> — and this is the honest part — none of them predicted
-what actually happened. H1 to H3 are all about how <em>much</em> each model loses.
-None says the two paradigms trade places and then trade back.</p>
+what actually happened. All three are about how <em>much</em> each side loses. None
+says the two approaches trade places and then trade back.</p>
 <p>On the right: H2 predicting its own failure is not a problem. The later tiers
 exist to expose and measure overfitting, not to hide it. A detector that
 collapses out of domain is the finding.</p>
+<p><strong>If asked</strong> <em>— "why no numbers in the outcome column?"</em> — Because the metric
+is not defined until slide 8 and the systems until slide 7. The numbers are on
+slide 11; here I only want the audience to know the predictions were made in
+advance and all three held.</p>
 <hr />
 <h2>Slide 5 — Dataset: three tiers <em>(~55s)</em></h2>
 <p><strong>Say:</strong> Two public corpora. ASVspoof 2019 LA for training — 25,380 clips, six
@@ -276,7 +287,54 @@ beats the baseline.</p>
 <p>That second check reversed a number I had already presented. That is the point
 of running it.</p>
 <hr />
-<h2>Slide 11 — Experiments: challenges and fixes <em>(~55s)</em></h2>
+<h2>Slide 11 — Results: the table <em>(~60s)</em></h2>
+<p><strong>Say:</strong> All ten systems, all three tiers, sorted by the lab benchmark. Red
+cells are inverted systems.</p>
+<p>Don't read it out. Give them the one instruction: <strong>read across a row, not down
+a column.</strong></p>
+<p>The best lab system — CQCC-20 frame GMM at 7.91% — is the <strong>worst</strong> on a phone
+line at 70.24%. The best wild system — CQCC-20 pooled GMM at 18.85% — is
+<strong>inverted</strong> there at 57.77%. No column predicts the next one.</p>
+<hr />
+<h2>Slide 12 — Results: the main finding <em>(~70s)</em> ⭐</h2>
+<p><strong>Say:</strong> This is the slide the project is for. Each line is one system across
+the three tiers.</p>
+<p>In the lab, modern wins decisively: 0.64% against 7.91%, about twelve times
+better. On real-world audio it <strong>loses</strong> — 19.85% against the pooled CQCC-20
+GMM's 18.85%. McNemar says that gap is real at p = 0.0024, but the effect is
+0.95 accuracy points, so quote both. Then on the phone line it wins <strong>again</strong>,
+28.48% against 33.09%.</p>
+<p><strong>The ordering flips twice.</strong> So the claim is not "classical generalises
+better" — it is the narrower and more useful one: in-domain accuracy predicts
+<strong>neither</strong> out-of-domain tier. A single benchmark cannot tell you what to
+deploy.</p>
+<p>Then the trap, before anyone spots it. The two CQCC SVMs appear to improve by
+52 points. They were <strong>inverted</strong> at Tier 2. Destroying an inverted detector's
+signal walks it back toward chance from the far side. They did not get better;
+they got less wrong by getting less informative.</p>
+<hr />
+<h2>Slide 13 — Results: why <em>(~60s)</em> ⭐</h2>
+<p><strong>Say:</strong> The proposal asked for an explanation grounded in ablation and error
+analysis. Two independent lines of evidence, and they agree.</p>
+<p><strong>The ablation.</strong> Remove one block of the pooled vector at a time and refit.
+Two findings. First, the standard-deviation half looks nearly redundant in the
+lab — dropping it costs 1 to 3 points — but at Tier 2 it costs +18.1 and
++32.8 across the three families. Pruning it on benchmark evidence would have
+destroyed the generalisation invisibly.</p>
+<p>Second, and this is the mechanism: at Tier 3 the <strong>static coefficients are
+actively harmful</strong> for CQCC. Deltas alone take CQCC-20 from 57.77% — inverted —
+down to 37.90%. Static carries the spectral envelope, which is what the channel
+mangles. Deltas carry change over time, which survives band-limiting. So the
+Tier 3 prediction has a cause, not just a confirmation.</p>
+<p><strong>Inside the model.</strong> The t-SNE shows the classes separating cleanly in the lab
+and smearing together outside it. The attention measurement says the same thing
+independently: errors are separable from the inside in the lab — Cohen's d of
+2.58, and 4.02 looking only at bonafide clips — and not out of domain, where
+the largest effect is 0.83.</p>
+<p>Be precise here: attention <strong>describes</strong> the failure. It does not prove a
+cause.</p>
+<hr />
+<h2>Slide 14 — Challenges: problems hit, and the fixes <em>(~55s)</em></h2>
 <p><strong>Say:</strong> The evaluation asks what went wrong during implementation. Five things
 did, and each one changed the code.</p>
 <p>Don't read the table. Pick the third row and tell it properly, because it is
@@ -305,53 +363,6 @@ out — brings the requirement down to 0.29 seconds.</p>
   problems.</p>
 </li>
 </ul>
-<hr />
-<h2>Slide 12 — Results: the table <em>(~60s)</em></h2>
-<p><strong>Say:</strong> All ten systems, all three tiers, sorted by the lab benchmark. Red
-cells are inverted systems.</p>
-<p>Don't read it out. Give them the one instruction: <strong>read across a row, not down
-a column.</strong></p>
-<p>The best lab system — CQCC-20 frame GMM at 7.91% — is the <strong>worst</strong> on a phone
-line at 70.24%. The best wild system — CQCC-20 pooled GMM at 18.85% — is
-<strong>inverted</strong> there at 57.77%. No column predicts the next one.</p>
-<hr />
-<h2>Slide 13 — Results: the main finding <em>(~70s)</em> ⭐</h2>
-<p><strong>Say:</strong> This is the slide the project is for. Each line is one system across
-the three tiers.</p>
-<p>In the lab, modern wins decisively: 0.64% against 7.91%, about twelve times
-better. On real-world audio it <strong>loses</strong> — 19.85% against the pooled CQCC-20
-GMM's 18.85%. McNemar says that gap is real at p = 0.0024, but the effect is
-0.95 accuracy points, so quote both. Then on the phone line it wins <strong>again</strong>,
-28.48% against 33.09%.</p>
-<p><strong>The ordering flips twice.</strong> So the claim is not "classical generalises
-better" — it is the narrower and more useful one: in-domain accuracy predicts
-<strong>neither</strong> out-of-domain tier. A single benchmark cannot tell you what to
-deploy.</p>
-<p>Then the trap, before anyone spots it. The two CQCC SVMs appear to improve by
-52 points. They were <strong>inverted</strong> at Tier 2. Destroying an inverted detector's
-signal walks it back toward chance from the far side. They did not get better;
-they got less wrong by getting less informative.</p>
-<hr />
-<h2>Slide 14 — Results: why <em>(~60s)</em> ⭐</h2>
-<p><strong>Say:</strong> The proposal asked for an explanation grounded in ablation and error
-analysis. Two independent lines of evidence, and they agree.</p>
-<p><strong>The ablation.</strong> Remove one block of the pooled vector at a time and refit.
-Two findings. First, the standard-deviation half looks nearly redundant in the
-lab — dropping it costs 1 to 3 points — but at Tier 2 it costs +18.1 and
-+32.8 across the three families. Pruning it on benchmark evidence would have
-destroyed the generalisation invisibly.</p>
-<p>Second, and this is the mechanism: at Tier 3 the <strong>static coefficients are
-actively harmful</strong> for CQCC. Deltas alone take CQCC-20 from 57.77% — inverted —
-down to 37.90%. Static carries the spectral envelope, which is what the channel
-mangles. Deltas carry change over time, which survives band-limiting. So the
-Tier 3 prediction has a cause, not just a confirmation.</p>
-<p><strong>Inside the model.</strong> The t-SNE shows the classes separating cleanly in the lab
-and smearing together outside it. The attention measurement says the same thing
-independently: errors are separable from the inside in the lab — Cohen's d of
-2.58, and 4.02 looking only at bonafide clips — and not out of domain, where
-the largest effect is 0.83.</p>
-<p>Be precise here: attention <strong>describes</strong> the failure. It does not prove a
-cause.</p>
 <hr />
 <h2>Slide 15 — Conclusion: what the project establishes <em>(~50s)</em></h2>
 <p><strong>Say:</strong> Three claims, each stated at the precision the evidence supports.</p>
