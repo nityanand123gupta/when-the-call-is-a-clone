@@ -302,7 +302,7 @@ analysis. Two independent lines of evidence, and they agree.
 
 **The ablation.** Remove one block of the pooled vector at a time and refit.
 Two findings. First, the standard-deviation half looks nearly redundant in the
-lab — dropping it costs 1 to 3 points — but at Tier 2 it costs +11.5, +18.1 and
+lab — dropping it costs 1 to 3 points — but at Tier 2 it costs +18.1 and
 +32.8 across the three families. Pruning it on benchmark evidence would have
 destroyed the generalisation invisibly.
 

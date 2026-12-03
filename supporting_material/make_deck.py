@@ -965,7 +965,7 @@ def build():
                 "The blocks that look cheap in the lab are the ones carrying "
                 "robustness\n"
                 "•  Dropping the std half costs +1 to +3 points at Tier 1 and "
-                "+11.5, +18.1, +32.8 at Tier 2 — on the benchmark it looks "
+                "+18.1 and +32.8 at Tier 2 for the CQCC families — on the benchmark it looks "
                 "nearly redundant\n"
                 "•  At Tier 3 the static coefficients are actively harmful "
                 "for CQCC: keeping only the deltas takes CQCC-20 from 57.77% "

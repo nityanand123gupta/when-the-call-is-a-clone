@@ -398,8 +398,8 @@ red above 50%.</p>
 <div class=key><strong>Two findings, both counter-intuitive.</strong>
 First, the standard-deviation half looks nearly redundant in the lab &mdash;
 dropping it costs 1&ndash;3 points at Tier&nbsp;1 &mdash; but carries the
-real-world robustness: at Tier&nbsp;2 it costs +11.5, +18.1 and +32.8 points
-across the three families. Pruning that block on benchmark evidence would have
+real-world robustness: at Tier&nbsp;2 it costs +18.1 points for CQCC-20 and
++32.8 for CQCC-30, while barely moving MFCC. Pruning that block on benchmark evidence would have
 destroyed the generalisation invisibly. Second, and this is the mechanism
 behind the phone-line result: at Tier&nbsp;3 the static coefficients are
 <em>actively harmful</em> for CQCC. Keeping only the deltas takes CQCC-20 from

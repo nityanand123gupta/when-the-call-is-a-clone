@@ -1,0 +1,981 @@
+<!DOCTYPE html><html><head><meta charset='utf-8'><title>OVERVIEW</title><style>
+@page { size: A4; margin: 18mm 20mm; }
+
+body {
+  font-family: "Segoe UI", -apple-system, system-ui, sans-serif;
+  font-size: 10.5pt;
+  line-height: 1.45;
+  color: #1a1a1a;
+  margin: 0;
+}
+
+h1 {
+  font-size: 20pt; color: #10233d; margin: 0 0 4pt;
+  border-bottom: 2px solid #10233d; padding-bottom: 5pt;
+}
+h2 {
+  font-size: 14pt; color: #10233d; margin: 18pt 0 6pt;
+  border-bottom: 1px solid #d8d8d8; padding-bottom: 3pt;
+  page-break-after: avoid;
+}
+h3 { font-size: 11.5pt; color: #2a4a6d; margin: 12pt 0 4pt;
+     page-break-after: avoid; }
+h1 + p, h2 + p, h3 + p { margin-top: 0; }
+
+p { margin: 0 0 6pt; orphans: 3; widows: 3; }
+
+/* The notes are mostly bullet lists. Tight, hanging-indent, no gap before
+   the first item -- the heading above it is its label. */
+ul, ol { margin: 0 0 7pt; padding-left: 17pt; }
+li { margin: 0 0 2.5pt; }
+li > ul, li > ol { margin-top: 2.5pt; }
+
+table {
+  border-collapse: collapse; width: 100%; margin: 7pt 0 10pt;
+  font-size: 9pt; page-break-inside: avoid;
+}
+th, td { border: 1px solid #d8d8d8; padding: 3.5pt 6pt; text-align: left;
+         vertical-align: top; }
+th { background: #10233d; color: #fff; font-weight: 600; }
+tr:nth-child(even) { background: #f7f7f5; }
+
+code { background: #eef0f2; padding: 0.5pt 3pt; border-radius: 2px;
+       font-family: Consolas, "Courier New", monospace; font-size: 9pt; }
+pre { background: #f4f5f7; padding: 7pt 9pt; border-radius: 3px;
+      border-left: 3px solid #c3c2b7; font-size: 8.5pt; line-height: 1.35;
+      overflow-wrap: break-word; white-space: pre-wrap;
+      page-break-inside: avoid; }
+pre code { background: none; padding: 0; font-size: inherit; }
+
+blockquote {
+  border-left: 3px solid #2a78d6; margin: 7pt 0; padding: 5pt 11pt;
+  background: #f3f6fa; page-break-inside: avoid;
+}
+blockquote p { margin: 0; }
+
+hr { border: none; border-top: 1px solid #d8d8d8; margin: 14pt 0; }
+strong { color: #10233d; }
+</style></head><body><h1>OVERVIEW — the whole project, explained</h1>
+<p><strong>When the Call Is a Clone: Classical vs. Deep Learning for Voice-Deepfake
+Detection, From the Lab to the Phone Line</strong></p>
+<p>Nityanand Gupta · 2024101147 · IIIT Hyderabad · CS7.403 SMAI, Monsoon 2026</p>
+<p>Read this end to end and you will understand what was built, <strong>why each choice
+was made</strong>, what the numbers are, and how to defend all of it. Every figure
+here is read from <code>voice_deepfake_detection/results/*.json</code> — nothing is
+rounded from memory.</p>
+<hr />
+<h2>1. The one-paragraph version</h2>
+<p>Voice-cloning fraud arrives as a <strong>phone call</strong>, from a cloning tool nobody has
+catalogued. Every academic benchmark, though, is clean studio audio from a
+fixed, known list of algorithms — where deep models report under 1% error. I
+built one classical detector and one deep-learning detector for the same task,
+trained <strong>both on lab data only</strong>, then tested both <strong>unmodified</strong> at three
+increasing levels of realism. The ranking of the two paradigms <strong>flips twice</strong>.
+That is the result: in-domain accuracy predicts neither out-of-domain tier, so
+a single benchmark cannot tell you what to deploy.</p>
+<hr />
+<h2>2. Why these datasets</h2>
+<h3>ASVspoof 2019 LA — the training and in-domain corpus</h3>
+<table>
+<thead>
+<tr>
+<th>Reason</th>
+<th>Detail</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>It has published baselines</strong></td>
+<td>The official CQCC-GMM baseline (B01) scores <strong>9.57% EER</strong>. Without a published number to reproduce, I cannot prove my pipeline is correct — and everything downstream is worthless if it isn't.</td>
+</tr>
+<tr>
+<td><strong>Generalisation is built into it</strong></td>
+<td>Train has 6 attacks (A01–A06). Eval has <strong>13 completely different attacks</strong> (A07–A19). So even Tier 1 is already a mild generalisation test.</td>
+</tr>
+<tr>
+<td><strong>Per-attack labels</strong></td>
+<td>Every spoofed clip is tagged with which algorithm made it, which is what makes the per-attack error breakdown possible.</td>
+</tr>
+<tr>
+<td><strong>Free and standard</strong></td>
+<td>~7 GB, no access request. It is <em>the</em> reference corpus in this field, so results are comparable to the literature.</td>
+</tr>
+</tbody>
+</table>
+<h3>In-the-Wild — the real-world corpus</h3>
+<table>
+<thead>
+<tr>
+<th>Reason</th>
+<th>Detail</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Not lab-generated</strong></td>
+<td>31,779 clips of 58 public figures, genuine and cloned, collected from the internet. The cloning tools are <strong>unknown and uncontrolled</strong> — exactly the "unseen tool" scenario the project is about.</td>
+</tr>
+<tr>
+<td><strong>The class balance flips</strong></td>
+<td>ASVspoof is ~1 genuine : 9 cloned. In-the-Wild is <strong>1.7 genuine : 1 cloned</strong>. That flip is what forces a balance-free metric and makes the metric choice defensible rather than arbitrary.</td>
+</tr>
+<tr>
+<td><strong>Reliable labels</strong></td>
+<td>Published with the dataset (Müller et al., Interspeech 2022), so the ground truth isn't my guess.</td>
+</tr>
+<tr>
+<td><strong>Free</strong></td>
+<td>~8 GB, no access request.</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p><strong>"Why not just train on In-the-Wild?"</strong> Then there is no experiment. The
+question is how a <strong>lab-trained</strong> detector behaves outside the lab. Training
+on the test domain answers a different and much easier question.</p>
+</blockquote>
+<h3>Tier 3 — why it is simulated, not collected</h3>
+<p>There is <strong>no public corpus</strong> of cloned speech over real phone lines with
+reliable labels. And a real-phone corpus would change the speakers, the cloning
+tools <em>and</em> the channel all at once — nothing could be attributed to any of
+them. Simulating the channel keeps Tier 2 and Tier 3 differing by <strong>the channel
+and nothing else</strong>: same 31,779 clips, same speakers, same tools.</p>
+<hr />
+<h2>3. Why these models</h2>
+<h3>Classical arm (30% of the project)</h3>
+<p><strong>Why MFCC <em>and</em> CQCC, not one of them:</strong></p>
+<ul>
+<li>
+<p><strong>MFCC</strong> is the default speech feature — mel-spaced filters, which mimic human
+  hearing and therefore pack resolution into <em>low</em> frequencies.</p>
+</li>
+<li>
+<p><strong>CQCC</strong> is constant-Q, purpose-built for spoofing detection. Its resolution
+  is geometric, so it keeps fine detail at <strong>high</strong> frequencies — which is
+  where vocoder artifacts live.</p>
+</li>
+<li>
+<p>The contrast is the point. It makes the Tier 3 prediction <strong>testable</strong>: if a
+  phone line deletes everything above 4 kHz, CQCC should lose more than MFCC.
+  Without both features, that prediction can't be checked.</p>
+</li>
+</ul>
+<p><strong>Why GMM <em>and</em> SVM:</strong></p>
+<ul>
+<li>
+<p>The <strong>GMM with a likelihood-ratio score is the official ASVspoof baseline
+  recipe.</strong> Running it is what gives me a published number to validate against.</p>
+</li>
+<li>
+<p>The <strong>RBF SVM</strong> is the discriminative counterpart on the <em>identical</em> feature
+  vector. Having both separates "this is a feature effect" from "this is a
+  classifier effect."</p>
+</li>
+</ul>
+<p><strong>Why a 3 × 3 grid and not one classical system:</strong> one configuration that
+collapsed out of domain would prove nothing — it could be that model, that
+feature set, or one unlucky hyperparameter. Nine systems test whether a pattern
+holds <em>across</em> families.</p>
+<h3>Modern arm (70%)</h3>
+<p><strong>Why wav2vec2-base specifically:</strong></p>
+<table>
+<thead>
+<tr>
+<th>Reason</th>
+<th>Detail</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Self-supervised pretraining is the paradigm</strong></td>
+<td>It is pretrained on <strong>960 hours of unlabelled speech</strong>, so it brings a learned representation of speech rather than starting from scratch. That is exactly the modern approach the course asks to compare against a classical one.</td>
+</tr>
+<tr>
+<td><strong>It fits the hardware</strong></td>
+<td>94.4M parameters fits comfortably in 8 GB VRAM. <code>large</code> and XLS-R do not.</td>
+</tr>
+<tr>
+<td><strong>It is the most reproduced SSL speech model</strong></td>
+<td>So the result is comparable to published work rather than being about an exotic variant.</td>
+</tr>
+<tr>
+<td><strong>The comparison is paradigm vs paradigm</strong></td>
+<td>Not "biggest model wins". Using <code>large</code> would confound "deep learning generalises differently" with "this particular model is bigger".</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Why a linear head on mean-pooled states, and lr 1e-5 with warmup:</strong> a linear
+head keeps the comparison about the <em>representation</em>, not about a fancy
+classifier bolted on top. A high learning rate is well known to destroy
+pretrained representations, so a small rate with linear warmup is the standard
+safe recipe.</p>
+<hr />
+<h2>4. The pipeline, step by step</h2>
+<pre><code>ASVspoof 2019 LA train (25,380 clips, attacks A01–A06)
+        │
+        ├─► CLASSICAL ARM ──────────────────────────────┐
+        │   MFCC-20 / CQCC-20 / CQCC-30                  │
+        │   + Δ + ΔΔ  → mean &amp; std pooling → 120-dim     │
+        │   → GMM (likelihood ratio)  +  RBF SVM         │
+        │   → also the official 512-component frame GMM  │
+        │                                                 │
+        └─► MODERN ARM ─────────────────────────────────┤
+            wav2vec2-base, fine-tuned end to end         │
+            linear head on mean-pooled hidden states     │
+                                                          ▼
+                                     Evaluate UNMODIFIED at 3 tiers
+                                     on identical clips
+</code></pre>
+<p><strong>Every clip from every dataset is forced to 16 kHz and exactly 4.0 seconds</strong>
+(<code>config.py</code>: <code>SAMPLE_RATE=16000</code>, <code>CLIP_SECONDS=4.0</code>). Shorter clips are
+repeat-padded, longer ones randomly cropped in training and centre-cropped at
+evaluation. This is what makes the comparison <em>fair</em> rather than merely
+parallel — both arms literally see the same waveform.</p>
+<p><strong>Feature parameters</strong> (<code>features.py</code>): 512-point FFT (32 ms), 25 ms window,
+10 ms hop. MFCC uses 20 coefficients, CQCC uses 20 or 30. Each gets first and
+second deltas, then mean and standard deviation over frames →
+<code>[mean(static) | mean(Δ) | mean(ΔΔ) | std(static) | std(Δ) | std(ΔΔ)]</code>, which
+is 6 × n_ceps dimensions (120 for the 20-coefficient features).</p>
+<p><strong>Hyperparameters were chosen on the dev split only</strong> — dev holds the <em>same six</em>
+attacks as train, so it can select but must never be reported as a result:</p>
+<table>
+<thead>
+<tr>
+<th>System</th>
+<th>Selected</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Pooled GMM, MFCC</td>
+<td>k = 8 (dev EER 15.39%)</td>
+</tr>
+<tr>
+<td>Pooled GMM, CQCC-20</td>
+<td>k = 8 (dev 3.41%)</td>
+</tr>
+<tr>
+<td>Pooled GMM, CQCC-30</td>
+<td>k = 16 (dev 1.22%)</td>
+</tr>
+<tr>
+<td>Pooled SVM, MFCC</td>
+<td>C = 1, γ = 0.01 (dev 11.27%)</td>
+</tr>
+<tr>
+<td>Pooled SVM, CQCC-20</td>
+<td>C = 10, γ = scale (dev 0.67%)</td>
+</tr>
+<tr>
+<td>Pooled SVM, CQCC-30</td>
+<td>C = 10, γ = scale (dev 0.97%)</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>5. The three tiers</h2>
+<table>
+<thead>
+<tr>
+<th>Tier</th>
+<th>Dataset</th>
+<th>What it tests</th>
+<th>Genuine</th>
+<th>Cloned</th>
+<th>Total</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Train</td>
+<td>ASVspoof LA train</td>
+<td>6 known attacks</td>
+<td>2,580</td>
+<td>22,800</td>
+<td>25,380</td>
+</tr>
+<tr>
+<td>Tuning</td>
+<td>ASVspoof LA dev</td>
+<td>Same 6 — thresholds only</td>
+<td>2,548</td>
+<td>22,296</td>
+<td>24,844</td>
+</tr>
+<tr>
+<td><strong>1 — lab</strong></td>
+<td>ASVspoof LA eval</td>
+<td><strong>13 unseen</strong> attacks</td>
+<td>7,355</td>
+<td>63,882</td>
+<td>71,237</td>
+</tr>
+<tr>
+<td><strong>2 — wild</strong></td>
+<td>In-the-Wild</td>
+<td>Unknown cloning tools</td>
+<td>19,963</td>
+<td>11,816</td>
+<td>31,779</td>
+</tr>
+<tr>
+<td><strong>3 — phone</strong></td>
+<td>In-the-Wild + G.711</td>
+<td>Same clips, phone channel</td>
+<td>19,963</td>
+<td>11,816</td>
+<td>31,779</td>
+</tr>
+</tbody>
+</table>
+<p><strong>How Tier 3 is made</strong> (<code>src/telephony.py</code>): band-pass 300–3400 Hz (4th-order
+Butterworth, zero-phase) → resample to 8 kHz (everything above 4 kHz is gone)
+→ 8-bit G.711 mu-law companding round trip → back to 16 kHz so both models see
+their expected input format.</p>
+<p>Measured on a real clip: the passband survives at <strong>−0.3 dB</strong>; the 4–8 kHz band
+drops <strong>24.8 dB</strong>. That upper band is where vocoder artifacts concentrate.</p>
+<hr />
+<h2>6. How performance is measured, and why</h2>
+<p><strong>EER (Equal Error Rate)</strong> is the primary metric — the operating point where
+the false-accept rate equals the false-reject rate.</p>
+<ul>
+<li>
+<p><strong>Why not accuracy?</strong> The class balance flips between tiers (1:9 → 1.7:1).
+  Accuracy would reward a model for matching the prior, not for detecting
+  anything. EER is computed within each class, so the flip cannot move it.</p>
+</li>
+<li>
+<p><strong>Why the official ASVspoof implementation, not sklearn's ROC?</strong> So my 8.97%
+  is directly comparable to their published 9.57%. A different EER definition
+  would make the validation meaningless.</p>
+</li>
+<li>
+<p><strong>An EER above 50% is not "bad" — it is INVERTED.</strong> The detector calls cloned
+  audio real <em>more confidently</em> than it calls real audio real. It learned real
+  structure and attached the wrong sign. <strong>8 of the 10 systems cross 50% at
+  some tier.</strong> This one fact explains most of the result tables.</p>
+</li>
+</ul>
+<p><strong>Also reported:</strong> per-class precision / recall / F1 and accuracy at every tier,
+and per-attack accuracy across all 13 unseen attacks.</p>
+<p><strong>Statistics:</strong></p>
+<ul>
+<li>
+<p><strong>McNemar's test</strong> compares two systems on the clips where they <em>disagree</em> —
+  the only clips carrying information about which is better. 15 pairs at Tier 2
+  and 15 at Tier 3; <strong>30 of 30 significant</strong>.</p>
+</li>
+<li>
+<p><strong>Bootstrap 95% CIs</strong> on every Tier 2 and Tier 3 EER.</p>
+</li>
+</ul>
+<blockquote>
+<p>With 31,779 paired clips, significance is almost guaranteed — so always quote
+the <strong>effect size</strong> with the p-value. The Tier 2 gap between the best
+classical system and wav2vec2 is real (p = 0.0024) and only <strong>0.95 accuracy
+points</strong>, which is far too small to choose a deployment on.</p>
+</blockquote>
+<hr />
+<h2>7. Two checks run against my own pipeline, before any claim</h2>
+<p><strong>Check 1 — reproduce a published number.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Frame-level GMM</th>
+<th>Ours</th>
+<th>Published</th>
+<th>Gap</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CQCC-30</td>
+<td><strong>8.97%</strong></td>
+<td>9.57%</td>
+<td>−0.60</td>
+</tr>
+<tr>
+<td>CQCC-20</td>
+<td>7.91%</td>
+<td>9.57%</td>
+<td>−1.66</td>
+</tr>
+</tbody>
+</table>
+<p>CQCC-30 lands within 0.6 points of the official B01 baseline. The pipeline
+reproduces someone else's number, so the rest can be trusted.</p>
+<p><strong>Check 2 — did my 4-second window flatter me?</strong> Both frame GMMs came in
+<em>better</em> than published, and two out of two in the same direction is
+systematic, so I tested it rather than explaining it away. CQCC-30 was rebuilt
+on <strong>native-length audio</strong>, changing nothing else:</p>
+<table>
+<thead>
+<tr>
+<th>Configuration</th>
+<th>Tier 1 EER</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>4-second window</td>
+<td>8.97%</td>
+</tr>
+<tr>
+<td>Native length</td>
+<td><strong>6.69%</strong></td>
+</tr>
+</tbody>
+</table>
+<p>The window <strong>costs 2.3 points</strong> rather than buying them. It is <em>not</em> what beats
+the baseline. This check reversed a number I had already presented.</p>
+<hr />
+<h2>8. The results</h2>
+<h3>All ten systems, all three tiers (EER %)</h3>
+<table>
+<thead>
+<tr>
+<th>System</th>
+<th>Dev</th>
+<th>Tier 1 lab</th>
+<th>Tier 2 wild</th>
+<th>Tier 3 phone</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>wav2vec2-base</strong></td>
+<td>0.13</td>
+<td><strong>0.64</strong></td>
+<td>19.85</td>
+<td><strong>28.48</strong></td>
+</tr>
+<tr>
+<td>CQCC-20 frame-GMM</td>
+<td>0.21</td>
+<td>7.91</td>
+<td>49.21</td>
+<td>70.24 ⚠</td>
+</tr>
+<tr>
+<td>CQCC-30 frame-GMM</td>
+<td>0.04</td>
+<td>8.97</td>
+<td>54.99 ⚠</td>
+<td>70.93 ⚠</td>
+</tr>
+<tr>
+<td>CQCC-30 pooled SVM</td>
+<td>0.50</td>
+<td>11.51</td>
+<td>88.90 ⚠</td>
+<td>36.30</td>
+</tr>
+<tr>
+<td>CQCC-20 pooled GMM</td>
+<td>3.41</td>
+<td>12.27</td>
+<td><strong>18.85</strong></td>
+<td>57.77 ⚠</td>
+</tr>
+<tr>
+<td>CQCC-20 pooled SVM</td>
+<td>0.59</td>
+<td>12.51</td>
+<td>85.23 ⚠</td>
+<td>33.09</td>
+</tr>
+<tr>
+<td>CQCC-30 pooled GMM</td>
+<td>1.22</td>
+<td>12.63</td>
+<td>21.62</td>
+<td>52.76 ⚠</td>
+</tr>
+<tr>
+<td>MFCC frame-GMM</td>
+<td>8.60</td>
+<td>13.57</td>
+<td>35.54</td>
+<td>42.92</td>
+</tr>
+<tr>
+<td>MFCC pooled SVM</td>
+<td>10.94</td>
+<td>14.97</td>
+<td>47.94</td>
+<td>51.37 ⚠</td>
+</tr>
+<tr>
+<td>MFCC pooled GMM</td>
+<td>15.39</td>
+<td>17.13</td>
+<td>34.23</td>
+<td>55.66 ⚠</td>
+</tr>
+</tbody>
+</table>
+<p>⚠ = inverted (worse than chance).</p>
+<h3>The main finding: the ordering flips twice</h3>
+<pre><code>Tier 1  lab     wav2vec2  0.64%  vs   7.91%   →  modern wins by 12×
+Tier 2  wild    wav2vec2 19.85%  vs  18.85%   →  classical, by 1.0 point
+Tier 3  phone   wav2vec2 28.48%  vs  33.09%   →  modern again
+</code></pre>
+<p>Note that <strong>"best classical" is a different system at every tier</strong> — CQCC-20
+frame-GMM, then CQCC-20 pooled GMM, then CQCC-20 pooled SVM. No single
+classical system is consistently good.</p>
+<p><strong>Read across a row, not down a column.</strong> The best lab system (7.91%) is the
+<strong>worst</strong> on a phone line (70.24%). The Tier 2 champion (18.85%) is <strong>inverted</strong>
+there (57.77%).</p>
+<blockquote>
+<h3>⚠ The trap: the CQCC SVMs "improve" by 52 points at Tier 3</h3>
+<p>85–89% → 33–36% is <strong>not recovery</strong>. They were <strong>inverted</strong> at Tier 2.
+Destroying an inverted detector's signal walks it back toward chance <em>from the
+far side</em>. Only movement toward a low EER from <strong>below</strong> 50% is an
+improvement. Say this before anyone asks.</p>
+</blockquote>
+<h3>wav2vec2's class-level performance</h3>
+<table>
+<thead>
+<tr>
+<th>Tier</th>
+<th>Accuracy</th>
+<th>Bonafide F1</th>
+<th>Spoof F1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 — lab</td>
+<td>99%</td>
+<td>0.970</td>
+<td>0.996</td>
+</tr>
+<tr>
+<td>2 — wild</td>
+<td>80%</td>
+<td>0.836</td>
+<td>0.750</td>
+</tr>
+<tr>
+<td>3 — phone</td>
+<td>72%</td>
+<td>0.761</td>
+<td>0.652</td>
+</tr>
+</tbody>
+</table>
+<h3>Per-attack: what a single EER hides</h3>
+<table>
+<thead>
+<tr>
+<th>Attack</th>
+<th>wav2vec2</th>
+<th>CQCC-20 pooled GMM</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A07–A09</td>
+<td>100%</td>
+<td>100%</td>
+</tr>
+<tr>
+<td>A10</td>
+<td>97.0%</td>
+<td>92.5%</td>
+</tr>
+<tr>
+<td>A12</td>
+<td>100%</td>
+<td>88.7%</td>
+</tr>
+<tr>
+<td><strong>A17</strong></td>
+<td>99.9%</td>
+<td><strong>36.9%</strong></td>
+</tr>
+<tr>
+<td><strong>A18</strong></td>
+<td>96.1%</td>
+<td><strong>38.5%</strong></td>
+</tr>
+<tr>
+<td>A19</td>
+<td>99.6%</td>
+<td>95.2%</td>
+</tr>
+</tbody>
+</table>
+<p><strong>A17 is the standout.</strong> It is a waveform-filtering voice conversion that
+leaves no vocoder signature, and it defeats most classical systems — it is the
+worst attack for 6 of the 9 classical systems (as low as <strong>24.4%</strong> for the
+CQCC-30 SVM) while the rest of the eval set is near-solved. A headline EER
+averages over attacks that are nowhere near equally hard.</p>
+<hr />
+<h2>9. Why it happens — two independent lines of evidence</h2>
+<h3>Evidence 1: the feature ablation (the mechanism)</h3>
+<p>Remove one block of the pooled vector at a time, refit the GMM, measure at
+every tier. EER % as <strong>T1 / T2 / T3</strong>:</p>
+<table>
+<thead>
+<tr>
+<th>Blocks kept</th>
+<th>MFCC</th>
+<th>CQCC-20</th>
+<th>CQCC-30</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>full vector</td>
+<td>17.13 / 34.23 / 55.66</td>
+<td>12.27 / 18.85 / 57.77</td>
+<td>12.63 / 21.62 / 52.76</td>
+</tr>
+<tr>
+<td>static only</td>
+<td>18.91 / 34.74 / 56.40</td>
+<td>14.68 / 23.40 / 54.57</td>
+<td>16.60 / 20.49 / 48.28</td>
+</tr>
+<tr>
+<td><strong>deltas only</strong></td>
+<td>21.50 / 39.04 / <strong>36.88</strong></td>
+<td>20.99 / 26.01 / <strong>37.90</strong></td>
+<td>17.73 / 21.56 / <strong>35.39</strong></td>
+</tr>
+<tr>
+<td><strong>mean only (no std)</strong></td>
+<td>20.14 / <strong>34.01</strong> / 57.29</td>
+<td>15.70 / <strong>36.95</strong> / 67.27</td>
+<td>13.77 / <strong>54.39</strong> / 64.69</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Two findings, both counter-intuitive:</strong></p>
+<ol>
+<li><strong>For CQCC, the std half looks nearly redundant in the lab and carries the
+   real-world robustness.</strong> Dropping it costs only 3.4 and 1.1 points at
+   Tier 1 — nothing. At Tier 2 it costs <strong>+18.1 (CQCC-20) and +32.8
+   (CQCC-30)</strong>. If you had pruned that block on benchmark evidence you would
+   have destroyed the generalisation and Tier 1 would never have told you.</li>
+</ol>
+<p><em>Be precise about the scope:</em> this holds for the two CQCC families. For
+   MFCC, dropping std is neutral at Tier 2 (−0.2) — and it is instead the
+   <strong>mean</strong> block that MFCC depends on there (+11.5 when removed). So the
+   lesson is "the benchmark cannot tell you which block to keep", not "std is
+   always the important one".</p>
+<ol start="2">
+<li><strong>At Tier 3 the static coefficients are <em>actively harmful</em> for CQCC.</strong>
+   Keeping only the deltas takes CQCC-20 from <strong>57.77% (inverted) → 37.90%</strong>,
+   and CQCC-30 from 52.76% → 35.39%. Static carries the spectral envelope,
+   which is exactly what the channel mangles. Deltas carry change over time,
+   which survives band-limiting.</li>
+</ol>
+<p>That second one is the <strong>cause</strong> behind the Tier 3 prediction holding, not just
+a confirmation of it.</p>
+<p><em>Stated limitation:</em> the component count is held at whatever dev selected for
+that family rather than re-tuned per configuration, because re-tuning would
+confound "this block carries information" with "this block suited a different
+k". The <code>full</code> row reproduces the main run exactly for all three families,
+which is the check that the ablation is ablating the real system.</p>
+<h3>Evidence 2: inside the modern model</h3>
+<p><strong>t-SNE of the embeddings</strong> — same model, same layer, 3,000 class-balanced
+clips per tier. The classes separate cleanly in the lab, smear together on
+real-world audio, and more so through the phone line. The generalisation
+failure is visible <strong>in the representation itself</strong>, not only inferred from an
+EER.</p>
+<p><strong>Attention entropy</strong> — measured per layer for clips the model gets right
+versus wrong, at each tier's own EER threshold:</p>
+<table>
+<thead>
+<tr>
+<th>Tier</th>
+<th>max |Cohen's d|</th>
+<th>within bonafide</th>
+<th>within spoof</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 — lab</td>
+<td><strong>2.58</strong> (layer 12)</td>
+<td><strong>4.02</strong></td>
+<td>2.29</td>
+</tr>
+<tr>
+<td>2 — wild</td>
+<td>0.25</td>
+<td>0.83</td>
+<td>0.61</td>
+</tr>
+<tr>
+<td>3 — phone</td>
+<td>0.27</td>
+<td>0.81</td>
+<td>0.80</td>
+</tr>
+</tbody>
+</table>
+<p>In the lab, the clips the model gets <strong>wrong</strong> carry visibly more <em>peaked</em>
+attention in the top layers. Out of domain that collapses to |d| ≤ 0.83. <strong>The
+model's errors are legible from the inside in the lab and stop being legible
+exactly where the classes stop separating</strong> — the same domain split, measured a
+second, independent way.</p>
+<p><em>The confound, checked:</em> at Tier 1 the model makes so few errors that only
+<strong>46 misclassified bonafide clips exist in the whole eval split</strong>, so the wrong
+group is 46 bonafide / 60 spoof against the correct group's 60/60. A class
+difference in entropy could masquerade as an error effect. Comparing <em>within</em>
+a single class does not weaken it — it strengthens it to d = 4.02.</p>
+<p><em>What this is not:</em> attention weights are <strong>not</strong> a faithful account of a
+decision. This is a description of internal behaviour that tracks the failure.
+It does not establish a cause.</p>
+<h3>The underlying explanation: shortcut learning</h3>
+<p>In ASVspoof, genuine speech is clean studio recording and the fakes are
+synthesiser output — so <strong>"clean and well-recorded" is a near-perfect proxy for
+"real"</strong>. In the wild the cue <em>reverses</em>: genuine audio is noisy podcast and
+interview recording, while the fakes are polished text-to-speech. A model that
+learned the shortcut applies the same rule and lands confidently on the wrong
+answer. That is what an 85% EER means — not a weak detector, a <strong>backwards</strong>
+one.</p>
+<hr />
+<h2>10. Problems hit during implementation, and how each was fixed</h2>
+<table>
+<thead>
+<tr>
+<th>Problem</th>
+<th>Fix</th>
+<th>Evidence it worked</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CQCC at 96 bins/octave needs <strong>8.83 s</strong> of audio under a plain constant-Q transform; clips are 4 s</td>
+<td>Used the <strong>variable-Q</strong> form with the γ bandwidth offset — what the reference implementation actually does, not what the paper spells out</td>
+<td>Requirement drops to <strong>0.29 s</strong></td>
+</tr>
+<tr>
+<td>ASVspoof origin server served at 0.08 MB/s</td>
+<td>Pulled from a HuggingFace mirror, then verified every clip and label against the official protocol files</td>
+<td><strong>0 mismatches across 121,461 clips</strong></td>
+</tr>
+<tr>
+<td><strong>The telephony codec was silently skipped</strong> — Tier 3 returned <em>exactly</em> the Tier 2 number</td>
+<td>Found a branch bypassing the dataset's own <code>read()</code>; every tier now goes through one code path</td>
+<td>Tier 3 audio differs on <strong>100% of clips</strong></td>
+</tr>
+<tr>
+<td>A 512-component GMM cannot be fitted to 2,580 bonafide pooled vectors</td>
+<td>Ran the official recipe <strong>frame-level</strong> for the baseline check, and the proposal's <strong>pooled</strong> configuration separately</td>
+<td>Both reported — 8.97% vs 9.57% published</td>
+</tr>
+<tr>
+<td>Loading the eval audio column peaked at 4.4 GB RAM</td>
+<td>Load only the rows actually sampled, remap the indices</td>
+<td>Runs inside 16 GB with the GPU busy</td>
+</tr>
+</tbody>
+</table>
+<p><strong>The third row is the one worth telling properly.</strong> A bypassed codec does not
+raise an error — it returns a perfectly plausible number. It was caught because
+Tier 3 came back <em>exactly</em> equal to Tier 2, which is a <strong>signature, not a
+result</strong>. Two independent pipelines agreeing to four decimal places is not
+something to celebrate.</p>
+<hr />
+<h2>11. What the project establishes — and what it does not</h2>
+<p><strong>Established: the ranking depends on the domain.</strong> Measured on identical clips
+at three tiers, with 30 of 30 paired McNemar tests significant and bootstrap
+CIs throughout. One benchmark number cannot tell you which paradigm to deploy.</p>
+<p><strong>Established: a mechanism, from the ablation.</strong> The vector blocks that look
+cheapest on the benchmark carry the real-world robustness, and at Tier 3 the
+static coefficients are actively harmful for CQCC.</p>
+<p><strong>Claimed precisely: attention describes the failure; it does not explain it.</strong>
+Errors are legible inside the model in the lab and not outside it. I do not
+claim that as the cause.</p>
+<p><strong>The practical answer:</strong> no system here is deployable on a phone line.
+<strong>28.48% EER is roughly one error in every 3.5 calls.</strong></p>
+<p><strong>Honest limits, to state if asked rather than volunteer:</strong></p>
+<ul>
+<li>
+<p>The EER threshold is read on the <strong>test set</strong> — standard ASVspoof protocol,
+  and what makes 8.97 comparable to 9.57, but a deployed detector would not get
+  it. Every number here is a ceiling. It does not affect the <em>comparison</em>,
+  because all ten systems get the same treatment.</p>
+</li>
+<li>
+<p><strong>One pretrained checkpoint, one fine-tuning run, one seed.</strong> The bootstrap
+  CIs quantify test-set sampling noise, not training noise.</p>
+</li>
+<li>
+<p><strong>Tier 3 is a simulation.</strong> It omits packet loss, jitter, echo and handset
+  response — all of which make detection <em>harder</em>, so it is an optimistic
+  estimate.</p>
+</li>
+</ul>
+<hr />
+<h2>12. The hard questions, with answers</h2>
+<h3>⭐ "wav2vec2 is pretrained on huge data — doesn't it need much more training data than 25,380 clips?"</h3>
+<p><strong>This is the question you were asked last time. Answer it in four moves.</strong></p>
+<p><strong>Move 1 — the evidence says it is not undertrained.</strong> wav2vec2 reached
+<strong>0.13% EER on dev and 0.64% on Tier 1</strong>, a <strong>12× margin</strong> over the best
+classical system, converging by epoch 2. A model starved of data does not do
+that. In-domain there is essentially <strong>no headroom left</strong> — you cannot improve
+much on 0.64%.</p>
+<p><strong>Move 2 — needing little fine-tuning data is the entire point of
+pretraining.</strong> The 960 hours of unlabelled speech is where the representation
+was learned. Fine-tuning only has to teach it a <em>binary decision</em> on top of an
+already-learned representation of speech, which is why a few tens of thousands
+of clips is a normal and sufficient budget. If wav2vec2 had needed hundreds of
+hours of <em>labelled</em> spoofing data, that would be an argument against
+self-supervised pretraining, not for it.</p>
+<p><strong>Move 3 — more of the same data cannot fix this failure, because the failure
+is not underfitting.</strong> The model does not fail at Tier 2 and Tier 3 because it
+saw too few examples. It fails because of <strong>domain shift</strong>: it learned
+"clean recording = genuine", which is true in ASVspoof and <em>reverses</em> in the
+wild. Adding more ASVspoof clips would make it better at ASVspoof — that is,
+<strong>better at the shortcut</strong>. The ablation and the t-SNE both show this is a
+representation/domain problem, not a sample-size problem.</p>
+<p><strong>Move 4 — concede what is genuinely true, and name it precisely.</strong> More
+<strong>diverse</strong> training data — multiple corpora, codec and noise augmentation —
+very likely <em>would</em> improve out-of-domain robustness, and that is a known
+result in the literature. Two honest points about it:</p>
+<ul>
+<li>
+<p>It would be a <strong>different experiment</strong>. The protocol here is that both arms
+  train on <strong>exactly the same clips</strong>. Giving wav2vec2 extra data breaks the
+  like-for-like comparison, which is the thing the course asked for.</p>
+</li>
+<li>
+<p>It was <strong>deliberately out of scope in the approved proposal</strong>, which noted
+  ASVspoof5 as optional additional training diversity and explicitly did not
+  promise it.</p>
+</li>
+</ul>
+<p><strong>One-sentence version if you only get one:</strong></p>
+<blockquote>
+<p>"It isn't data-starved — it hits 0.64% in-domain with a 12× margin. The
+failure out of domain isn't underfitting, it's domain shift: more ASVspoof
+data would only make it better at the shortcut. More <em>diverse</em> data would
+help, but that breaks the equal-data protocol this comparison depends on."</p>
+</blockquote>
+<hr />
+<h3>"So which model is better?"</h3>
+<p>The trap is answering it. The ordering <strong>flips twice</strong>, so the question is
+malformed: in-domain accuracy predicts neither out-of-domain tier. If pressed
+for a practical answer: wav2vec2 is the best system on a phone line, which is
+the condition that matters, and it is still <strong>not usable</strong> at 28.48%.</p>
+<h3>"Your classical baseline beats the published one — did you do something wrong?"</h3>
+<p>I thought so too, which is why I tested it. The 4-second window turned out to
+<strong>cost</strong> 2.3 points, not buy them (8.97% windowed vs 6.69% native). So the
+window is not the explanation. The remaining differences are implementation
+details — feature library, exact CQCC parameterisation — and the gap is 0.6
+points on CQCC-30, which is within the range of such differences.</p>
+<h3>"Where does the EER threshold come from?"</h3>
+<p>It equalises the two error rates <strong>on the test set itself</strong>. That is the
+standard ASVspoof protocol and it is what makes my 8.97% comparable to their
+9.57%. But be straight: a deployed detector picks a threshold in advance, so
+every number here is a best case. It does not affect the comparison — all ten
+systems get identical treatment.</p>
+<h3>"Only one seed?"</h3>
+<p>Yes — one pretrained checkpoint, one fine-tuning run. The bootstrap CIs cover
+test-set sampling noise, not training noise. With a 12× gap at Tier 1 and a 2×
+gap at Tier 3, the ordering is not seed-sensitive. The <strong>1-point Tier 2 gap
+might be</strong>, which is exactly why I quote the effect size there rather than just
+the p-value.</p>
+<h3>"Isn't the whole thing just that your model overfit to ASVspoof?"</h3>
+<p>Yes — and that was <strong>hypothesis H2, written in the proposal before anything
+ran</strong>. The later tiers exist to expose and measure that, not to hide it. A
+detector that collapses out of domain <em>is</em> the finding.</p>
+<h3>"Did attention explain why wav2vec2 holds up better?"</h3>
+<p>No, and I won't claim it did. It shows the errors are legible from the inside
+in the lab and not outside it — a description that tracks the failure. A causal
+claim would need an intervention: ablate the heads carrying the effect and show
+the errors move. I did not run that.</p>
+<h3>"Why 4-second clips?"</h3>
+<p>Three reasons: it's the standard window in the anti-spoofing literature; it
+makes both arms see <em>literally identical</em> input, which is what makes the
+comparison fair; and it bounds memory. And it was <strong>tested</strong> rather than
+assumed — see Check 2.</p>
+<h3>"Why didn't you use a bigger model like wav2vec2-large or XLS-R?"</h3>
+<p>8 GB of laptop VRAM, and more importantly the comparison is <strong>paradigm vs
+paradigm</strong>. A larger model would confound "deep learning generalises
+differently" with "this particular model is bigger".</p>
+<hr />
+<h2>13. Where everything lives</h2>
+<pre><code>ENDSEM/
+├── OVERVIEW.md                    ← this file
+├── COMMANDS.txt                   every command, verified
+├── final/                         ← the submission deck
+│   ├── Final_Presentation.pptx/.pdf   16 slides
+│   ├── SPEAKER_NOTES.md/.pdf          what to say, per slide
+│   └── make_final_deck.py
+├── supporting_material/
+│   ├── final_report.html          every table + chart + analysis
+│   ├── VIVA_QUESTIONS.md          58 Q&amp;A
+│   ├── THEORY_GUIDE.md            the concepts, no code
+│   ├── final_presentation.pptx    the 30-slide full record
+│   └── figures/                   14 PNGs
+└── voice_deepfake_detection/
+    ├── src/
+    │   ├── config.py              every path and constant
+    │   ├── data.py                datasets + fix_length
+    │   ├── features.py            MFCC / CQCC extraction
+    │   ├── telephony.py           the Tier 3 channel
+    │   ├── classical.py           GMM + SVM, all tiers
+    │   ├── wav2vec2.py            the modern arm
+    │   ├── ablation.py            the feature ablation
+    │   ├── attention.py           attention on errors
+    │   ├── tsne_embeddings.py     the representation plot
+    │   ├── analysis.py            McNemar + per-attack
+    │   └── metrics.py             EER, CIs, McNemar
+    ├── notebooks/                 01–05, executed with outputs
+    ├── results/                   every number, as JSON + .npy scores
+    └── run_all.py                 the pipeline driver
+</code></pre>
+<p><strong>To rerun anything:</strong> <code>COMMANDS.txt</code> has every command, and each was actually
+executed before being written down. <code>python run_all.py</code> drives the whole
+pipeline and skips stages whose outputs are already cached.</p>
+<hr />
+<h2>14. The five numbers to know cold</h2>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>0.64 / 19.85 / 28.48</strong></td>
+<td>wav2vec2 across the three tiers</td>
+</tr>
+<tr>
+<td><strong>7.91 / 18.85 / 33.09</strong></td>
+<td>best classical at each tier — a <em>different</em> system each time</td>
+</tr>
+<tr>
+<td><strong>8.97 vs 9.57</strong></td>
+<td>the validation against the published baseline</td>
+</tr>
+<tr>
+<td><strong>18.85 → 57.77</strong></td>
+<td>the Tier 2 champion collapsing on the phone line</td>
+</tr>
+<tr>
+<td><strong>&gt;50% = INVERTED</strong></td>
+<td>not merely bad — 8 of the 10 systems cross it</td>
+</tr>
+</tbody>
+</table>
+<p><strong>If you get one sentence:</strong></p>
+<blockquote>
+<p>Deep learning is twelve times better in the lab, <em>loses</em> on real-world audio
+and wins again over a phone line — so in-domain accuracy predicts neither
+out-of-domain tier, and a single benchmark cannot tell you what to deploy.</p>
+</blockquote>
+<p><strong>If you get a second:</strong></p>
+<blockquote>
+<p>The ablation says why: the parts of the feature vector that look cheapest on
+the benchmark are the ones carrying real-world robustness, and over a phone
+line the static coefficients are not merely useless but actively harmful.</p>
+</blockquote></body></html>

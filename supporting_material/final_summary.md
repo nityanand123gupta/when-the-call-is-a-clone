@@ -1,4 +1,4 @@
-# Final Evaluation Summary — 2026-12-01
+# Final Evaluation Summary — 2026-12-03
 
 ## Baseline validation (frame-level GMM vs published)
 

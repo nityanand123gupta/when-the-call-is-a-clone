@@ -961,7 +961,7 @@ Two results, and both are more interesting than I expected.
 
 **First: the std half looks nearly redundant in the lab and carries the
 real-world robustness.** Dropping it costs between 1 and 3 points at Tier 1 —
-nothing. At Tier 2 it costs **+11.5, +18.1 and +32.8** points across the three
+nothing. At Tier 2 it costs **+18.1 and +32.8** points for the two CQCC
 families. If you had pruned that block on benchmark evidence, you would have
 destroyed the generalisation and never known from Tier 1.
 

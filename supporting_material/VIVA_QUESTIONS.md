@@ -521,7 +521,7 @@ Each is removed in turn and the GMM refit, at every tier. Two results:
 
 - **The std half looks nearly redundant in the lab and carries the real-world
   robustness.** Dropping it costs 1–3 points at Tier 1 — nothing. At Tier 2 it
-  costs **+11.5, +18.1 and +32.8** points across the three families. Pruning
+  costs **+18.1 and +32.8** points for the two CQCC families. Pruning
   that block on benchmark evidence would have destroyed the generalisation and
   Tier 1 would never have shown it.
 - **At Tier 3 the static coefficients are actively harmful for CQCC.** Deltas
