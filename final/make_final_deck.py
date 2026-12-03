@@ -215,25 +215,30 @@ def build(detailed=False):
     # ═══ 2. PROBLEM STATEMENT ═════════════════════════════════════════════
     s = P("Problem statement", "Problem statement",
           "The question this project answers",
-          "One fair comparison between the old way and the new way. My goal "
-          "is to explain what happens, not to win on a score.")
+          "One fair comparison between the old way and the new way — and "
+          "the four things a useful answer has to give you.")
     st.dark_card(s, Inches(.62), Inches(2.0), Inches(12.1), Inches(1.75),
                  eyebrow="The question",
                  lead="Two ways to catch a fake voice: hand-made sound "
                       "features, or a large speech model.",
                  body="Which one keeps working once the audio is no longer "
                       "clean lab audio — and why?", lsize=19)
+    # These four are about the ANSWER, not about the experiment. The
+    # controls -- same clips, trained once, one score, paired tests -- are
+    # slide 8's job, and stating them here as well made the two slides read
+    # as the same slide twice.
     for i, (lead, body) in enumerate([
-            ("Train on lab only", "Neither model ever hears real or phone "
-             "audio while it is learning."),
-            ("Test, never retrain", "The same clips and the same code for "
-             "every system."),
-            ("Measure what they lose", "Not their best score."),
-            ("Explain the reason", "Not just who wins.")]):
+            ("Which one holds up", "Not which one peaks highest. Which one "
+             "loses least when the audio changes."),
+            ("By how much", "A number you could act on, not a direction."),
+            ("Why", "A reason inside the model, not a ranking."),
+            ("Whether either is usable", "A straight yes or no about a real "
+             "phone line.")]):
         st.card(s, Inches(.62 + i * 3.08), Inches(4.05), Inches(2.9),
                 Inches(1.65), lead=lead, body=body, lsize=14.5, bsize=12.5)
     st.band(s, Inches(.62), Inches(5.95), Inches(12.1), Inches(.8),
-            "What matters here is the explanation, not a place on a leaderboard.",
+            "If the answer turns out to be “neither is ready”, that is "
+            "still an answer — and it is the one we reached.",
             size=14.5, bold=True)
 
     # ═══ 3. HYPOTHESIS ════════════════════════════════════════════════════

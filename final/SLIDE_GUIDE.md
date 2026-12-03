@@ -96,16 +96,23 @@ attribute a drop to a cause.
 
 ## Slide 4 — The question this project answers
 
-**On it:** the question card, four method commitments, one closing band.
+**On it:** the question card, four things a useful answer must give you, and
+one closing band.
 
-**The four commitments and why each matters:**
+**The four, and what each maps to later:**
 
-| Commitment | Why it is there |
+| What the answer must give | Where the deck delivers it |
 |---|---|
-| Train on lab data only | If you train on the test domain you are measuring something else |
-| Test, never retrain | We want to measure the damage, not repair it |
-| Measure what they lose | The drop is the finding, not the peak score |
-| Explain the reason | The proposal promised a mechanism, not a leaderboard |
+| Which one holds up | Slides 12–13 — the dumbbell and the double flip |
+| By how much | Slide 13's table, and slide 14's full metrics |
+| Why | Slide 16 — the ablation and the embedding map |
+| Whether either is usable | Slide 17 — 28.48%, about one error in 3.5 calls |
+
+**These are deliberately not the experimental controls.** Same clips, trained
+once, one score, paired tests — all of that is slide 8. An earlier draft put
+them here too, which made slides 4 and 8 read as the same slide twice. A
+problem statement says what is being asked; the methodology says how it was
+kept fair.
 
 ---
 

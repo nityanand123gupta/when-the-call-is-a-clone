@@ -69,8 +69,16 @@ band — lab, real world, phone line.
 large speech model. Which one keeps working when the audio stops being clean
 lab audio, and why?
 
-Then the four cards, fast: train on lab only; test, never retrain; measure
-what they lose, not their best score; explain the reason.
+Then the four cards — these are what a useful answer has to give you, not
+how the experiment was run. "Which one holds up, by how much, why, and whether
+either is actually usable."
+
+**End on the band:** "If the answer turns out to be 'neither is ready', that's
+still an answer — and it's the one I got." Signalling the conclusion this
+early makes the rest of the talk easier to follow.
+
+*The experimental controls — same clips, trained once, one score — are slide 8.
+Don't pre-empt them here.*
 
 ---
 
