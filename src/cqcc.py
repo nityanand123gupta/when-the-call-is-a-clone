@@ -1,7 +1,7 @@
 """Constant Q Cepstral Coefficients — the ASVspoof baseline feature.
 
 Faithful port of the official EURECOM implementation shipped with the
-ASVspoof challenge (reference/CQCC/cqcc.py, Todisco/Delgado/Evans, Odyssey
+ASVspoof challenge (Todisco/Delgado/Evans, EURECOM, CC BY-NC-SA 4.0; Odyssey
 2016), with the parameters the ASVspoof 2019 LA baseline B01 uses:
 
     B = 96 bins/octave, fmax = fs/2, fmin = fmax/2^9, d = 16, cf = 19, 'ZsdD'
